@@ -72,12 +72,12 @@ export class Qmp {
     await new Promise(resolve => setTimeout(resolve, 60));
     await this.command('input-send-event', { events: [{ type: 'btn', data: { button: 'left', down: false } }] });
   }
-  key(keys) { return this.command('human-monitor-command', { 'command-line': `sendkey ${keys} 20` }); }
+  async key(keys) {
+    await this.command('human-monitor-command', { 'command-line': `sendkey ${keys} 20` });
+    await new Promise(resolve => setTimeout(resolve, 35));
+  }
   async type(text) {
-    for (const char of text) {
-      await this.key(keyFor(char));
-      await new Promise(resolve => setTimeout(resolve, 35));
-    }
+    for (const char of text) await this.key(keyFor(char));
   }
 }
 

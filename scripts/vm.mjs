@@ -29,16 +29,16 @@ export function sameImage(state, image) {
   return state.isoSha256 === image.sha256 && JSON.stringify(state.machine) === JSON.stringify(config.vm);
 }
 function escapeQemu(value) { return value.replaceAll(',', ',,'); }
-export function qemuArguments(directory, fw, withIso, gl = false) {
+export function qemuArguments(directory, fw, withIso) {
   const args = ['-name', `bogdanov-${path.basename(directory)}`, '-machine', 'q35,accel=kvm', '-cpu', 'host', '-smp', String(config.vm.cpus), '-m', String(config.vm.memoryMiB),
     '-drive', `if=pflash,format=raw,readonly=on,file=${escapeQemu(fw.code)}`,
     '-drive', `if=pflash,format=raw,file=${escapeQemu(path.join(directory, 'uefi.fd'))}`,
     '-drive', `if=virtio,format=qcow2,file=${escapeQemu(path.join(directory, 'disk.qcow2'))}`,
-    '-device', gl ? 'virtio-vga-gl' : `virtio-vga,xres=${config.vm.width},yres=${config.vm.height}`,
+    '-device', `virtio-vga,xres=${config.vm.width},yres=${config.vm.height}`,
     '-device', 'virtio-net-pci,netdev=net0', '-netdev', 'user,id=net0',
     '-device', 'qemu-xhci', '-device', 'usb-tablet',
-    '-spice', `unix=on,addr=${escapeQemu(path.join(directory, 'spice.sock'))},disable-ticketing=on${gl ? ',gl=on' : ''}`,
-    '-display', gl ? 'egl-headless' : 'none',
+    '-spice', `unix=on,addr=${escapeQemu(path.join(directory, 'spice.sock'))},disable-ticketing=on`,
+    '-display', 'none',
     '-qmp', `unix:${socket(directory)},server=on,wait=off`,
     '-serial', `file:${path.join(directory, 'serial.log')}`,
     '-pidfile', path.join(directory, 'qemu.pid'), '-D', path.join(directory, 'qemu.log'), '-daemonize'];
@@ -46,17 +46,17 @@ export function qemuArguments(directory, fw, withIso, gl = false) {
   else args.push('-boot', 'order=c');
   return args;
 }
-export async function launch(profile, { fresh = false, withIso = false, gl = false } = {}) {
+export async function launch(profile, { fresh = false, withIso = false } = {}) {
   profileDirectory(profile);
   await mkdir(at('vm'), { recursive: true });
   const lockFile = at('vm', `${profile.replaceAll('/', '-')}.launch.lock`);
   let lock;
   try { lock = await open(lockFile, 'wx'); }
   catch (error) { if (error.code === 'EEXIST') throw new Error(`VM start is locked: ${lockFile}. Check for another command before removing a stale lock.`); throw error; }
-  try { return await launchLocked(profile, { fresh, withIso, gl }); }
+  try { return await launchLocked(profile, { fresh, withIso }); }
   finally { await lock.close(); await rm(lockFile, { force: true }); }
 }
-async function launchLocked(profile, { fresh, withIso, gl }) {
+async function launchLocked(profile, { fresh, withIso }) {
   const image = await checkedBuild();
   const directory = profileDirectory(profile);
   await mkdir(directory, { recursive: true });
@@ -85,7 +85,7 @@ async function launchLocked(profile, { fresh, withIso, gl }) {
   const fw = await firmware();
   if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
   for (const filename of ['qmp.sock', 'spice.sock', 'qemu.pid']) await rm(path.join(directory, filename), { force: true });
-  const args = qemuArguments(directory, fw, withIso, gl);
+  const args = qemuArguments(directory, fw, withIso);
   await json(path.join(directory, 'launch.json'), { command: 'qemu-system-x86_64', args });
   await run('qemu-system-x86_64', args);
   await waitFor(() => running(directory), { timeout: 15_000, label: 'QEMU/KVM startup' });
@@ -102,8 +102,21 @@ export async function stopVm(profile) {
   const directory = profileDirectory(profile);
   if (!await running(directory)) return;
   const qmp = await Qmp.connect(socket(directory));
-  try { await qmp.command('system_powerdown'); } finally { qmp.close(); }
-  await waitFor(() => running(directory).then(value => !value), { timeout: 90_000, label: 'guest shutdown (no forced termination)' });
+  try {
+    await qmp.command('system_powerdown');
+    const { screen, clickWord } = await import('./install-ui.mjs');
+    let confirmed = false;
+    await waitFor(async () => {
+      if (!await running(directory)) return true;
+      try {
+        const current = await screen(qmp, directory, 6);
+        if (!confirmed && /Shut Down/.test(current.text) && /Log Out/.test(current.text) && /Cancel/.test(current.text)) {
+          await clickWord(qmp, current, 'Shut'); confirmed = true;
+        }
+      } catch (error) { if (await running(directory)) throw error; return true; }
+      return false;
+    }, { timeout: 90_000, interval: 2000, label: 'guest shutdown; if the guest asks for confirmation, use vm:console (no forced termination)' });
+  } finally { qmp.close(); }
 }
 export async function shellVm(profile) {
   const directory = profileDirectory(profile);

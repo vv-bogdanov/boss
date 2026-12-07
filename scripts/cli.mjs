@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, parseArgs, run } from './common.mjs';
-import { build, checkedBuild, extract, preload } from './iso.mjs';
+import { build, checkedBuild, checkPayload, extract, preload } from './iso.mjs';
 import { consoleVm, firmware, launch, profileDirectory, running, shellVm, stopVm } from './vm.mjs';
 import { Qmp } from './qmp.mjs';
 
@@ -41,15 +41,16 @@ async function desktop(profile, options) {
 }
 async function smoke() {
   const report = { scope: 'PoC ISO/UEFI/Calamares/installed Plasma; not complete MVP', startedAt: new Date().toISOString(), results: [] };
-  await doctor();
-  const image = await checkedBuild();
-  report.isoSha256 = image.sha256;
-  report.results.push({ test: 'ISO checksum', status: 'PASS' });
   const profile = `tests/run-${Date.now().toString(36)}`;
   report.profile = profile;
   try {
+    await doctor();
+    const image = await checkedBuild();
+    report.isoSha256 = image.sha256;
+    await checkPayload();
+    report.results.push({ test: 'ISO checksum, boot records and unchanged upstream system image', status: 'PASS' });
     const directory = await desktop(profile, { headless: true });
-    report.results.push({ test: 'Fresh UEFI/Calamares installation, disk boot and Plasma terminal', status: 'PASS' });
+    report.results.push({ test: 'Fresh UEFI/Calamares installation, ISO ejection, disk boot, Plasma and persistence across reboot', status: 'PASS' });
     const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
     try {
       const kvm = await qmp.command('query-kvm');
@@ -63,12 +64,15 @@ async function smoke() {
     report.results.push({ test: 'VM smoke', status: 'FAIL', error: error.message });
     const directory = profileDirectory(profile);
     if (await running(directory)) {
-      const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
-      try { await qmp.screenshot(path.join(directory, 'failure.png')); await qmp.command('quit'); } finally { qmp.close(); }
+      try {
+        const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
+        try { await qmp.screenshot(path.join(directory, 'failure.png')); await qmp.command('quit'); } finally { qmp.close(); }
+      } catch (diagnostic) { report.diagnosticError = diagnostic.message; }
     }
     throw error;
   } finally {
     report.finishedAt = new Date().toISOString();
+    await json(path.join(profileDirectory(profile), 'smoke-report.json'), report);
     await json(at('output', 'smoke-report.json'), report);
     console.log(`Smoke report: ${at('output', 'smoke-report.json')}`);
   }

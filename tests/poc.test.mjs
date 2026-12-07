@@ -10,6 +10,7 @@ import { at, config, exists, parseArgs, run } from '../scripts/common.mjs';
 import { download } from '../scripts/iso.mjs';
 import { Qmp, keyFor } from '../scripts/qmp.mjs';
 import { profileDirectory, sameImage, qemuArguments } from '../scripts/vm.mjs';
+import { clickWord } from '../scripts/install-ui.mjs';
 
 test('download verifies contents, reuses valid cache, rejects tampering and removes corrupt partial files', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'bogdanov-download-'));
@@ -111,6 +112,16 @@ test('npm install cannot invoke OS installation and argument parsing does not ac
   assert.throws(() => parseArgs(['--root']), /Missing value/);
   assert.equal(keyFor('A'), 'shift-a');
   assert.throws(() => keyFor('я'), /Unsupported/);
+});
+
+test('installer action clicks the bottom Done button rather than the All done heading', async () => {
+  const snapshot = { width: 1280, height: 800, words: [
+    { text: 'done.', x: 719, y: 308, width: 73, height: 21 },
+    { text: 'Done', x: 1226, y: 773, width: 32, height: 9 },
+  ] };
+  let clicked;
+  await clickWord({ click: async (...args) => { clicked = args; } }, snapshot, 'Done', { bottom: true });
+  assert.deepEqual(clicked, [1242, 777.5, 1280, 800]);
 });
 
 test('setup installs host dependencies through sudo and stops on apt failures', async t => {
