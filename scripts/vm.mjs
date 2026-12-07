@@ -1,11 +1,11 @@
 import { copyFile, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, readJson, run, waitFor } from './common.mjs';
-import { builtIso, checkedBuild } from './iso.mjs';
+import { builtIso, checkedBuild, preload, sourceIso } from './iso.mjs';
 import { Qmp } from './qmp.mjs';
 
 export function profileDirectory(profile) {
-  if (!/^(manual|desktop|tests\/[a-zA-Z0-9_-]+)$/.test(profile)) throw new Error(`Invalid VM profile: ${profile}`);
+  if (!/^(manual|desktop|theme|tests\/[a-zA-Z0-9_-]+)$/.test(profile)) throw new Error(`Invalid VM profile: ${profile}`);
   return at('vm', profile);
 }
 const socket = directory => path.join(directory, 'qmp.sock');
@@ -29,20 +29,22 @@ export function sameImage(state, image) {
   return state.isoSha256 === image.sha256 && JSON.stringify(state.machine) === JSON.stringify(config.vm);
 }
 function escapeQemu(value) { return value.replaceAll(',', ',,'); }
-export function qemuArguments(directory, fw, withIso) {
+export function qemuArguments(directory, fw, withIso, isoFile = builtIso) {
   const args = ['-name', `bogdanov-${path.basename(directory)}`, '-machine', 'q35,accel=kvm', '-cpu', 'host', '-smp', String(config.vm.cpus), '-m', String(config.vm.memoryMiB),
     '-drive', `if=pflash,format=raw,readonly=on,file=${escapeQemu(fw.code)}`,
     '-drive', `if=pflash,format=raw,file=${escapeQemu(path.join(directory, 'uefi.fd'))}`,
     '-drive', `if=virtio,format=qcow2,file=${escapeQemu(path.join(directory, 'disk.qcow2'))}`,
     '-device', `virtio-vga,xres=${config.vm.width},yres=${config.vm.height}`,
-    '-device', 'virtio-net-pci,netdev=net0', '-netdev', 'user,id=net0',
+    '-device', 'virtio-net-pci,netdev=net0', '-netdev', directory === profileDirectory('theme')
+      ? 'user,id=net0,hostfwd=tcp:127.0.0.1:2224-:22'
+      : 'user,id=net0',
     '-device', 'qemu-xhci', '-device', 'usb-tablet',
     '-spice', `unix=on,addr=${escapeQemu(path.join(directory, 'spice.sock'))},disable-ticketing=on`,
     '-display', 'none',
     '-qmp', `unix:${socket(directory)},server=on,wait=off`,
     '-serial', `file:${path.join(directory, 'serial.log')}`,
     '-pidfile', path.join(directory, 'qemu.pid'), '-D', path.join(directory, 'qemu.log'), '-daemonize'];
-  if (withIso) args.push('-drive', `id=install-cd,if=none,media=cdrom,readonly=on,file=${escapeQemu(builtIso)}`, '-device', 'ide-cd,drive=install-cd', '-boot', 'order=c,once=d');
+  if (withIso) args.push('-drive', `id=install-cd,if=none,media=cdrom,readonly=on,file=${escapeQemu(isoFile)}`, '-device', 'ide-cd,drive=install-cd', '-boot', 'order=c,once=d');
   else args.push('-boot', 'order=c');
   return args;
 }
@@ -57,7 +59,8 @@ export async function launch(profile, { fresh = false, withIso = false } = {}) {
   finally { await lock.close(); await rm(lockFile, { force: true }); }
 }
 async function launchLocked(profile, { fresh, withIso }) {
-  const image = await checkedBuild();
+  const theme = profile === 'theme';
+  const image = theme ? config.iso : await checkedBuild();
   const directory = profileDirectory(profile);
   await mkdir(directory, { recursive: true });
   if (await running(directory)) {
@@ -66,26 +69,34 @@ async function launchLocked(profile, { fresh, withIso }) {
     if (!sameImage(state, image)) throw new Error('Running VM uses a different ISO/configuration. Stop it, then use --fresh.');
     return { directory, state, alreadyRunning: true };
   }
+  const stateFile = path.join(directory, 'state.json');
+  let state = !fresh && await exists(stateFile) ? await readJson(stateFile) : null;
+  if (!withIso && (!state || (profile !== 'manual' && !theme && state.stage !== 'ready'))) {
+    throw new Error(`VM ${profile} has no installation to boot. Start it with its installation command.`);
+  }
+  if (state && !sameImage(state, image)) throw new Error('Saved VM uses a different ISO/configuration. Use --fresh; the old disk will be preserved.');
+  if (theme && withIso) await preload();
   if (fresh && await exists(path.join(directory, 'disk.qcow2'))) {
     await rename(directory, `${directory}.previous-${Date.now()}`);
     await mkdir(directory, { recursive: true });
   }
-  const stateFile = path.join(directory, 'state.json');
-  let state;
-  if (await exists(stateFile)) {
-    state = await readJson(stateFile);
-    if (!sameImage(state, image)) throw new Error('Saved VM uses a different ISO/configuration. Use --fresh; the old disk will be preserved.');
-  } else {
+  if (!state) {
     if (await exists(path.join(directory, 'disk.qcow2'))) throw new Error('Disk without metadata; refusing to overwrite it. Use --fresh.');
     await run('qemu-img', ['create', '-f', 'qcow2', path.join(directory, 'disk.qcow2'), `${config.vm.diskGiB}G`]);
     state = { isoSha256: image.sha256, machine: config.vm, stage: 'created', createdAt: new Date().toISOString() };
     await json(stateFile, state);
   }
-  if (!withIso && state.stage !== 'ready' && profile !== 'manual') throw new Error('VM has no completed installation. Use vm:desktop or --fresh.');
   const fw = await firmware();
   if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
   for (const filename of ['qmp.sock', 'spice.sock', 'qemu.pid']) await rm(path.join(directory, filename), { force: true });
-  const args = qemuArguments(directory, fw, withIso);
+  const args = qemuArguments(directory, fw, withIso, theme ? sourceIso : builtIso);
+  if (theme) {
+    for (const component of ['themes', 'icons']) {
+      const source = at('overlay', 'usr', 'share', component);
+      await mkdir(source, { recursive: true });
+      args.push('-virtfs', `local,path=${escapeQemu(source)},mount_tag=bogdanov-${component},security_model=none,readonly=on`);
+    }
+  }
   await json(path.join(directory, 'launch.json'), { command: 'qemu-system-x86_64', args });
   await run('qemu-system-x86_64', args);
   await waitFor(() => running(directory), { timeout: 15_000, label: 'QEMU/KVM startup' });
@@ -104,18 +115,10 @@ export async function stopVm(profile) {
   const qmp = await Qmp.connect(socket(directory));
   try {
     await qmp.command('system_powerdown');
-    const { screen, clickWord } = await import('./install-ui.mjs');
-    let confirmed = false;
-    await waitFor(async () => {
-      if (!await running(directory)) return true;
-      try {
-        const current = await screen(qmp, directory, 6);
-        if (!confirmed && /Shut Down/.test(current.text) && /Log Out/.test(current.text) && /Cancel/.test(current.text)) {
-          await clickWord(qmp, current, 'Shut'); confirmed = true;
-        }
-      } catch (error) { if (await running(directory)) throw error; return true; }
-      return false;
-    }, { timeout: 90_000, interval: 2000, label: 'guest shutdown; if the guest asks for confirmation, use vm:console (no forced termination)' });
+    await waitFor(async () => !await running(directory), {
+      timeout: 90_000, interval: 2000,
+      label: 'guest shutdown; if the guest asks for confirmation, use vm:console (no forced termination)',
+    });
   } finally { qmp.close(); }
 }
 export async function shellVm(profile) {

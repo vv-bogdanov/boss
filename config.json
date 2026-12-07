@@ -1,8 +1,8 @@
 {
   "iso": {
-    "baseUrl": "https://cdimage.ubuntu.com/kubuntu/releases/26.04/release/",
-    "filename": "kubuntu-26.04.1-desktop-amd64.iso",
-    "sha256": "831e4d4bb85098339ba43d3502cd6619b27e76daf37246a084cd68a6413090b8",
+    "baseUrl": "https://releases.ubuntu.com/26.04.1/",
+    "filename": "ubuntu-26.04.1-desktop-amd64.iso",
+    "sha256": "601e30fbf5d97759367c632e2c33630665039b7e2158fd068403da3ccf1bda1f",
     "signingFingerprint": "843938DF228D22F7B3742BC0D94AA3F0EFE21092",
     "keyring": "/usr/share/keyrings/ubuntu-archive-keyring.gpg"
   },
@@ -11,10 +11,6 @@
     "memoryMiB": 8192,
     "diskGiB": 64,
     "width": 1280,
-    "height": 800,
-    "bootTimeoutSeconds": 240,
-    "installTimeoutSeconds": 1200,
-    "user": "bogdanov",
-    "password": "Poc7!Virtual9"
+    "height": 800
   }
 }

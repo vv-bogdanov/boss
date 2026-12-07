@@ -3,10 +3,10 @@ import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, parseArgs, run } from './common.mjs';
 import { build, extract, preload } from './iso.mjs';
-import { consoleVm, firmware, launch, profileDirectory, shellVm, stopVm } from './vm.mjs';
+import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.mjs';
 
-const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'tesseract-ocr', 'tesseract-ocr-eng'];
-const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'tesseract'];
+const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3'];
+const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3'];
 function checkNode() {
   if (Number(process.versions.node.split('.')[0]) !== 24) throw new Error('Use the project Node version: nvm use');
 }
@@ -25,18 +25,6 @@ async function doctor() {
   const spice = await run('qemu-system-x86_64', ['-spice', 'help'], { capture: true, combined: true, okCodes: [0, 1] });
   if (!spice.includes('spice options:')) throw new Error('QEMU SPICE module is unavailable. Install qemu-system-modules-spice (npm run setup).');
   console.log(`Node ${process.version}; tools found; /dev/kvm accessible. Actual acceleration is checked when QEMU starts.`);
-}
-async function desktop(profile, options) {
-  const { autoInstall } = await import('./install-ui.mjs');
-  const directory = profileDirectory(profile);
-  const stateFile = path.join(directory, 'state.json');
-  const { readJson } = await import('./common.mjs');
-  const saved = await exists(stateFile) ? await readJson(stateFile) : null;
-  if (saved && saved.stage !== 'ready' && !options.fresh) throw new Error('Previous automatic installation is incomplete. Inspect its logs/screens, then use --fresh.');
-  const vm = await launch(profile, { ...options, withIso: !saved || options.fresh || saved.stage !== 'ready' });
-  if (vm.state.stage !== 'ready') await autoInstall(vm.directory, vm.state);
-  if (!options.headless) await consoleVm(profile);
-  return vm.directory;
 }
 const [command = 'doctor', ...argv] = process.argv.slice(2);
 const options = parseArgs(argv);
@@ -57,11 +45,15 @@ try {
       if (!options.root) throw new Error('Provide --root /path/to/target-rootfs; the host root is never the default.');
       await run('bash', [at('install.sh'), '--root', options.root]);
       break;
-    case 'vm:installer':
-      await doctor(); await launch('manual', { ...options, withIso: true });
-      if (!options.headless) await consoleVm('manual');
+    case 'vm:installer': {
+      const profile = options.profile ?? 'manual';
+      if (profile !== 'manual' && profile !== 'theme') throw new Error('vm:installer supports --profile manual or --profile theme.');
+      await doctor(); await launch(profile, { ...options, withIso: true });
+      if (!options.headless) await consoleVm(profile);
       break;
-    case 'vm:desktop': await doctor(); await desktop('desktop', options); break;
+    }
+    case 'vm:desktop':
+      throw new Error('Automatic installation for Ubuntu Desktop is pending. Use npm run vm:installer for the built ISO or npm run vm:installer -- --profile theme for the official ISO.');
     case 'vm:start':
       await doctor(); await launch(options.profile ?? 'desktop', options);
       if (!options.headless) await consoleVm(options.profile ?? 'desktop');

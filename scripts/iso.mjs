@@ -36,17 +36,16 @@ export async function download(url, file, expected) {
 
 export async function preload() {
   await mkdir(at('original'), { recursive: true });
-  // Cached signed metadata allows offline rebuilds; the selected release/hash stays pinned.
-  for (const filename of ['SHA256SUMS', 'SHA256SUMS.gpg']) {
-    if (await exists(at('original', filename))) continue;
-    const tmp = at('original', `${filename}.download`);
-    await run('curl', ['--fail', '--location', '--retry', '2', '--silent', '--show-error', `${config.iso.baseUrl}${filename}`, '-o', tmp]);
-    await rename(tmp, at('original', filename));
+  // A previous release's signed manifest cannot serve as the cache for this ISO.
+  const checksums = `${sourceIso}.SHA256SUMS`;
+  const signature = `${checksums}.gpg`;
+  for (const [filename, url] of [[checksums, 'SHA256SUMS'], [signature, 'SHA256SUMS.gpg']]) {
+    if (!await exists(filename)) await download(`${config.iso.baseUrl}${url}`, filename);
   }
-  const verified = await run('gpgv', ['--status-fd', '1', '--keyring', config.iso.keyring, at('original', 'SHA256SUMS.gpg'), at('original', 'SHA256SUMS')], { capture: true });
+  const verified = await run('gpgv', ['--status-fd', '1', '--keyring', config.iso.keyring, signature, checksums], { capture: true });
   if (!verified.split('\n').some(line => line.startsWith(`[GNUPG:] VALIDSIG ${config.iso.signingFingerprint} `)))
     throw new Error('Checksum manifest was not signed by the pinned Ubuntu CD Image key');
-  const sums = await readFile(at('original', 'SHA256SUMS'), 'utf8');
+  const sums = await readFile(checksums, 'utf8');
   if (!sums.split('\n').some(line => line.trim() === `${config.iso.sha256} *${config.iso.filename}` || line.trim() === `${config.iso.sha256}  ${config.iso.filename}`))
     throw new Error('Pinned ISO hash/filename is absent from the authenticated manifest');
   await download(`${config.iso.baseUrl}${config.iso.filename}`, sourceIso, config.iso.sha256);
