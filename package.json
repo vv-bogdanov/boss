@@ -1,0 +1,27 @@
+{
+  "name": "bogdanov-os",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "setup": "node scripts/cli.mjs setup",
+    "doctor": "node scripts/cli.mjs doctor",
+    "preload": "node scripts/cli.mjs preload",
+    "extract": "node scripts/cli.mjs extract",
+    "components:install": "node scripts/cli.mjs components:install",
+    "build": "node scripts/cli.mjs build",
+    "vm:installer": "node scripts/cli.mjs vm:installer",
+    "vm:desktop": "node scripts/cli.mjs vm:desktop",
+    "vm:start": "node scripts/cli.mjs vm:start",
+    "vm:console": "node scripts/cli.mjs vm:console",
+    "vm:shell": "node scripts/cli.mjs vm:shell",
+    "vm:stop": "node scripts/cli.mjs vm:stop",
+    "test": "node scripts/cli.mjs test",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:smoke": "node scripts/cli.mjs test:smoke",
+    "usb": "node scripts/cli.mjs usb"
+  }
+}
