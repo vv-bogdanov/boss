@@ -1,0 +1,474 @@
+{
+  "observed_on": "2026-12-07",
+  "purpose": "Основа исследования спроса и сценариев миграции; не глобальная статистика и не подтверждение совместимости",
+  "source_positions": "Исходные позиции сохраняются до фильтрации; версии ПО опущены, архитектурные дубли объединены только в сводке",
+  "sources": {
+    "FH": {
+      "url": "https://filehippo.com/popular/",
+      "title": "Popular programs for Windows",
+      "window": "Не указано",
+      "metric": "Порядок выдачи популярного ПО; чисел скачиваний и формулы рейтинга в прочитанной странице нет",
+      "entries": [
+        {
+          "position": 1,
+          "name": "Avast Free Antivirus",
+          "app": "Avast Free Antivirus"
+        },
+        {
+          "position": 2,
+          "name": "AnyDesk",
+          "app": "AnyDesk"
+        },
+        {
+          "position": 3,
+          "name": "Adobe Acrobat Reader DC",
+          "app": "Adobe Acrobat Reader"
+        },
+        {
+          "position": 4,
+          "name": "AVG AntiVirus Free",
+          "app": "AVG AntiVirus Free"
+        },
+        {
+          "position": 5,
+          "name": "Google Chrome",
+          "app": "Google Chrome"
+        },
+        {
+          "position": 6,
+          "name": "Grand Theft Auto: Vice City",
+          "app": "GTA: Vice City"
+        },
+        {
+          "position": 7,
+          "name": "CCleaner",
+          "app": "CCleaner"
+        },
+        {
+          "position": 8,
+          "name": "2007 Microsoft Office Add-in: Microsoft Save as PDF or XPS",
+          "app": "Office 2007 Save as PDF/XPS"
+        },
+        {
+          "position": 9,
+          "name": "WinRAR 64-bit",
+          "app": "WinRAR"
+        },
+        {
+          "position": 10,
+          "name": "Avast Secure Browser for Windows",
+          "app": "Avast Secure Browser"
+        },
+        {
+          "position": 11,
+          "name": "VLC Media Player 64-bit",
+          "app": "VLC"
+        },
+        {
+          "position": 12,
+          "name": "Adobe Photoshop CC",
+          "app": "Adobe Photoshop"
+        },
+        {
+          "position": 13,
+          "name": "AVG Secure Browser",
+          "app": "AVG Secure Browser"
+        },
+        {
+          "position": 14,
+          "name": "WinRAR 32-bit",
+          "app": "WinRAR"
+        },
+        {
+          "position": 15,
+          "name": "Format Factory",
+          "app": "Format Factory"
+        },
+        {
+          "position": 16,
+          "name": "Avast Cleanup",
+          "app": "Avast Cleanup"
+        },
+        {
+          "position": 17,
+          "name": "VLC Media Player 32-bit",
+          "app": "VLC"
+        },
+        {
+          "position": 18,
+          "name": "VirtualDJ",
+          "app": "VirtualDJ"
+        },
+        {
+          "position": 19,
+          "name": "AVG PC TuneUp",
+          "app": "AVG PC TuneUp"
+        },
+        {
+          "position": 20,
+          "name": "Adobe Reader DC",
+          "app": "Adobe Acrobat Reader"
+        }
+      ]
+    },
+    "TW": {
+      "url": "https://www.techspot.com/downloads/popular-this-week/",
+      "title": "Popular Software (this week)",
+      "window": "This week; точные границы не опубликованы в прочитанной странице",
+      "metric": "Позиция в основном списке, все ОС; чисел скачиваний нет",
+      "entries": [
+        {
+          "position": 1,
+          "name": "VMware Workstation Pro",
+          "app": "VMware Workstation Pro"
+        },
+        {
+          "position": 2,
+          "name": "Google Play Store",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 3,
+          "name": "Minecraft",
+          "app": "Minecraft"
+        },
+        {
+          "position": 4,
+          "name": "Google Chrome Browser",
+          "app": "Google Chrome"
+        },
+        {
+          "position": 5,
+          "name": "Cinebench R23",
+          "app": "Cinebench R23"
+        },
+        {
+          "position": 6,
+          "name": "Google Play Store for Android TV",
+          "app": null,
+          "excluded_reason": "Android TV"
+        },
+        {
+          "position": 7,
+          "name": "Windows 11 Installer ISO",
+          "app": null,
+          "excluded_reason": "Образ ОС, не приложение"
+        },
+        {
+          "position": 8,
+          "name": "VMware Player",
+          "app": "VMware Player"
+        },
+        {
+          "position": 9,
+          "name": "Spotify for Android",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 10,
+          "name": "Euro Truck Simulator 2 Demo",
+          "app": "Euro Truck Simulator 2 Demo"
+        },
+        {
+          "position": 11,
+          "name": "Tiny11",
+          "app": null,
+          "excluded_reason": "Образ ОС, не приложение"
+        },
+        {
+          "position": 12,
+          "name": "Roblox",
+          "app": "Roblox"
+        },
+        {
+          "position": 13,
+          "name": "Tiny11 Core",
+          "app": null,
+          "excluded_reason": "Образ ОС, не приложение"
+        },
+        {
+          "position": 14,
+          "name": "CapCut Video Editor",
+          "app": "CapCut"
+        },
+        {
+          "position": 15,
+          "name": "YouTube",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 16,
+          "name": "Microsoft Visual C++ Redistributable",
+          "app": "Microsoft Visual C++ Redistributable"
+        },
+        {
+          "position": 17,
+          "name": "Blackmagic Camera App for Android",
+          "app": null,
+          "excluded_reason": "Android в названии; противоречивая метка ОС на странице"
+        },
+        {
+          "position": 18,
+          "name": "DLSS 5 Swapper",
+          "app": "DLSS Swapper"
+        },
+        {
+          "position": 19,
+          "name": "Adobe Premiere Pro",
+          "app": "Adobe Premiere Pro"
+        },
+        {
+          "position": 20,
+          "name": "TubeMate YouTube Downloader",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 21,
+          "name": "TikTok for Android",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 22,
+          "name": "Hide.me VPN",
+          "app": "Hide.me VPN"
+        },
+        {
+          "position": 23,
+          "name": "Minecraft for Android",
+          "app": null,
+          "excluded_reason": "Android/iOS"
+        },
+        {
+          "position": 24,
+          "name": "Kali Linux",
+          "app": null,
+          "excluded_reason": "Linux ISO, не Windows-приложение"
+        },
+        {
+          "position": 25,
+          "name": "Visual Studio 2022",
+          "app": "Visual Studio 2022"
+        },
+        {
+          "position": 26,
+          "name": "Adobe Lightroom",
+          "app": "Adobe Lightroom"
+        },
+        {
+          "position": 27,
+          "name": "Google Chrome for Android",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 28,
+          "name": "ChatGPT for Android",
+          "app": null,
+          "excluded_reason": "Android/iOS"
+        },
+        {
+          "position": 29,
+          "name": "Red Dead Redemption for Android",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 30,
+          "name": "Microsoft Phone Link App",
+          "app": "Microsoft Phone Link"
+        },
+        {
+          "position": 31,
+          "name": "Apple iTunes for Windows 64-bit",
+          "app": "Apple iTunes"
+        },
+        {
+          "position": 32,
+          "name": "WhatsApp for Android Beta",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 33,
+          "name": "2007 Microsoft Office Add-in: Save as PDF or XPS",
+          "app": "Office 2007 Save as PDF/XPS"
+        },
+        {
+          "position": 34,
+          "name": "Steam for Windows, Mac, Android & Linux",
+          "app": "Steam"
+        },
+        {
+          "position": 35,
+          "name": "3DMark Basic Edition",
+          "app": "3DMark"
+        },
+        {
+          "position": 36,
+          "name": "Adobe Illustrator CC",
+          "app": "Adobe Illustrator"
+        },
+        {
+          "position": 37,
+          "name": "ProtonVPN",
+          "app": "Proton VPN"
+        },
+        {
+          "position": 38,
+          "name": "Google Play Services",
+          "app": null,
+          "excluded_reason": "Android"
+        },
+        {
+          "position": 39,
+          "name": "SketchUp",
+          "app": "SketchUp"
+        },
+        {
+          "position": 40,
+          "name": "SpeedFan",
+          "app": "SpeedFan"
+        }
+      ]
+    },
+    "MG": {
+      "url": "https://www.majorgeeks.com/mg/topdownloads/index.html",
+      "title": "Top Downloads — This Week",
+      "window": "This Week; точные границы не указаны",
+      "metric": "Позиция и Downloaded в основном списке, не в боковом виджете",
+      "entries": [
+        {
+          "position": 1,
+          "name": "GS Auto Clicker",
+          "app": "GS Auto Clicker",
+          "displayed_downloads": 446
+        },
+        {
+          "position": 2,
+          "name": "Macrium Reflect FREE Edition",
+          "app": "Macrium Reflect FREE Edition",
+          "displayed_downloads": 80
+        },
+        {
+          "position": 3,
+          "name": "MusicBee",
+          "app": "MusicBee",
+          "displayed_downloads": 56
+        },
+        {
+          "position": 4,
+          "name": "Microsoft .NET Desktop Runtime",
+          "app": "Microsoft .NET Desktop Runtime",
+          "displayed_downloads": 45
+        },
+        {
+          "position": 5,
+          "name": "WinNTSetup 64-Bit",
+          "app": "WinNTSetup 64-Bit",
+          "displayed_downloads": 32
+        },
+        {
+          "position": 6,
+          "name": "Sergei Strelec's WinPE",
+          "app": "Sergei Strelec's WinPE",
+          "displayed_downloads": 29
+        },
+        {
+          "position": 7,
+          "name": "Visual C++ Redistributable Runtimes AIO Repack",
+          "app": "Visual C++ Redistributable Runtimes AIO Repack",
+          "displayed_downloads": 29
+        },
+        {
+          "position": 8,
+          "name": "TinyTask",
+          "app": "TinyTask",
+          "displayed_downloads": 26
+        },
+        {
+          "position": 9,
+          "name": "ImgBurn",
+          "app": "ImgBurn",
+          "displayed_downloads": 25
+        },
+        {
+          "position": 10,
+          "name": "Winstep Nexus",
+          "app": "Winstep Nexus",
+          "displayed_downloads": 24
+        },
+        {
+          "position": 11,
+          "name": "Smart Defrag",
+          "app": "Smart Defrag",
+          "displayed_downloads": 23
+        },
+        {
+          "position": 12,
+          "name": "SRWare Iron",
+          "app": "SRWare Iron",
+          "displayed_downloads": 23
+        },
+        {
+          "position": 13,
+          "name": "PhotoCraft",
+          "app": "PhotoCraft",
+          "displayed_downloads": 23
+        },
+        {
+          "position": 14,
+          "name": "McAfee Removal Tool (MCPR)",
+          "app": "McAfee Removal Tool (MCPR)",
+          "displayed_downloads": 22
+        },
+        {
+          "position": 15,
+          "name": "K-Lite Mega Codec Pack",
+          "app": "K-Lite Mega Codec Pack",
+          "displayed_downloads": 21
+        },
+        {
+          "position": 16,
+          "name": "Fortect",
+          "app": "Fortect",
+          "displayed_downloads": 20
+        },
+        {
+          "position": 17,
+          "name": "Unlocker",
+          "app": "Unlocker",
+          "displayed_downloads": 19
+        },
+        {
+          "position": 18,
+          "name": "Mozilla Firefox ESR (Legacy)",
+          "app": "Mozilla Firefox ESR (Legacy)",
+          "displayed_downloads": 19
+        },
+        {
+          "position": 19,
+          "name": "wushowhide",
+          "app": "wushowhide",
+          "displayed_downloads": 19
+        },
+        {
+          "position": 20,
+          "name": "ChipGenius",
+          "app": "ChipGenius",
+          "displayed_downloads": 19
+        }
+      ]
+    },
+    "CNET": {
+      "url": "https://download.cnet.com/",
+      "title": "Download.com / CNET Download",
+      "status": "Недоступен: web-инструмент не открыл страницу, прямой HTTP-запрос вернул 412; рейтинг не восстановлен и не выдуман",
+      "entries": []
+    }
+  }
+}

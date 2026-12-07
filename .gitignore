@@ -1,0 +1,13 @@
+# Downloaded upstream images, checksums and extracted original content
+/original/
+
+# Generated build trees, release artifacts, test reports and VM state
+/work/
+/output/
+
+# All project-local VM disks, UEFI state, snapshots, logs and screenshots
+/vm/
+
+# Local Node dependencies, if introduced
+node_modules/
+npm-debug.log*
