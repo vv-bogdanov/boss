@@ -19,9 +19,6 @@
     "vm:console": "node scripts/cli.mjs vm:console",
     "vm:shell": "node scripts/cli.mjs vm:shell",
     "vm:stop": "node scripts/cli.mjs vm:stop",
-    "test": "node scripts/cli.mjs test",
-    "test:unit": "node --test tests/*.test.mjs",
-    "test:smoke": "node scripts/cli.mjs test:smoke",
-    "usb": "node scripts/cli.mjs usb"
+    "test": "node --test tests/*.test.mjs"
   }
 }

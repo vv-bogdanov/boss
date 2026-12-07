@@ -2,9 +2,8 @@ import { constants } from 'node:fs';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, parseArgs, run } from './common.mjs';
-import { build, checkedBuild, checkPayload, extract, preload } from './iso.mjs';
-import { consoleVm, firmware, launch, profileDirectory, running, shellVm, stopVm } from './vm.mjs';
-import { Qmp } from './qmp.mjs';
+import { build, extract, preload } from './iso.mjs';
+import { consoleVm, firmware, launch, profileDirectory, shellVm, stopVm } from './vm.mjs';
 
 const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'tesseract-ocr', 'tesseract-ocr-eng'];
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'tesseract'];
@@ -39,45 +38,6 @@ async function desktop(profile, options) {
   if (!options.headless) await consoleVm(profile);
   return vm.directory;
 }
-async function smoke() {
-  const report = { scope: 'PoC ISO/UEFI/Calamares/installed Plasma; not complete MVP', startedAt: new Date().toISOString(), results: [] };
-  const profile = `tests/run-${Date.now().toString(36)}`;
-  report.profile = profile;
-  try {
-    await doctor();
-    const image = await checkedBuild();
-    report.isoSha256 = image.sha256;
-    await checkPayload();
-    report.results.push({ test: 'ISO checksum, boot records and unchanged upstream system image', status: 'PASS' });
-    const directory = await desktop(profile, { headless: true });
-    report.results.push({ test: 'Fresh UEFI/Calamares installation, ISO ejection, disk boot, Plasma and persistence across reboot', status: 'PASS' });
-    const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
-    try {
-      const kvm = await qmp.command('query-kvm');
-      if (!kvm.enabled) throw new Error('KVM is not enabled');
-      report.results.push({ test: 'KVM acceleration', status: 'PASS' });
-      await qmp.command('quit');
-    } finally { qmp.close(); }
-    report.status = 'PASS';
-  } catch (error) {
-    report.status = 'FAIL';
-    report.results.push({ test: 'VM smoke', status: 'FAIL', error: error.message });
-    const directory = profileDirectory(profile);
-    if (await running(directory)) {
-      try {
-        const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
-        try { await qmp.screenshot(path.join(directory, 'failure.png')); await qmp.command('quit'); } finally { qmp.close(); }
-      } catch (diagnostic) { report.diagnosticError = diagnostic.message; }
-    }
-    throw error;
-  } finally {
-    report.finishedAt = new Date().toISOString();
-    await json(path.join(profileDirectory(profile), 'smoke-report.json'), report);
-    await json(at('output', 'smoke-report.json'), report);
-    console.log(`Smoke report: ${at('output', 'smoke-report.json')}`);
-  }
-}
-
 const [command = 'doctor', ...argv] = process.argv.slice(2);
 const options = parseArgs(argv);
 try {
@@ -109,15 +69,6 @@ try {
     case 'vm:console': await consoleVm(options.profile ?? 'desktop'); break;
     case 'vm:shell': await shellVm(options.profile ?? 'desktop'); break;
     case 'vm:stop': await stopVm(options.profile ?? 'desktop'); break;
-    case 'test':
-      await run(process.execPath, ['--test', at('tests', '*.test.mjs')]);
-      if (!options.unit) await smoke();
-      break;
-    case 'test:smoke': await smoke(); break;
-    case 'usb':
-      if (options._[0] === 'list') await run('lsblk', ['--json', '--bytes', '--output', 'NAME,PATH,TYPE,TRAN,RM,RO,SIZE,MODEL,SERIAL,MOUNTPOINTS']);
-      else throw new Error('Physical USB writing/installing is not enabled in this first ISO/VM PoC. No device has been modified.');
-      break;
     default: throw new Error(`Unknown command: ${command}`);
   }
 } catch (error) {

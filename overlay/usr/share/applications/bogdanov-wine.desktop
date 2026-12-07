@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows application
+Name[ru]=Программа Windows
+Exec=wine start /unix %f
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msi;
+Icon=wine
+NoDisplay=true

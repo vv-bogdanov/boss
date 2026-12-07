@@ -42,7 +42,7 @@ export function parseArgs(argv) {
     const token = argv[i];
     if (token === '--') continue;
     if (!token.startsWith('--')) args._.push(token);
-    else if (['fresh', 'headless', 'unit'].includes(token.slice(2))) args[token.slice(2)] = true;
+    else if (['fresh', 'headless'].includes(token.slice(2))) args[token.slice(2)] = true;
     else {
       if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error(`Missing value for ${token}`);
       args[token.slice(2)] = argv[++i];

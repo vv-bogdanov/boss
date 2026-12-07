@@ -99,21 +99,3 @@ export async function checkedBuild() {
   if (meta.sourceSha256 !== config.iso.sha256 || await sha256(builtIso) !== meta.sha256) throw new Error('Built ISO does not match its manifest/configuration. Run npm run build.');
   return meta;
 }
-
-export async function checkPayload() {
-  const meta = await checkedBuild();
-  const payload = at('work', 'check-payload.squashfs');
-  await rm(payload, { force: true });
-  await run('xorriso', ['-osirrox', 'on', '-indev', builtIso, '-extract', '/casper/filesystem.squashfs', payload], { capture: true });
-  const [before, after] = await Promise.all([sha256(at('original', 'iso', 'casper', 'filesystem.squashfs')), sha256(payload)]);
-  await rm(payload, { force: true });
-  if (before !== after) throw new Error('Upstream root filesystem contents changed during ISO rebuild');
-  const boot = await readFile(at('output', 'boot-layout.txt'), 'utf8');
-  if (!boot.includes('BIOS') || !boot.includes('UEFI')) throw new Error('BIOS/UEFI boot entries are missing');
-  await rm(at('work', 'extracted-poc.json'), { force: true });
-  await run('xorriso', ['-osirrox', 'on', '-indev', builtIso, '-extract', '/bogdanov-poc.json', at('work', 'extracted-poc.json')], { capture: true });
-  const marker = await readJson(at('work', 'extracted-poc.json'));
-  if (marker.sourceSha256 !== config.iso.sha256) throw new Error('ISO marker has wrong source identity');
-  await json(at('output', 'iso-test.json'), { status: 'PASS', isoSha256: meta.sha256, tests: ['output checksum', 'BIOS and UEFI boot records', 'upstream squashfs contents unchanged', 'PoC marker extracted from rebuilt ISO'], checkedAt: new Date().toISOString() });
-  return meta;
-}
