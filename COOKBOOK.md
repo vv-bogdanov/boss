@@ -1,18 +1,18 @@
-# Кукбук настройки GNOME на рабочей машине
+# GNOME desktop cookbook
 
-Настраиваем текущую сессию Ubuntu GNOME небольшими шагами. Перед каждым изменением сохраняем только затрагиваемые файлы и значения. После изменения проверяем вид на одном приложении и записываем способ отката.
+Apply changes to the local Ubuntu GNOME session in small steps. Back up the affected files and values first, check a sample application, and record how to roll back.
 
-## Исходная конфигурация
+## Baseline
 
-- GNOME 50, Wayland, светлая Yaru Blue и синий акцент. Кнопки сворачивания, разворачивания и закрытия расположены справа.
-- Just Perfection ставит статус-бар внизу. Ubuntu Dock занимает середину той же полосы, а часы и системные индикаторы остаются справа. Для дока используется компактный режим.
-- Lock Panel Bridge обслуживает положение панели при блокировке и разблокировке. Tiling Shell отвечает за раскладку окон.
+- GNOME 50 on Wayland, light Yaru Blue, and a blue accent. Minimize, maximize, and close controls are on the right.
+- Just Perfection moves the status bar to the bottom. The compact Ubuntu Dock sits in the middle of the same bar, with the clock and system indicators on the right.
+- Lock Panel Bridge manages the panel position when locking and unlocking. Tiling Shell arranges windows.
 
-## Шаг 1. Фон кнопок окна
+## Step 1. Window control backgrounds
 
-Цель — прозрачный фон кнопок в обычном состоянии с видимой подсветкой при наведении и нажатии. Прозрачный фон подхватывает поверхность заголовка в светлом и тёмном режимах. Это правило относится к стандартным кнопкам GTK 4. Приложения с собственным заголовком проверяются отдельно.
+Make standard GTK 4 window controls transparent at rest while keeping the hover and press feedback. The title bar supplies the background in both light and dark modes. Check apps with custom title bars separately.
 
-Правило установлено в `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` (обычно `~/.config/gtk-4.0/gtk.css`). Проверка на тестовом окне GTK 4 показала, что круги исчезли, а значки кнопок остались видны. Уже запущенное приложение может потребоваться открыть заново. [Пример для Libadwaita](https://discourse.gnome.org/t/gnome-49-libadwaita-looking-for-help-to-change-close-button-shape-from-rounded-to-squared/33984)
+The rule is in `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` (usually `~/.config/gtk-4.0/gtk.css`). A GTK 4 test window showed the circles removed and the control icons still visible. Restart running apps if needed. [Libadwaita example](https://discourse.gnome.org/t/gnome-49-libadwaita-looking-for-help-to-change-close-button-shape-from-rounded-to-squared/33984)
 
 ```css
 /* BEGIN Bogdanov window controls */
@@ -23,13 +23,13 @@ windowcontrols > button:not(:hover):not(:active) > image {
 /* END Bogdanov window controls */
 ```
 
-Проверить кнопки на активном и неактивном окне, а также наведение и нажатие. На момент подготовки этого шага пользовательского `gtk.css` не было. Исходное состояние зафиксировано в `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/gtk-css-state.txt`. После применения для отката убрать только блок между маркерами. Если в файле больше ничего нет, можно удалить созданный файл.
+Check active and inactive windows, along with hover and press states. There was no user `gtk.css` before this step. The original state is recorded in `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/gtk-css-state.txt`. To roll back, remove the marked block. If the file contains no other rules, remove it.
 
-## Шаг 2. Фон боковой панели Nautilus
+## Step 2. Nautilus sidebar background
 
-Боковая панель «Файлов» использует цвет области файлов. В светлой Yaru Blue это белый. Для активного и неактивного окна берём цвет из текущей темы. Стандартная подсветка строк остаётся видимой.
+The Files sidebar uses the file pane color, which is white in light Yaru Blue. Both active and inactive windows use the current theme color. Row highlights remain visible.
 
-Добавить в тот же `gtk.css`:
+Add the following to the same `gtk.css`.
 
 ```css
 /* BEGIN Bogdanov Nautilus sidebar */
@@ -40,7 +40,7 @@ windowcontrols > button:not(:hover):not(:active) > image {
 /* END Bogdanov Nautilus sidebar */
 ```
 
-После изменения GTK CSS перезапустить тестовое окно «Файлов» через `systemctl --user restart bogdanov-nautilus-preview.service`. Если тестовый сервис уже выгружен, открыть его заново из текущей сессии GNOME:
+After changing GTK CSS, restart the Files preview with `systemctl --user restart bogdanov-nautilus-preview.service`. If the service has been unloaded, start it again from the active GNOME session.
 
 ```bash
 systemd-run --user --collect --unit=bogdanov-nautilus-preview \
@@ -49,13 +49,13 @@ systemd-run --user --collect --unit=bogdanov-nautilus-preview \
   /usr/bin/dbus-run-session -- /usr/bin/nautilus --new-window /usr/share/themes
 ```
 
-Для отката убрать только этот блок и снова перезапустить тестовое окно. Копия CSS до правки сохранена в `~/.local/state/bogdanov-gnome/nautilus-sidebar.UVoGTd/gtk.css.before`.
+To roll back, remove the marked block and restart the preview. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-sidebar.UVoGTd/gtk.css.before`.
 
-## Шаг 3. Скругление окон
+## Step 3. Window corner radius
 
-Обычные окна приложений на Libadwaita используют радиус 8 px через переменную темы. Для развёрнутых, полноэкранных и прикреплённых к краю окон действует штатный прямой угол. [Переменные Libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1-latest/css-variables.html#window-radius)
+Set an 8 px corner radius on ordinary Libadwaita windows through the theme variable. Maximized, fullscreen, and tiled windows retain square corners. [Libadwaita variables](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1-latest/css-variables.html#window-radius)
 
-Добавить в тот же `gtk.css`:
+Add the following to the same `gtk.css`.
 
 ```css
 /* BEGIN Bogdanov window radius */
@@ -65,21 +65,21 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 /* END Bogdanov window radius */
 ```
 
-Проверка отрисовки Libadwaita показала 8 px у обычного окна и 0 px у развёрнутого, полноэкранного и прикреплённого. После правки перезапустить тестовое окно Nautilus по шагу 2. Для отката убрать этот блок. Копия CSS до правки сохранена в `~/.local/state/bogdanov-gnome/window-radius.5eRhee/gtk.css.before`.
+The Libadwaita render test showed 8 px on ordinary windows and 0 px on maximized, fullscreen, and tiled windows. Restart the Nautilus preview as in step 2. To roll back, remove the marked block. The previous CSS is in `~/.local/state/bogdanov-gnome/window-radius.5eRhee/gtk.css.before`.
 
-## Шаг 4. Иконки Win11
+## Step 4. Win11 icons
 
-В GNOME активирована тема иконок `Win11` со стандартными жёлтыми папками. Светлый вариант установлен в `~/.local/share/icons/Win11` из коммита `a5b460a407da143b32f19a503d7fcebb3edf2371`. [Страница набора](https://www.opendesktop.org/p/1546069/) · [Исходный репозиторий](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371)
+GNOME uses the `Win11` icon theme with default yellow folders. The light variant was installed under `~/.local/share/icons/Win11` from commit `a5b460a407da143b32f19a503d7fcebb3edf2371`. [Theme page](https://www.opendesktop.org/p/1546069/) · [Source repository](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371)
 
-Для повторной установки запустить `bash install.sh --dest "$HOME/.local/share/icons" --theme default` из указанной версии исходников. Установщик создаёт светлый и тёмный варианты и перезаписывает существующие каталоги `Win11` и `Win11-dark`, поэтому при их наличии сначала сохранить копии. Для активации светлого варианта выполнить `gsettings set org.gnome.desktop.interface icon-theme Win11` и перезапустить тестовое окно по шагу 2.
+To reinstall, run `bash install.sh --dest "$HOME/.local/share/icons" --theme default` from that source revision. The installer creates both light and dark variants and overwrites existing `Win11` and `Win11-dark` directories. Back them up first if present. Activate the light variant with `gsettings set org.gnome.desktop.interface icon-theme Win11` and restart the preview as in step 2.
 
-Проверка GTK подтвердила, что значки папки, PDF, обычного текста и пункта «Документы» загружаются из `Win11`. Для отката выполнить `gsettings set org.gnome.desktop.interface icon-theme Yaru-blue` и перезапустить тестовое окно. Исходное значение записано в `~/.local/state/bogdanov-gnome/win11-icons.lpvZxx/icon-theme.before`.
+GTK loaded the folder, PDF, plain text, and Documents icons from `Win11`. To roll back, run `gsettings set org.gnome.desktop.interface icon-theme Yaru-blue` and restart the preview. The original value is in `~/.local/state/bogdanov-gnome/win11-icons.lpvZxx/icon-theme.before`.
 
-## Шаг 5. Цветные иконки в боковой панели Nautilus
+## Step 5. Color icons in the Nautilus sidebar
 
-Первый значок в каждой строке боковой панели предпочитает обычный цветной вариант активной темы. Правило ограничено списком мест в Nautilus. В Win11 для «Избранного» и «Сети» GTK использует монохромные варианты, поскольку обычных аналогов для запрошенных имён в теме нет. [Свойства GTK CSS](https://docs.gtk.org/gtk4/css-properties.html)
+The leading icon in each Places row prefers the regular variant of the active theme. In Win11, GTK falls back to monochrome icons for Starred and Network because the theme lacks regular variants with the requested names. [GTK CSS properties](https://docs.gtk.org/gtk4/css-properties.html)
 
-Добавить в `gtk.css`:
+Add the following to `gtk.css`.
 
 ```css
 /* BEGIN Bogdanov Nautilus sidebar icons */
@@ -89,13 +89,13 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 /* END Bogdanov Nautilus sidebar icons */
 ```
 
-После правки перезапустить тестовое окно по шагу 2. Проверка отрисовки GTK на структуре строки Nautilus подтвердила цветной значок слева и сохранение оформления индикатора справа. Для отката убрать этот блок и снова перезапустить окно. Копия CSS до правки сохранена в `~/.local/state/bogdanov-gnome/nautilus-sidebar-icons.XUi4L9/gtk.css.before`.
+Restart the preview as in step 2. Rendering a GTK row with the Nautilus structure confirmed the color icon on the left and the original indicator styling on the right. To roll back, remove the marked block and restart the preview. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-sidebar-icons.XUi4L9/gtk.css.before`.
 
-## Шаг 6. Скругление всплывающих меню Nautilus
+## Step 6. Nautilus pop-up menu corners
 
-Радиус внешних углов меню «Файлов» уменьшаем с 15 до 8 px. Правило охватывает контекстные меню и меню кнопок, использующие `GtkPopoverMenu` в окне Nautilus.
+Reduce the outside corner radius of Files menus from 15 to 8 px. This applies to context menus and menu buttons that use `GtkPopoverMenu` inside the Nautilus window.
 
-Добавить в `gtk.css`:
+Add the following to `gtk.css`.
 
 ```css
 /* BEGIN Bogdanov Nautilus menu radius */
@@ -105,13 +105,13 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 /* END Bogdanov Nautilus menu radius */
 ```
 
-Тест отрисовки GTK показал 8 px для меню окна Nautilus и 15 px для контрольного меню вне окна и всплывающей панели без класса `menu`. После правки перезапустить тестовое окно по шагу 2. Для отката убрать этот блок и снова перезапустить окно. Копия CSS до правки сохранена в `~/.local/state/bogdanov-gnome/nautilus-menu-radius.oirgCJ/gtk.css.before`.
+The GTK render test measured 8 px for a menu in a Nautilus window and 15 px for a control menu outside it and a popover without the `menu` class. Restart the preview as in step 2. To roll back, remove the marked block and restart. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-menu-radius.oirgCJ/gtk.css.before`.
 
-## Шаг 7. Выделение плиток в Nautilus
+## Step 7. Nautilus grid selection
 
-В режиме значков радиус выделенной плитки составляет 2 px. Подсветка использует системный акцент с прозрачностью GTK. В обычном состоянии выделения непрозрачность цвета составляет 25%. Внутренний отступ всех плиток уменьшен с 6 до 3 px, чтобы при выделении значок и подпись сохраняли положение. [Принципы использования акцента в Windows](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color#accent-color)
+In icon view, selected tiles use a 2 px corner radius. GTK draws the system accent at 25% opacity in the normal selected state. Reduce tile padding from 6 to 3 px for all tiles so the icon and label stay in place when selected. [Windows accent color guidelines](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color#accent-color)
 
-Добавить в `gtk.css`:
+Add the following to `gtk.css`.
 
 ```css
 /* BEGIN Bogdanov Nautilus grid selection */
@@ -130,11 +130,11 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 /* END Bogdanov Nautilus grid selection */
 ```
 
-Тест GTK подтвердил радиус 2 px, внутренний отступ 3 px и подсветку системным синим акцентом с непрозрачностью 25%. После правки перезапустить тестовое окно по шагу 2. Для отката убрать этот блок и снова перезапустить окно. Копия CSS до правки сохранена в `~/.local/state/bogdanov-gnome/nautilus-grid-selection.MZ7920/gtk.css.before`.
+The GTK test measured a 2 px radius, 3 px padding, and a blue system accent at 25% opacity. Restart the preview as in step 2. To roll back, remove the marked block and restart. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-grid-selection.MZ7920/gtk.css.before`.
 
-## Шаг 8. Ярлык «Пуск» в Ubuntu Dock
+## Step 8. Start shortcut in Ubuntu Dock
 
-Ярлык `bogdanov-arcmenu-launcher.desktop` в `~/.local/share/applications/` открывает уже включённый ArcMenu через его интерфейс D-Bus. В Ubuntu Dock он закреплён первым слева. Кнопка «Показать приложения» с девятью точками остаётся последней. Место открытия меню задаёт сам ArcMenu.
+The `bogdanov-arcmenu-launcher.desktop` shortcut under `~/.local/share/applications/` opens the enabled ArcMenu extension through D-Bus. Pin it first on the left. The nine-dot Show Applications button stays at the end. ArcMenu controls where its menu opens.
 
 ```ini
 [Desktop Entry]
@@ -150,10 +150,8 @@ StartupNotify=false
 Categories=Utility;
 ```
 
-Для повторения сохранить этот файл и закрепить ярлык «Пуск» первым в доке. Проверка подтвердила порядок избранного и успешный ответ ArcMenu на вызов `ToggleArcMenu`. Для отката открепить «Пуск» и удалить его файл ярлыка. Исходный порядок избранного сохранён в `~/.local/state/bogdanov-gnome/arcmenu-dock.zvFHLp/favorite-apps.before`.
+Save the file and pin Start first in the dock. The favorites order and the response to ArcMenu's `ToggleArcMenu` were verified. To roll back, unpin Start and remove its desktop entry. The previous favorites order is in `~/.local/state/bogdanov-gnome/arcmenu-dock.zvFHLp/favorite-apps.before`.
 
-Значок «Пуска» выбран из темы Win11 по точному пути к SVG. На другой машине укажи соответствующий абсолютный путь. Копия ярлыка до замены значка сохранена в `~/.local/state/bogdanov-gnome/arcmenu-icon.jnAw7I/launcher.desktop.before`.
+The Start icon uses the exact Win11 SVG path. On another machine, use the corresponding absolute path. The launcher before the icon change is saved in `~/.local/state/bogdanov-gnome/arcmenu-icon.jnAw7I/launcher.desktop.before`.
 
-## Архив эксперимента с KDE
-
-Предыдущий кукбук, пакет темы Plasma, набор иконок, лицензии и скрипты предпросмотра сохранены в `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/kde-experiment.tar.gz`. Архив содержит пути относительно корня репозитория. Перед восстановлением проверь контрольную сумму через `sha256sum -c kde-experiment.sha256` из каталога архива и посмотри список файлов командой `tar -tzf kde-experiment.tar.gz`. Восстанавливай нужные пути выборочно.
+See the [engineering notes](PLAN.md#engineering-notes) for the archived KDE experiment.

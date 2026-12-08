@@ -1,148 +1,158 @@
-# План MVP
+# MVP development plan
 
-Статус: основа переключена на Ubuntu Desktop 26.04.1 LTS. Сборка и установка новой основы ещё не проверены. Результаты и ограничения — в README. Требования — [SPEC](SPEC.md), решения — [ADR](ADR.md).
+Ubuntu Desktop 26.04.1 LTS is pinned as the base. Building and installing it have yet to be verified. [Specification](SPEC.md) · [Architecture decisions](ADR.md)
 
-## Скелет PoC
+## Development workflow
 
-Исторический PoC на Kubuntu прошёл путь от официального ISO до загрузки с виртуального диска после установки Calamares. Этот результат не относится к новой основе. CLI Node/npm реализован; продуктовый слой MVP ещё предстоит добавить.
+A small, dependency-free Node CLI in `scripts/` delegates system operations to xorriso, squashfs-tools, and QEMU. `install.sh` configures a target Ubuntu Desktop root filesystem. `build-iso.sh` is a thin entry point to the common build implementation. Node runs on the host only.
 
-Один небольшой Node CLI в `scripts/`, без npm-зависимостей на старте; готовые xorriso/squashfs/QEMU выполняют системную работу. `install.sh` настраивает целевую Ubuntu Desktop; `build-iso.sh` — тонкий вход в общую сборочную логику, без её копии. Node в продукте не требуется.
+| Command | Purpose |
+| --- | --- |
+| `npm run setup` | Update APT indexes, install host dependencies, and check the environment. Safe to rerun. |
+| `npm run doctor` | Check the host environment without installing packages. |
+| `npm run preload` | Download and verify the pinned source ISO ahead of a build. |
+| `npm run extract` | Prepare the verified ISO's extracted tree. |
+| `npm run components:install -- --root /path/to/rootfs` | Apply the project overlay to an explicit target. The host root is never selected by default. |
+| `npm run build` | Download and verify any missing inputs, extract the ISO, and write the result under `output/`. |
+| `npm run vm:installer` | Open the built ISO in the manual installation VM. |
+| `npm run vm:installer -- --profile theme` | Open the official Ubuntu ISO in a separate VM for theme development. |
+| `npm run vm:desktop` | Reserved for automatic installation with test defaults (ADR-057). The command currently reports that it is pending. |
+| `npm test` | Run the two EXE and MSI invocation checks without Wine, downloads, or a VM. |
 
-| Команда | Действие |
-|---|---|
-| `npm run setup` | Через sudo обновить индексы APT, установить системные зависимости и проверить хост; повторный запуск допустим |
-| `npm run doctor` | Проверить окружение без установки пакетов |
-| `npm run preload` | Заранее получить и проверить ISO и нужные ресурсы; build использует ту же логику при отсутствии кэша |
-| `npm run components:install` | Применить компоненты Bogdanov OS через install.sh к явно выбранной целевой Ubuntu Desktop или дереву сборки; не менять хост неявно |
-| `npm run build` | При необходимости скачать/проверить ISO, распаковать и собрать результат в output |
-| `npm run vm:installer` | Открыть ISO с отдельным диском для ручной установки и визуальной проверки |
-| `npm run vm:desktop` | Запланирована автоматическая установка Ubuntu Desktop с тестовыми defaults (ADR-057); пока команда сообщает о недоступности |
-| `npm run vm:start -- --profile manual` | Повторно открыть вручную установленную систему без ISO |
-| `npm test` | Два быстрых smoke вызова Wine для EXE/MSI, без загрузок и VM |
+Use Ubuntu 26.04 amd64 and Node 24 with npm on the host. If you use nvm, run `nvm install` and `nvm use`. `npm ci` installs Node project dependencies, and `components:install` applies OS components separately. The number of commands is flexible when they share the same build logic (ADR-056).
 
-`original/` — проверенный ISO и исходное дерево; `work/` — изменяемая сборка; `output/` — ISO, SHA256 и отчёты; `vm/` — виртуальные диски и состояние. Все четыре пути в `.gitignore`. Версию/URL/SHA256 основы хранить в отслеживаемой конфигурации; выбран официальный [Ubuntu Desktop 26.04.1 amd64](https://releases.ubuntu.com/26.04.1/). Обновление основы явное; готовые загрузки/распаковку переиспользовать только при совпадении входов. Сумму ISO и подпись SHA256SUMS проверять до использования.
+`setup` uses `sudo apt-get update` and installs the host packages listed in [the CLI](scripts/cli.mjs), including QEMU/KVM, SPICE, UEFI, the viewer, ISO and SquashFS tools, signature verification, and Python. It may prompt for the sudo password. Firmware virtualization settings and user group membership are managed on the host. Fix any `/dev/kvm` access issue there, then rerun `doctor`. Run the build without sudo.
 
-Число команд не ограничено пятью: отдельные preload/install, а при необходимости fetch/extract, допустимы для разработки. Общая логика одна; build собирает эти шаги в последовательность. `npm install` сохраняет стандартное значение установки Node-зависимостей; для компонентов ОС используется `npm run components:install`, чтобы не запускать установку ОС через lifecycle npm. Инструкция подготовки нового хоста — в README; список системных пакетов единственный, в CLI setup.
+`original/` holds the source ISO and extracted tree, `work/` holds intermediate build files, `output/` holds ISOs, SHA-256 files and reports, and `vm/` holds VM state. All four directories are Git-ignored. [Ubuntu Desktop 26.04.1 amd64 release](https://releases.ubuntu.com/26.04.1/) · [Pinned configuration](config.json)
 
-Сборка сохраняет загрузочную структуру исходного ISO; учитывает фактический состав squashfs. Для новой основы проверить штатную установку Ubuntu Desktop и загрузку VM без ISO. QEMU напрямую, без обязательного libvirt. Изменения хоста — через setup, привилегии только нужным операциям. При ошибке/отмене завершать дочерние процессы и освобождать ресурсы, не перезаписывать существующий диск VM молча.
+Update the pinned release explicitly. Verify the checksum manifest's signature and the ISO hash before using the source. Reuse cached downloads and extracted trees when the inputs match. Preserve the source's boot layout and account for the ISO's actual SquashFS layers.
 
-## Визуальная проверка VM
+## Visual verification in VMs
 
-Профили переиспользуют один запускатель QEMU. Для автоматического режима используем штатный механизм установщика Ubuntu. Фактические результаты PoC и доступные команды — в README.
+All profiles share the same QEMU launcher. Use QEMU/KVM directly with a separate SPICE viewer. Keep VM disks, UEFI state, screenshots, logs, and runtime metadata under the Git-ignored `vm/` directory. Track the scenario source. When a command fails or is cancelled, release its resources and preserve existing VM disks.
 
-- `vm:installer`: показать окно VM, подключить выбранный собранный ISO и диск профиля `manual`; при первом запуске диск пустой. Пользователь проходит штатный установщик Ubuntu Desktop и проверяет Live/установку. При последующих запусках диск сохраняется; `vm:start -- --profile manual` загружает его без ISO.
-- `vm:desktop` (запланировано): настроить штатный [Autoinstall](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html) для нового диска профиля `desktop`, после установки отключить ISO и проверить загрузку GNOME с диска. При повторном запуске использовать проверенную установку. При сбое показать ошибку и диагностику. Старый сценарий Calamares удалён.
-- «По умолчанию» означает короткий тестовый профиль: язык/раскладка/часовой пояс, локальный пользователь и автоматическая разметка единственного виртуального диска. Значения фиксируются в конфигурации стенда; автологин/учётные данные тестов не становятся настройками выпускаемого ISO.
-- Профили `manual` и `desktop` используют собранный ISO, показывают SHA256 и автоматически проверяют нужные зависимости. Если готового ISO нет, сообщить команду build. Состояние хранить в `vm/manual/` и `vm/desktop/` вместе с SHA256 ISO и конфигурацией установки.
-- Для разработки темы `vm:installer --profile theme` открывает проверенный официальный ISO Ubuntu и отдельный диск `vm/theme/` для ручной установки. `vm:start --profile theme` загружает сохранённый диск независимо от сборок Bogdanov OS.
-- Для профиля хранить диск и UEFI-состояние. При несовпадении ISO/конфигурации не использовать старую установку как новую: предложить `--fresh`. Этот флаг явно начинает новую установку, сохраняя прежний диск отдельно; без него повторный запуск данные не стирает. Уже запущенную VM не открывать вторым процессом на том же диске.
-- Все диски, UEFI/NVRAM, снимки, runtime-метаданные, логи и скриншоты VM размещать внутри проектного `vm/`, исключённого из Git; не использовать внешние системные каталоги как неявное хранилище. Исходники/общую конфигурацию сценариев хранить вне vm/ под Git.
+- **Manual profile.** `vm:installer` attaches the built ISO and opens `vm/manual/`. Install Ubuntu Desktop using the stock installer. `vm:start --profile manual` boots the saved disk without the ISO after manual installation.
+- **Theme profile.** `vm:installer --profile theme` verifies the official Ubuntu ISO and opens `vm/theme/` for manual installation. `vm:start --profile theme` boots its saved disk independently of project builds.
+- **Automatic profile (planned).** Use Ubuntu's stock Autoinstall for a new disk under `vm/desktop/`, eject the ISO, and verify that the installed GNOME session boots from disk. Reuse verified installed state on later starts. A started QEMU process and an incomplete install are insufficient. Report failures with logs and a screenshot where possible. The old Calamares scenario has been removed. [Ubuntu Autoinstall documentation](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html)
+- Automatic test defaults cover locale, keyboard, time zone, a local user, and partitioning the sole virtual disk. Keep test credentials and automatic login in the VM. Verify locale and time zone on the pinned ISO.
+- Associate each profile with its ISO checksum and machine configuration. For a mismatch, `--fresh` starts a new installation and preserves the old directory. Avoid opening the same disk in two QEMU processes. The `manual` and planned `desktop` profiles use the built ISO and should point developers to `build` when it is absent.
 
+```bash
+npm run vm:start -- --profile manual
+npm run vm:console -- --profile manual
+npm run vm:shell -- --profile manual
+npm run vm:stop -- --profile manual
+npm run vm:installer -- --profile manual --fresh
+```
 
-### Стенд VM и доступ
+Use `--profile theme` to manage the theme VM. Closing the viewer leaves the guest running. `vm:shell` sends Ctrl+Alt+T and connects the viewer. `vm:stop` requests a graceful shutdown.
 
-- Хост: Node 24/npm через существующий nvm; зависимости Ubuntu 26.04 устанавливает `npm run setup`. QEMU/KVM напрямую, без libvirt (ADR-060); штатный просмотрщик SPICE подключается отдельно от процесса VM.
-- `vm:console` открывает экран работающей VM; `vm:shell` отправляет Ctrl+Alt+T для штатного терминала гостя и подключает экран. Профиль `theme` сохраняет проброс SSH на 127.0.0.1:2224 с ручной настройкой гостя. Проверку установленной системы через serial перенести на новую основу без дополнительных агентов в ISO.
-- Профиль в config.json: KVM, CPU host, 4 vCPU/8 ГБ RAM/64 ГБ sparse qcow2, VirtIO-диск/сеть, UEFI, экран 1280×800. Это рабочая стартовая конфигурация, не измеренный оптимум. Все изменяемые данные VM — в игнорируемом vm/.
-- Для будущего Autoinstall тестовые учётные данные и автологин ограничить отдельной VM. Проверить настройки локали и часового пояса на закреплённом ISO.
-- Графика PoC — virtio-vga без подтверждённого 3D. VirGL/OpenGL и Venus/Vulkan проверять отдельно; игровую производительность и DXVK не выводить из наличия KVM.
-- Ранее сравнивались документации QEMU/KVM, VirtualBox и VMware Workstation; локальных сравнительных замеров нет, самый быстрый вариант не объявляем.
+The host settings in `config.json` use KVM, the host CPU model, 4 vCPUs, 8 GiB RAM, a sparse 64 GiB disk, VirtIO storage and networking, UEFI, and a 1280×800 display. These are starting values. Verify graphical performance separately. The PoC uses virtio-vga. VirGL/OpenGL, Venus/Vulkan, DXVK performance, and gaming performance remain unverified. Bring the serial-based installed-system check to the Ubuntu base using existing guest capabilities.
 
-Источники: [QEMU/KVM и VirtIO](https://www.qemu.org/docs/master/system/introduction.html), [virt-manager/virt-viewer](https://virt-manager.org/), [SPICE](https://www.spice-space.org/spice-user-manual.html), [VirtIO GPU](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html), [VirtualBox](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/), [VMware Workstation](https://www.vmware.com/products/desktop-hypervisor/workstation-and-fusion).
+The theme profile exposes `overlay/usr/share/themes/` and `overlay/usr/share/icons/` over read-only VirtIO 9p. After manual installation, create `/usr/local/share/themes` and `/usr/local/share/icons` inside the guest and add these entries to its `/etc/fstab`.
 
-## Последовательность
+```fstab
+bogdanov-themes /usr/local/share/themes 9p trans=virtio,version=9p2000.L,cache=none,ro,nodev,nosuid,nofail,x-systemd.automount 0 0
+bogdanov-icons /usr/local/share/icons 9p trans=virtio,version=9p2000.L,cache=none,ro,nodev,nosuid,nofail,x-systemd.automount 0 0
+```
 
-Сейчас: приводим конфигурацию и инструкции в соответствие с Ubuntu Desktop. Оформление Bogdanov Default продолжим после переключения основы. Для Wine оставляем только минимальную проверку вызова EXE/MSI. Подробные наборы приложений и покрытие — после MVP; USB отложен.
+The theme VM forwards `127.0.0.1:2224` to guest port 22. Set up SSH and its key inside a new guest as needed. Desktop appearance experiments on the host live in the [GNOME cookbook](COOKBOOK.md).
 
-| Этап | Работа | Результат проверки |
-|---|---|---|
-| 1. Основа | Закрепить официальный Ubuntu Desktop 26.04.1 LTS ISO и SHA256. Проверить состав GNOME и установщика, архитектуру, режимы загрузки, переопределения и штатный Autoinstall. | Конкретная основа; пробный автосценарий запускает приложение и проверяет результат. Названия/версии из переписки не принимаются на веру. |
-| 2. Минимальный слой | Создать install.sh и нужные overlay/assets; общая логика для ISO, системные defaults отдельно от live-сессии и нового пользователя. Проверять условия запуска и ошибки. | Чистая Ubuntu Desktop получает изменения; повторный запуск не дублирует записи и не сбрасывает настройки пользователя. |
-| 3. Совместимость | Выбрать минимальную интеграцию Wine/Proton/UMU без дублей; PowerShell, ассоциации, пункты меню, точки запуска в штатном терминале, команды-обёртки. Проверить на чистом профиле. | EXE/MSI 32/64 бит: скачать → двойной клик → установить → меню → запуск после перезагрузки. BAT/CMD/PS1 выполняются явно; SH штатно. |
-| 4. Интерфейс | Bogdanov Default, светлая/тёмная темы, шрифты/иконки, панель/меню/поиск, системные приложения и все клавиши SPEC §6. Брендинг всех экранов. | Новый пользователь сразу получает нужный интерфейс; обе темы читаемы, действия работают, исключения записаны. |
-| 5. ISO | build-iso.sh на общей логике install.sh; настроить оформление штатного установщика Ubuntu Desktop. Разделить исходный ISO, рабочий каталог и результат; исключить данные хоста и временные файлы. | Повторяемая локальная сборка; live-сессия и установленная система получают настройки; контрольная сумма результата. |
-| 6. Приёмка | Минимальные smoke своих интеграций и визуальная приёмка ОС в QEMU/KVM; расширенное покрытие после MVP. | Пройдены обязательные smoke и SPEC §12; в README есть команды, конфигурация VM, версии, результаты и ограничения. |
+Background references include [QEMU/KVM and VirtIO](https://www.qemu.org/docs/master/system/introduction.html), [virt-manager / virt-viewer](https://virt-manager.org/), [SPICE](https://www.spice-space.org/spice-user-manual.html), and [VirtIO GPU](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html). VirtualBox and VMware documentation were also reviewed. No local benchmark established a performance ranking. [VirtualBox](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/) · [VMware Workstation](https://www.vmware.com/products/desktop-hypervisor/workstation-and-fusion)
 
-Сначала проверить рискованные сценарии совместимости, defaults нового пользователя и автоматизацию взаимодействия с GUI, затем полировать оформление. До MVP не расширять smoke сверх согласованного минимума. Повторяемая сборка не означает побитово идентичный ISO.
+## Milestones
 
-## Минимальные smoke до MVP
+| Stage | Work | Acceptance |
+| --- | --- | --- |
+| 1. Base | Pin Ubuntu Desktop 26.04.1 LTS and its SHA-256. Verify the GNOME and installer contents, architecture, boot modes, overrides, and Autoinstall. | An identified base and a small VM scenario with an observed result. Verify actual versions. |
+| 2. Minimal integration | Use `install.sh`, `overlay/`, and `assets/`. Share build logic and distinguish system defaults, the Live session, and new-user defaults. | A clean Ubuntu system receives the overlay. Reruns preserve preferences and avoid duplicates. |
+| 3. Compatibility | Select a minimal Wine/Proton/UMU integration. Configure PowerShell, associations, menu and terminal entries, and wrappers. Check a clean profile. | 32-bit and 64-bit EXE/MSI scenarios cover launch, installation, menu entry, and relaunch after reboot. BAT/CMD/PS1 have an explicit run action and SH follows the stock flow. |
+| 4. Interface | Assemble Bogdanov Default, light and dark modes, fonts, icons, desktop controls, system applications, branding, and SPEC §6 shortcuts. | The new-user desktop appears automatically. Both modes are legible and controls work. Document exceptions. |
+| 5. ISO | Reuse installer logic from `build-iso.sh` and customize the stock installer within its supported configuration. Keep source, work, and output separate. | A repeatable checksum-backed build applies the expected defaults in Live and after installation. |
+| 6. Acceptance | Run minimal integration tests and inspect the OS in QEMU/KVM. Defer broader coverage until after MVP. | Pass the required smoke checks and SPEC §12. Document commands, configuration, versions, results, and limitations. |
 
-`npm test` проверяет два контракта обработчика: файл EXE и файл MSI передаются в `wine start /unix` с неизменённым путём. В тесте используется пробник команды Wine и крошечные временные файлы; скачивать программы, устанавливать Wine на хост и запускать VM не нужно. Это проверка нашей интеграции, не эмуляции Windows.
+Check risky compatibility paths, new-user defaults, and VM interaction before polishing the desktop. Identify the source and licensing of any overrides. A repeatable process does not imply byte-identical ISO builds.
 
-Сборку и установку ОС проверяем командами `build`, `vm:installer` и визуальной приёмкой. Автоматическая установка VM остаётся запланированным инструментом разработки по ADR-057.
+## MVP smoke tests
 
-После MVP вернуться к покрытию сборки/установщика, пользовательских настроек, тем/клавиш, CLI, ошибок/отмены и обновлений. При необходимости добавить реальные EXE/MSI, меню Windows-программ, скрипты и разные пути/архитектуры. Матрицы совместимости Wine и игровой стек сейчас не развиваем.
+`npm test` checks two contracts. An EXE path and an MSI path reach `wine start /unix` unchanged, including spaces and Cyrillic characters. The tests use a command probe and tiny temporary files. They do not run Wine or establish third-party application compatibility.
 
-## Отдельно обсудить: Windows/DOS-команды в Bash
+Verify the OS with `build`, `vm:installer`, and visual acceptance. Autoinstall remains a development tool planned under ADR-057. After MVP, revisit build and installer coverage, user settings, themes, shortcuts, CLI, errors and cancellation, and updates. Expand to real EXE/MSI fixtures, installed program menus, scripts, paths, and architectures as needed. Wine compatibility matrices and gaming remain outside the current test scope.
 
-Запланировать привычные команды вроде `dir`, `print` и других. Список, семантику, аргументы и способ реализации обсудить с пользователем позже. Сначала проверить уже имеющиеся нативные команды; пока не добавлять алиасы, обёртки и эмуляцию поведения DOS.
+## Engineering notes
 
-## USB: два режима и проверка назначения
+- The current PoC build adds `bogdanov-poc.json`. The product theme, branding, and Wine integration into the ISO remain later work.
+- On the old Kubuntu base, the PoC verified the signed ISO, remastering, Calamares installation, UEFI disk boot, KDE, and KVM. The old ISOs were removed and the VM disks were retained. Ubuntu Desktop needs its own acceptance run. [Historical PoC commit](https://github.com/vv-bogdanov/bos/commit/51ab1fbe93193fdde99b4b9a4436bdc184e13b2337f5011fac346f6c1f0ab361)
+- In a separate VM with Wine 10, WinSCP launched and an MSI installation completed. These results are specific to those trials. The current [desktop handler](overlay/usr/share/applications/bogdanov-wine.desktop) forwards files to `wine start /unix`. Wine is not yet part of the product ISO.
+- A previous agent environment had `no-new-privileges` set and lacked a visible system SPICE module. VM trials used official SPICE packages unpacked under `original/tools/root`. Use the commands below only if those packages are already unpacked and `doctor` reports missing SPICE. On a normal host, use `npm run setup`.
 
-Отложено до приёмки результата в VM; сейчас не реализуем.
+```bash
+export QEMU_MODULE_DIR="$PWD/original/tools/root/usr/lib/x86_64-linux-gnu/qemu"
+export LD_LIBRARY_PATH="$PWD/original/tools/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
 
-- `flash` записывает загрузочный ISO для Live/установщика; `install` создаёт полноценную ОС с сохранением программ/настроек. Оба режима стирают цель и запускаются только явной USB-командой, отдельно от build/test.
-- Допуск: целый USB-носитель с согласованными признаками флешки, однозначной моделью/serial и размером **меньше 500 ГБ** (`size < 500_000_000_000` байт). Размер должен также вмещать образ/установку. USB, removable и размер по отдельности не доказывают физический тип; неоднозначные устройства и известные HDD/SSD отклонять.
-- По данным udev/lsblk и зависимостям дисков исключать внутренние/системные носители, загрузку, swap, диск проекта/исходного ISO, read-only и занятые устройства. Непонятная топология — отказ; обхода `--force` нет.
-- Выбор по `/dev/disk/by-id/usb-…`; показать модель, serial, объём, разделы и запросить подтверждение стирания. Размонтировать только подтверждённую флешку, без принуждения; перед записью повторно сверить идентичность/размер/занятость, удерживать проверенный дескриптор и блокировку. При переподключении/замене цели — остановка.
-- `flash`: напрямую записать проверенный ISO, синхронизировать, сверить SHA256 чтением диапазона образа. `install`: обычная установка из Live-среды на выбранную флешку через штатный установщик Ubuntu Desktop, без промежуточной VM; загрузчик и разделы должны оказаться на этой флешке, диски хоста не изменяются.
-- Команда `usb install` проверяет цель и запускает штатный путь установки в подходящей Live-среде; с обычной установленной системы она не должна притворяться готовым установщиком. Подготовка/загрузка Live и точный способ запуска ещё требуют реализации; Node не добавлять в продукт только ради npm-команды. После установки проверить автономную загрузку и сохранение данных. Проверки цели из CLI не считать автоматической защитой дальнейшего ручного выбора диска в установщике Ubuntu — связь с подтверждённой целью должна быть проверена.
+The old KDE cookbook, Plasma theme package, icons, licenses, and preview scripts were archived locally in `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/kde-experiment.tar.gz`. The archive paths are relative to the repository root. Before extracting, check `sha256sum -c kde-experiment.sha256` from the archive directory and list entries with `tar -tzf kde-experiment.tar.gz`. Restore only the needed paths.
 
-Будущие проверки USB — на моделях устройств и виртуальном USB, без записи на диски хоста. Успех в VM не означает проверку физического железа. Реализации пока нет.
+## Windows and DOS commands in Bash
 
-## Готовые подходы для проверки
+Discuss familiar commands such as `dir` and `print` later. First check available native commands, then agree on the command list, behavior, arguments, and implementation. Aliases, wrappers, and DOS emulation are outside current work.
 
-Это варианты реализации, не новые обязательства и не подтверждённая совместимость.
+## USB modes and target validation
 
-- Штатные настройки GNOME Shell и Ubuntu Dock, готовые расширения при необходимости. Вариант: панель снизу, меню слева, поиск рядом, трей и часы справа. Проверить переопределения на чистой системе отдельно от локальных экспериментов в кукбуке.
-- GNOME Settings: менять точки запуска и штатную конфигурацию; глубокую перегруппировку не делать.
-- Nautilus: название «Проводник», папки/диски в боковой панели, адрес/поиск, привычные контекстные действия. Сохранять штатное поведение скрытых файлов и расширений.
-- Штатный терминал Ubuntu: `wine cmd`, `pwsh`, `bash`; точные пути и аргументы проверить. Обёртки передают аргументы и текущий каталог; Linux PATH не считать автоматически доступным внутри Wine CMD. Скрипты имеют отдельные действия редактирования/выполнения.
-- Bottles оценивать только как готовый способ упростить интеграцию; не делать обязательным, Steam также не требуется по умолчанию. DXVK/VKD3D не дублировать внутри выбранного окружения.
-- Проверять приложения и скрипты с зафиксированными версиями/ожидаемым результатом, включая пути с пробелами и кириллицей. Windows API/WMI, службы, модули PowerShell, драйверы, античиты и отдельные Office/Adobe требуют проверки; общую совместимость не обещать.
-- Установщик Ubuntu Desktop: проверить поддерживаемые способы настройки оформления и передачу Autoinstall на закреплённом ISO.
-- squashfs-tools/xorriso — кандидаты сборки. Cubic обсуждался, но не выбран; инструмент должен соответствовать автоматизированному build-iso.sh.
-- QEMU/KVM + virt-manager, UEFI/OVMF, снапшоты. Предлагались 8 vCPU, 16 ГБ RAM, динамический диск 64 ГБ, Virtio/3D — стартовый вариант, не требования и не гарантия графической совместимости. Режимы загрузки выбрать явно.
-- Записывать реальные версии пакетов, фиксировать необходимые сторонние ресурсы, не замораживать штатные обновления Ubuntu.
-- Ориентиры: Zorin OS/Linux Mint по удобству. Проверять поддержку GNOME, происхождение и лицензии ресурсов до включения готовых компонентов.
+Defer both modes until VM acceptance. Both erase the target and require an explicit USB command, separate from build and tests.
 
-## Сохранённые идеи после MVP
+- `flash` writes the verified Live or installer ISO directly to the target, flushes it, then checks SHA-256 by reading back the image range. `install` performs a full installation directly from the Ubuntu Live environment. Place the bootloader and partitions on the USB target, preserve its programs and settings across reboots, and leave host disks intact.
+- Accept a whole USB flash drive with an unambiguous model and serial and a capacity **below 500 GB** (`size < 500_000_000_000` bytes) that can hold the image or installation. USB transport, removability, and size are individual signals. Reject ambiguous devices and known HDDs or SSDs.
+- Use udev, lsblk, and device relationships to exclude internal and system drives, boot and swap devices, the project and source ISO drive, read-only media, and busy devices. Unknown topology is a rejection. Provide no `--force` bypass.
+- Select by `/dev/disk/by-id/usb-…`. Display model, serial, capacity, and partitions, then confirm erasure of that drive. Unmount only the confirmed drive without forcing it. Recheck identity, capacity, and use immediately before writing and keep the verified descriptor and lock. Stop if the drive is reconnected or replaced.
+- `usb install` must verify the target and invoke the stock installer in a suitable Live environment. Preparing and launching that environment is still pending. A target validated by the CLI must be verified as the target actually selected in the installer. Keep Node out of the product ISO for this command alone. Verify autonomous boot and persistence afterward.
+- Test with simulated device layouts and virtual USB. Physical writes to host drives are outside those tests, and success in a VM does not establish hardware compatibility.
 
-Порядок этапов — SPEC §13. Ниже кандидаты, а не список предустановки.
+## Approaches to evaluate
 
-| Область | Полезные идеи |
-|---|---|
-| Приложения | Chrome из официального источника после проверки условий распространения; OpenCode Desktop/CLI. Улучшить графическую установку, обновление, запуск и удаление Linux/Windows-приложений. |
-| Перехват EXE/MSI | После MVP: распознавание установщика и предложение нативной версии/аналога по образцу Zorin Exec Guard; [исследование](research/topapps/zorin-exec-guard.md). Форк и интеграция отдельно согласуются. |
-| Настройки | Возможные категории: система, устройства/Bluetooth, сеть, персонализация, приложения, учётные записи, время/язык, игры, доступность, безопасность, обновления. Свою оболочку оценивать отдельно. |
-| Invisible Security | Низкий приоритет фоновых проверок, карантин вместо автоудаления, без принудительных перезагрузок и лишних вопросов; штатные привилегии сохраняются. ClamAV, AppArmor/firewall, unattended-upgrades, Lynis, AIDE, fwupd — сначала проверить базовый состав. Расписание не выбрано; эталоны AIDE обновлять после законных изменений. Изоляцию Windows-программ оценивать вместе с UX. Центр безопасности возможен как отображение статусов готовых утилит. |
-| AI | OpenCode System Assistant: обучение пользователя, диагностика, программы и автоматизация. Штатные конфигурации без форка; `/etc/opencode/` проверить. Отдельно спроектировать полномочия, подтверждения чувствительных действий, штатное повышение привилегий/изоляцию и запрет автоматической отправки логов. Облачные модели могут стоить денег. |
-| Восстановление | Timeshift для системы, Kup/restic для пользовательских файлов. |
-| Удобства | интеграция с телефоном, файловые панели, терминал и правила окон, виртуальные столы. Возможные клавиши: Win + Ctrl + стрелки, F2, Alt + Enter, Ctrl + Shift + N. Сохранять уже работающие штатные действия. |
-| Nautilus | Оболочка в текущей папке, полный путь, архивирование, сетевые папки, диск C: Wine; не менять файловые подсистемы и не навязывать power-user настройки. KeePassXC, WireGuard, Flatseal, uBlock Origin и административные утилиты — необязательные кандидаты. |
-| Установка | OEM, восстановление, автоматическая/массовая и offline-установка, Dual Boot, шифрование, Secure Boot/TPM — исследовать отдельно, не обещать как дополнительные функции MVP. |
-| Внешний вид | Возможные компоновки Classic/Standard/Modern/Dock; MVP — одна Bogdanov Default, два цветовых режима. Кандидаты для отдельной проверки: иконки Papirus, Tela, шрифты Inter, Manrope и IBM Plex. |
-| Релизы | CI/CD, подписи ISO/релизов, SHA256, проверка зависимостей, SBOM/attestations; ключ подписи отдельно от CI. Перед публикацией — условия распространения Ubuntu/проприетарных пакетов, лицензии/происхождение ресурсов, реальное железо: драйверы, Wi-Fi/Bluetooth, питание, игровые нагрузки. |
+These are implementation options. Validate compatibility and confirm scope before adopting them.
 
-## История и предохранители
+- Start with GNOME Shell and Ubuntu Dock settings, and use existing extensions as needed. One layout places the panel at the bottom, the menu and search on the left, and the tray and clock on the right. Verify overrides on a clean install independently of the cookbook.
+- Change GNOME Settings entry points and supported settings. Keep extensive regrouping deferred.
+- For Nautilus, consider the File Explorer name, folders and drives in the sidebar, address and search controls, and familiar context actions. Preserve stock hidden-file and extension behavior.
+- For the stock Ubuntu terminal, verify the paths and arguments for `wine cmd`, `pwsh`, and `bash`. Wrappers pass arguments and the working directory. Verify command lookup separately inside Wine CMD. Provide distinct edit and run actions for scripts.
+- Consider Bottles only if it simplifies integration. Steam is optional. Reuse bundled DXVK and VKD3D.
+- Pin versions and expected results when testing apps and scripts. Include paths with spaces and Cyrillic. Windows API/WMI, services, PowerShell modules, drivers, anti-cheat, Office, and Adobe workflows need separate checks.
+- Check supported installer appearance overrides and Autoinstall input on the pinned ISO. xorriso and squashfs-tools remain candidates for build steps. Cubic was considered. Any tool needs to fit the automated `build-iso.sh` workflow.
+- QEMU/KVM with virt-manager, UEFI/OVMF, snapshots, 8 vCPUs, 16 GB RAM, a dynamic 64 GB disk, and VirtIO/3D were discussed as candidates. Choose boot modes explicitly and verify graphics capability separately.
+- Record actual package versions, pin needed third-party resources, and retain standard Ubuntu updates. Zorin OS and Linux Mint are usability references. Verify GNOME support and asset provenance and licensing before inclusion.
 
-- Ранние планы с десятью модулями, DEB-метапакетами, APT-репозиторием и CI/CD заменены минимальной структурой и локальной сборкой (ADR-006/007/011/041). Первоначальный отказ от автоматизированных проверок пересмотрен ниже.
-- Windows-совместимость возвращена в обязательный MVP; Bottles необязателен, безопасность и AI перенесены после MVP (ADR-027/029/044).
-- По уточнению пользователя исключены дополнительные dev-инструменты/SDK, изменения файловой системы и навязанные настройки Dolphin (ADR-005/025/042).
-- Собственная оболочка настроек, новые экраны/модули Calamares и обязательная фиксация всех пакетов заменены штатными механизмами (ADR-014/024/037).
-- Точные версии Plasma, лицензии, пути конфигураций, совместимость и оценки в днях из переписки не считались проверенными или согласованными.
-- 2026-12-07: по команде пользователя сокращены документы, идеи перенесены сюда; архив DISCUSSION.md и отдельный IDEAS.md удалены из проекта. ADR-007 уточнён, ADR-049 явно закрепил минимум Owned code; продуктовый объём сохранён.
-- 2026-12-07: пользователь подтвердил KDE и перенёс Zorin-перехват после MVP (ADR-001/051). ADR-040/041 пересмотрены: вместо преимущественно ручных проверок обязательны малые локальные smoke-автотесты; запрет CI/CD и тяжёлой инфраструктуры сохранён (ADR-050/052).
-- 2026-12-07: пользователь запросил оба USB-режима с проверкой, что цель — выбранная внешняя флешка; добавлены ADR-053/054 и S13/S14. Основные тесты остаются в VM, физическая запись не входит в автоматический PoC.
+## Post-MVP ideas
 
-- 2026-12-07: по запросу KISS интерфейс PoC сокращён до пяти команд; загрузка/распаковка включены в build. Пользователь добавил предел USB строго меньше 500 ГБ (ADR-055); проверка назначения сохранена.
-- 2026-12-07: пользователь уточнил KISS: отдельные preload/install и другие удобные команды разрешены, лимит пяти команд снят (ADR-056). Обязательная установка физического USB через VM отменена: напрямую из Live штатным установщиком; VM остаётся для испытаний (ADR-053).
-- 2026-12-07: добавлены отдельные визуальные режимы VM: ручная установка из ISO и автоматическая установка с открытием готового рабочего стола; повторный запуск сохраняет состояние, автотесты используют свои диски (ADR-057/058).
+See SPEC §13 for sequencing. The entries below are candidates for investigation.
 
-- 2026-12-07: по прямому указанию пользователя USB/S13/S14 перенесены за приёмку результата в VM (пересмотр ADR-053); требования защиты USB сохранены. Следующий шаг — консольные Windows-программы через Wine, без Proton на текущем этапе (ADR-062).
+| Area | Ideas |
+| --- | --- |
+| Applications | Chrome from its official source after checking redistribution terms, OpenCode Desktop/CLI, and improved graphical install, update, launch, and removal for Linux and Windows applications. |
+| EXE/MSI interception | Identify installers and suggest native releases or alternatives in the style of Zorin Exec Guard. Forking and integration need separate approval. [Research](research/topapps/zorin-exec-guard.md) |
+| Settings | Consider System, Devices/Bluetooth, Network, Personalization, Apps, Accounts, Time and Language, Gaming, Accessibility, Security, and Updates. Evaluate a custom settings shell separately. |
+| Unobtrusive security | Low-priority background checks, quarantine, no forced restarts, few prompts, and privilege separation. Check the base for ClamAV, AppArmor/firewall, unattended-upgrades, Lynis, AIDE, and fwupd. A schedule is still open. Update AIDE baselines after legitimate changes. Evaluate Windows app isolation with its UX. A security center could display status from existing tools. |
+| AI | OpenCode System Assistant for onboarding, diagnostics, apps, and automation. Use stock configuration and verify `/etc/opencode/`. Design permissions, approval for sensitive actions, supported privilege elevation and isolation, and restrict automatic log sending. Cloud models may cost money. |
+| Recovery | Timeshift for system state, Kup or restic for user files. |
+| Desktop utilities | Phone integration, file panes, terminal integration, window rules, and virtual desktops. Candidate shortcuts include Win + Ctrl + arrow keys, F2, Alt + Enter, and Ctrl + Shift + N. Preserve working defaults. |
+| Nautilus | Shell in the current directory, full path, archiving, network shares, and access to Wine's C: drive. Keep stock file systems and opt-in power-user settings. KeePassXC, WireGuard, Flatseal, uBlock Origin, and administration tools are optional candidates. |
+| Installation | Research OEM setup, recovery, automated and offline installations, dual boot, encryption, Secure Boot, and TPM separately. |
+| Appearance | Classic, Standard, Modern, and Dock are possible layouts. The MVP has one Bogdanov Default theme and two modes. Papirus, Tela, Inter, Manrope, and IBM Plex are candidates. |
+| Releases | CI/CD, ISO and release signatures, SHA-256, dependency verification, SBOMs, and attestations. Keep the signing key separate from CI. Before release, verify Ubuntu and proprietary redistribution terms, asset licenses and provenance, and real hardware, including drivers, Wi-Fi/Bluetooth, power, and gaming workloads. |
 
-- 2026-12-07: пользователь уточнил границу продукта: конструктор, интерфейс, GUI/CLI; совместимость обеспечивает Wine. Прежний обязательный широкий набор S01–S14 и покрытие каждой фичи заменены двумя минимальными Wine smoke (ADR-040/041/050/052/062). Покрытие после MVP. Windows/DOS-команды в Bash (dir/print и др.) записаны для отдельного обсуждения, без реализации.
+## Decision history
 
-- 2026-12-07: ADR-008 заменил прежнюю цепочку «конфигурации → темы → готовые пакеты → скрипты → собственный код» принципом сборки и штатной настройки готовых компонентов. Причина — закрепить границу своей разработки на уровне сборки и интеграции.
-
-- 2026-12-07: пользователь сменил основу с Kubuntu, KDE Plasma и Calamares на Ubuntu Desktop 26.04.1 LTS с GNOME и штатным установщиком Ubuntu (ADR-001/002/006/012/017–019/021–026/033/037/039). Старую сборку и результаты VM не переносим как подтверждение новой основы. Автоустановка остаётся задачей ADR-057. На этом этапе обновлены конфигурация, скрипты и документация без сборки ISO или запуска VM.
+- Early plans for ten modules, DEB metapackages, an APT repository, and CI/CD gave way to a minimal structure and local builds (ADR-006/007/011/041). The original decision against automated checking was revised later.
+- Windows compatibility returned to MVP. Bottles stayed optional, and security and AI moved beyond MVP (ADR-027/029/044).
+- Additional developer tools and SDKs, file system changes, and imposed Dolphin preferences were excluded (ADR-005/025/042).
+- A custom settings shell, new Calamares screens and modules, and mandatory pinning of all packages gave way to supported mechanisms (ADR-014/024/037). Plasma version numbers, licensing, paths, compatibility, and estimates discussed in chat were provisional.
+- 2026-12-07 · Documentation was consolidated, ideas moved into PLAN, and DISCUSSION.md and IDEAS.md were removed. ADR-007 was clarified and ADR-049 emphasized minimizing owned code. Product scope stayed the same.
+- 2026-12-07 · KDE was confirmed at that stage and Zorin-style interception moved after MVP (ADR-001/051). ADR-040/041 replaced a predominantly manual approach with small local automated checks, while keeping CI/CD and heavy infrastructure out (ADR-050/052).
+- 2026-12-07 · Both USB modes were requested with verification of the selected external drive. ADR-053/054 and S13/S14 were added. Physical writes stayed outside the automated VM PoC.
+- 2026-12-07 · The PoC CLI was reduced to five commands, with download and extraction handled by build. USB targets were restricted to strictly below 500 GB (ADR-055).
+- 2026-12-07 · Separate preload, install, and other useful commands were allowed, removing the five-command cap (ADR-056). Physical USB installation moved to the stock Live installer, with VMs reserved for tests (ADR-053).
+- 2026-12-07 · Added separate visual VM modes for manual and automatic installation. Repeated runs preserve state and automated tests use their own disks (ADR-057/058).
+- 2026-12-07 · USB and S13/S14 moved after VM acceptance, preserving target safeguards (ADR-053). The next Windows test focus was console applications via Wine (ADR-062).
+- 2026-12-07 · The project scope was clarified as an OS assembler with interface, GUI, and CLI. Wine provides compatibility. Two minimal Wine smoke tests replaced the S01–S14 matrix and per-feature test requirements (ADR-040/041/050/052/062). DOS commands in Bash were recorded for later discussion.
+- 2026-12-07 · ADR-008 replaced the previous configuration → theme → package → script → code sequence with assembly and supported configuration of existing components. This keeps project development focused on integration.
+- 2026-12-07 · Ubuntu Desktop 26.04.1 LTS with GNOME and Ubuntu's stock installer replaced Kubuntu, Plasma, and Calamares (ADR-001/002/006/012/017–019/021–026/033/037/039). The migration changed configuration, scripts, and documentation without a build or VM run. Prior results apply to the old base. Autoinstall remains ADR-057 work.

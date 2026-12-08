@@ -1,67 +1,67 @@
-# Принятые решения
+# Architecture decisions
 
-Одно решение на строку; ID постоянны. Требования — [SPEC](SPEC.md), порядок пересмотра — [AGENTS](AGENTS.md), варианты и история — [PLAN](PLAN.md).
+Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS](AGENTS.md) for the revision process, and [PLAN](PLAN.md) for options and history.
 
-- ADR-001: Бесплатная открытая ОС для пользователей Windows на официальной Ubuntu Desktop 26.04.1 LTS с GNOME.
-- ADR-002: Продукт — конструктор Ubuntu Desktop, привычный интерфейс, GUI и CLI; совместимость Windows обеспечивает готовый Wine/Proton, его внутренности и чужие программы не разрабатываем.
-- ADR-003: Изменение MVP оправдано, если уменьшает переучивание пользователя Windows.
-- ADR-004: Upstream не форкаем, его исходники не модифицируем, пакеты не пересобираем.
-- ADR-005: Ядро, драйверы, файловую систему, службы, пакетный менеджер и штатную безопасность не изменяем.
-- ADR-006: Репозитории и обновления — штатные Ubuntu; собственного APT-репозитория в MVP нет.
-- ADR-007: KISS — простейшее достаточное решение; YAGNI — только текущая потребность; DRY — один источник логики и ресурсов.
-- ADR-008: Максимально используем готовые компоненты, собираем из них Bogdanov OS и настраиваем их штатными средствами; собственный код ограничиваем сборкой и интеграцией.
-- ADR-009: Собственные изменения храним в одном репозитории, применяем штатными частичными переопределениями.
-- ADR-010: Не копируем upstream-файл целиком, если достаточно малого переопределения.
-- ADR-011: База проекта: README.md, install.sh, build-iso.sh, overlay/, assets/; структуру расширяем по необходимости.
-- ADR-012: install.sh настраивает чистую Ubuntu Desktop; build-iso.sh использует ту же логику и ресурсы.
-- ADR-013: Повторный запуск скриптов безопасен; обновления сохраняют пользовательские настройки.
-- ADR-014: Источники пакетов проверяем; нужные версии сторонних ресурсов фиксируем, штатные обновления не замораживаем.
-- ADR-015: Надёжность → привычный UX → upstream-совместимость → минимум сопровождения → минимум своего кода → минимум зависимостей → красота.
-- ADR-016: Bogdanov Default — собственная глобальная тема, эргономика Windows 11, стиль Minimalism + Soft Glass.
-- ADR-017: Светлая тема по умолчанию, тёмная — через штатные настройки GNOME; своего менеджера тем нет.
-- ADR-018: Базовое оформление — штатная тема Ubuntu, кандидаты для GNOME и шрифты Geist Sans/Mono + Noto требуют проверки совместимости и лицензий до включения.
-- ADR-019: Эффекты — средствами GNOME Shell и Mutter; читаемость и производительность важнее сложности оформления.
-- ADR-020: Логотип и обои собственные; ресурсы открытые и проверенные, оригинальные ресурсы Microsoft/Apple не копируем.
-- ADR-021: Брендируем сведения об ОС, GRUB, Plymouth, GDM, блокировку, обои, установщик и ISO в пределах поддерживаемых переопределений; техническую Ubuntu-идентификацию сохраняем.
-- ADR-022: Рабочий стол, панель, меню, поиск, трей и окна настраиваем штатными средствами GNOME и готовыми расширениями при необходимости.
-- ADR-023: Используем готовые системные приложения Ubuntu Desktop без лишних дублей; названия и запуск приближаем к Windows.
-- ADR-024: Настройки GNOME меняем только простой конфигурацией; глубокая перегруппировка и своя оболочка — позже.
-- ADR-025: Поведение Nautilus, показ скрытых файлов и расширений без существенной причины не меняем; power-user настройки не навязываем.
-- ADR-026: Сочетания из SPEC §6 реализуем средствами GNOME; сложные некритичные исключения описываем и откладываем.
-- ADR-027: Windows-совместимость обязательна в MVP: после установки совместимые программы запускаются без терминала и ручной настройки.
-- ADR-028: Стек — Wine, Proton/GE-Proton, UMU, DXVK, VKD3D-Proton; компоненты готового окружения не дублируем.
-- ADR-029: Wine — обычные программы, Proton — где улучшает совместимость; Bottles не обязателен.
-- ADR-030: Windows-приложения 32/64 бит, EXE/MSI двойным кликом, установленные приложения в главном меню.
-- ADR-031: BAT/CMD — Wine CMD, PS1 — PowerShell 7 из официального источника, SH — Linux Shell.
-- ADR-032: BAT/CMD/PS1 исполняются явным действием «Выполнить», а не случайным открытием файла.
-- ADR-033: Используем штатный терминал Ubuntu Desktop с точками запуска CMD, PowerShell и Bash; собственных терминалов и интерпретаторов нет.
-- ADR-034: cmd, powershell, explorer, notepad, taskmgr, regedit, control, diskmgmt.msc, appwiz.cpl — простые обёртки для Win + R и подходящих оболочек.
-- ADR-035: Не эмулируем неподдерживаемые Windows API, не пишем менеджер Wine-окружений и форки совместимости.
-- ADR-036: Всеобщую Windows-совместимость не обещаем; ограничения приложений и скриптов проверяем и документируем.
-- ADR-037: Используем штатный установщик Ubuntu Desktop (Ubuntu Desktop Bootstrap / Subiquity), оформление меняем в пределах поддерживаемой конфигурации.
-- ADR-038: Bogdanov Default применяется после установки автоматически, без дополнительного выбора темы.
-- ADR-039: ISO — автоматизированная локальная сборка из официального Ubuntu Desktop LTS, с повторяемым описанным процессом.
-- ADR-040: До MVP используем только минимальные smoke своей интеграции и визуальную проверку результата в QEMU/KVM; расширенное покрытие — после MVP.
-- ADR-041: Тесты MVP должны оставаться маленькими: без собственных тестовых серверов, матриц сторонних приложений, фреймворка и CI/CD.
-- ADR-042: В MVP не добавляем dev-инструменты, SDK, дополнительные PowerToys, изменения файловой системы и ограничения безопасности.
-- ADR-043: Обязательной регистрации и собственной телеметрии нет.
-- ADR-044: Chrome, OpenCode, AI, расширенная безопасность, резервное копирование и инфраструктура релизов — после MVP.
-- ADR-045: Будущая безопасность незаметна: без лишних подтверждений, принудительных перезагрузок и автоудаления; разделение привилегий сохраняется.
-- ADR-046: Перед публикацией проверяем условия распространения модифицированной Ubuntu и проприетарных приложений.
-- ADR-047: Дорогую некритичную доработку заменяем штатным вариантом с описанием ограничения; обязательные критерии MVP сохраняем.
-- ADR-048: MVP готов после сборки устанавливаемого ISO и проверки SPEC §12 в VM; будущие этапы, сроки и номера версий не навязываем.
-- ADR-049: Минимизируем Owned code — собственный код, патчи и конфигурации, которые должны сопровождать сами; предпочитаем готовое решение с меньшей стоимостью поддержки.
-- ADR-050: Минимизируем ручную работу готовыми командами сборки и VM; объём автоматических тестов до MVP ограничен минимальными smoke.
-- ADR-051: Перехват EXE/MSI с предложением нативных приложений по образцу Zorin Exec Guard — после MVP; разрешение на форк или интеграцию пока не дано.
-- ADR-052: Пока достаточно двух smoke: EXE и MSI передаются в Wine; допускается проверка самого вызова backend. Это не подтверждает совместимость приложений; полное покрытие откладываем после MVP.
-- ADR-053: Сначала добиваемся результата MVP в QEMU/KVM; USB и его проверки отложены до приёмки результата в VM. Затем ISO записываем напрямую, полноценную ОС на USB устанавливаем штатным Live-установщиком без промежуточной VM.
-- ADR-054: Перед любой записью USB проверяем тип, идентичность и использование устройства; внутренние/системные, занятые и неоднозначные цели запрещены, стирание требует подтверждения конкретной флешки и повторной проверки перед записью.
-- ADR-055: USB-цель должна быть меньше 500 ГБ (500_000_000_000 байт); это дополнительный фильтр, не замена проверке USB, идентичности и запрету системных дисков.
-- ADR-056: KISS упрощает реализацию, а не ограничивает число полезных команд; preload/install и другие шаги разработки можно запускать отдельно, переиспользуя общую логику build.
-- ADR-057: Для визуальной проверки нужны два VM-режима: ISO с ручной установкой и автоматическая установка с тестовыми defaults с последующим открытием установленного рабочего стола.
-- ADR-058: Визуальные VM сохраняют состояние отдельно от одноразовых автотестов; повторный запуск не стирает диск, а другой ISO не выдаётся за уже проверенную установленную систему.
-- ADR-059: Все артефакты VM храним внутри проекта в vm/ (диски, UEFI, снимки, логи, скриншоты); весь каталог исключён из Git, исходники сценариев остаются отслеживаемыми.
-- ADR-060: PoC управляется командами Node/npm на хосте, системные операции выполняют готовые утилиты; VM — прямой QEMU/KVM с подключаемой консолью, без обязательного libvirt.
-- ADR-061: Используем локальный Git и коммиты завершённых крупных фаз; origin подключаем позже по команде пользователя.
-- ADR-062: Текущий объём Windows-проверок — минимальный вызов EXE/MSI через Wine; каталоги приложений, углублённые GUI/CLI-проверки и тестирование Proton отложены.
-- ADR-063: При наличии нативной Linux-версии предпочитаем её; Wine — резервный путь для Windows-программ. Перехват установщиков остаётся после MVP.
+- ADR-001: Build a free and open OS for Windows users on official Ubuntu Desktop 26.04.1 LTS with GNOME.
+- ADR-002: Bogdanov OS assembles Ubuntu Desktop and provides a familiar interface, GUI, and CLI. Existing Wine and Proton handle Windows compatibility. Their internals and third-party applications are outside the project's development scope.
+- ADR-003: MVP changes should reduce the learning curve for Windows users.
+- ADR-004: Keep upstream source and packages intact. Avoid forks and package rebuilds.
+- ADR-005: Keep the upstream kernel, drivers, file system, services, package manager, and default security mechanisms.
+- ADR-006: Use standard Ubuntu repositories and updates. A project APT repository is outside the MVP.
+- ADR-007: Choose the simplest sufficient solution (KISS), build for current needs (YAGNI), and share logic and assets (DRY).
+- ADR-008: Assemble and configure existing components through their supported mechanisms. Limit project code to assembly and integration.
+- ADR-009: Keep project changes in one repository and apply them through supported partial overrides.
+- ADR-010: Prefer a small override when it can replace a full copy of an upstream file.
+- ADR-011: Start with README.md, install.sh, build-iso.sh, overlay/, and assets/. Expand the layout as needed.
+- ADR-012: Use install.sh to configure a clean Ubuntu Desktop installation. Reuse its logic and resources from build-iso.sh.
+- ADR-013: Make scripts safe to rerun and preserve user settings during updates.
+- ADR-014: Verify package sources and pin third-party resources where needed. Keep standard Ubuntu updates flowing.
+- ADR-015: Prioritize reliability, familiar UX, upstream compatibility, lower maintenance, less project code, fewer dependencies, and visual polish, in that order.
+- ADR-016: Bogdanov Default is the project-wide theme. It uses Windows 11 ergonomics and a Minimalism + Soft Glass style.
+- ADR-017: Use the light theme by default and provide dark mode through GNOME settings. A project theme manager is outside scope.
+- ADR-018: Start from the standard Ubuntu theme. Verify GNOME candidates and the Geist Sans, Geist Mono, and Noto fonts for compatibility and licensing before inclusion.
+- ADR-019: Use GNOME Shell and Mutter for visual effects. Give legibility and performance priority over elaborate styling.
+- ADR-020: Create original logos and wallpapers. Use verified open assets and exclude original Microsoft and Apple artwork.
+- ADR-021: Brand system information, GRUB, Plymouth, GDM, the lock screen, wallpapers, the installer, and the ISO through supported overrides. Retain Ubuntu's technical identifiers.
+- ADR-022: Configure the desktop, panel, menu, search, tray, and windows using GNOME settings and existing extensions where needed.
+- ADR-023: Use existing Ubuntu Desktop system applications and avoid duplicates. Make their names and launch workflows familiar to Windows users.
+- ADR-024: Use straightforward configuration for GNOME Settings. Defer extensive regrouping and a custom settings shell.
+- ADR-025: Preserve Nautilus behavior and hidden-file and extension visibility unless a change has a substantive reason. Keep power-user settings opt-in.
+- ADR-026: Implement the shortcuts in SPEC §6 using GNOME. Document and defer complex, nonessential exceptions.
+- ADR-027: Windows compatibility is required for the MVP. Compatible programs must launch after installation without terminal use or manual setup.
+- ADR-028: Use Wine, Proton/GE-Proton, UMU, DXVK, and VKD3D-Proton. Reuse versions already included by the chosen environment.
+- ADR-029: Use Wine for ordinary applications and Proton when it improves compatibility. Bottles is optional.
+- ADR-030: Support 32-bit and 64-bit Windows applications, double-click launch for EXE and MSI files, and installed applications in the main menu.
+- ADR-031: Use Wine CMD for BAT and CMD, PowerShell 7 from its official source for PS1, and the Linux shell for SH.
+- ADR-032: Require an explicit Run action for BAT, CMD, and PS1 so opening a script cannot execute it accidentally.
+- ADR-033: Use the stock Ubuntu Desktop terminal with launch entries for CMD, PowerShell, and Bash. Custom terminals and interpreters are outside scope.
+- ADR-034: Provide simple wrappers for cmd, powershell, explorer, notepad, taskmgr, regedit, control, diskmgmt.msc, and appwiz.cpl from Win + R and appropriate shells.
+- ADR-035: Keep unsupported Windows APIs, a custom Wine environment manager, and compatibility forks outside scope.
+- ADR-036: Verify and document application and script limits. Compatibility claims apply only to verified cases.
+- ADR-037: Use the stock Ubuntu Desktop installer (Ubuntu Desktop Bootstrap / Subiquity) and customize its appearance through supported configuration.
+- ADR-038: Apply Bogdanov Default automatically after installation.
+- ADR-039: Build the ISO locally and automatically from the official Ubuntu Desktop LTS image using a documented, repeatable process.
+- ADR-040: Before MVP, use minimal integration smoke tests and visual verification in QEMU/KVM. Expand coverage after MVP.
+- ADR-041: Keep MVP tests small and avoid custom test servers, third-party app matrices, a custom framework, and CI/CD.
+- ADR-042: Keep development tools, SDKs, additional PowerToys, file system changes, and additional security restrictions outside the MVP.
+- ADR-043: Account registration stays optional and the project adds no telemetry.
+- ADR-044: Defer Chrome, OpenCode, AI, advanced security, backup, and release infrastructure until after MVP.
+- ADR-045: Future security features should avoid unnecessary prompts, forced restarts, and automatic deletion. Preserve privilege separation.
+- ADR-046: Before publication, verify terms for redistributing modified Ubuntu and proprietary applications.
+- ADR-047: Use a stock alternative for costly nonessential changes and document the limitation. Keep the mandatory MVP criteria.
+- ADR-048: The MVP is ready once an installable ISO passes the checks in SPEC §12 in a VM. Future phases, dates, and version numbers remain open.
+- ADR-049: Minimize owned code, patches, and configuration. Prefer existing solutions with lower maintenance costs.
+- ADR-050: Use build and VM commands to minimize manual work. Keep pre-MVP automated coverage limited to minimal smoke tests.
+- ADR-051: Defer Zorin Exec Guard-style EXE/MSI interception and native application suggestions until after MVP. Forking and integration require separate approval.
+- ADR-052: Two smoke tests suffice for now. Check that EXE and MSI files are handed to Wine. A backend invocation check meets this requirement. Broader application compatibility coverage is deferred until after MVP.
+- ADR-053: Accept the MVP in QEMU/KVM before USB work and tests. Then write the ISO directly or install the full OS onto USB directly from the stock Live installer.
+- ADR-054: Verify device type, identity, and use before any USB write. Exclude internal, system, busy, and ambiguous devices. Wiping requires confirmation of the specific drive and a final check before writing.
+- ADR-055: Restrict USB targets to less than 500 GB (500,000,000,000 bytes), in addition to checking device type, identity, and system-drive exclusions.
+- ADR-056: KISS applies to implementation. Keep useful commands such as preload and install available independently, and share their logic with build.
+- ADR-057: Provide two VM modes for visual verification. One opens the ISO for manual installation and one installs automatically with test defaults and opens the installed desktop.
+- ADR-058: Keep visual VM state separate from disposable automated tests. Preserve disks on repeat runs and match installed state to the ISO tested.
+- ADR-059: Keep all VM artifacts under the Git-ignored vm/ directory, including disks, UEFI state, snapshots, logs, and screenshots. Track the scenario source.
+- ADR-060: Use a host-side Node/npm CLI for the PoC and existing tools for system operations. Use QEMU/KVM directly with an attachable console and optional libvirt.
+- ADR-061: Use local Git and commit completed milestones. Attach origin only on a separate user instruction.
+- ADR-062: Keep current Windows checks to minimal EXE/MSI invocation through Wine. Defer application catalogs, deeper GUI/CLI checks, and Proton testing.
+- ADR-063: Prefer a native Linux release when available. Use Wine as a fallback for Windows programs and defer installer interception until after MVP.

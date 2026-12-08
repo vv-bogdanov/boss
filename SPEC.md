@@ -1,121 +1,121 @@
-# Bogdanov OS — MVP
+# Bogdanov OS MVP specification
 
-## 1. Концепция
+## 1. Concept
 
-Бесплатная открытая ОС: Ubuntu Desktop под капотом, привычная пользователю Windows организация интерфейса и собственная визуальная идентичность. Цель — минимум переучивания и запуск совместимых Windows-приложений без терминала.
+A free and open operating system based on Ubuntu Desktop, with a familiar interface for Windows users and its own visual identity. The goal is a short learning curve and the ability to run compatible Windows applications without a terminal.
 
-## 2. Архитектура
+## 2. Architecture
 
-Ubuntu Desktop 26.04.1 LTS, GNOME, штатный установщик Ubuntu Desktop (Bootstrap / Subiquity). Продукт собираем из готовых компонентов со штатной конфигурацией и обновлениями. Код проекта отвечает за их сборку и интеграцию. Точные ограничения — [ADR-004–015, ADR-049](ADR.md).
+The base is Ubuntu Desktop 26.04.1 LTS with GNOME and the stock Ubuntu Desktop installer (Bootstrap / Subiquity). Assemble existing components using their supported configuration and update paths. Project code handles assembly and integration. See [ADR-004 through ADR-015 and ADR-049](ADR.md).
 
-## 3. Репозиторий
+## 3. Repository
 
-- `install.sh` — применение изменений поверх чистой Ubuntu Desktop.
-- `build-iso.sh` — локальная сборка из официального ISO с общей логикой install.sh.
-- `overlay/` — собственные конфигурации, темы и дополнения; `assets/` — графика без дублирования ресурсов.
-- `tests/` — минимальные smoke собственной интеграции; зависимости тестирования отдельно от продуктового ISO.
-- Подготовку загрузок и применение компонентов можно вынести в отдельные команды разработки; build переиспользует их логику, без искусственного ограничения числа команд.
-- `README.md` — вход в проект и проверенные инструкции; SPEC — требования, ADR — решения, PLAN — работа, AGENTS — правила.
+- `install.sh` applies project changes to a clean Ubuntu Desktop system.
+- `build-iso.sh` builds locally from the official ISO and shares the installer script's logic.
+- `overlay/` holds project configuration, themes, and add-ons. `assets/` holds shared artwork.
+- `tests/` holds minimal integration smoke tests. Keep their dependencies out of the product ISO.
+- Download preparation and component installation can run as separate development commands. The build reuses those steps.
+- [README](README.md) is the project entry point. SPEC defines requirements, ADR records decisions, PLAN tracks work, and AGENTS defines the working process.
 
-## 4. Брендинг
+## 4. Branding
 
-Название Bogdanov OS, собственные логотип и обои; информация о системе, GRUB, Plymouth, GDM, блокировка, установщик Ubuntu Desktop и ISO. Технические идентификаторы Ubuntu-основы сохраняются для совместимости инструментов и пакетов.
+Use the Bogdanov OS name, original logos, and original wallpapers. Cover system information, GRUB, Plymouth, GDM, the lock screen, the Ubuntu Desktop installer, and the ISO. Retain Ubuntu's technical identifiers for tool and package compatibility.
 
-## 5. Дизайн
+## 5. Design
 
-Bogdanov Default: современная эргономика Windows 11, Minimalism + Soft Glass с влиянием Liquid Glass, собственная палитра. Светлая тема по умолчанию, тёмная — через штатные настройки GNOME. Скругления, тени, умеренная прозрачность и размытие, ненавязчивые анимации GNOME Shell; единообразие, читаемость и производительность.
+Bogdanov Default combines Windows 11 ergonomics with a Minimalism + Soft Glass style influenced by Liquid Glass and an original palette. Default to light mode and expose dark mode through GNOME settings. Use rounded corners, shadows, restrained transparency and blur, and unobtrusive GNOME Shell animations. Prioritize consistency, legibility, and performance.
 
-Базовое оформление Ubuntu — Yaru. Кандидаты для GNOME и шрифты Geist Sans, Geist Mono и Noto проверяются перед включением. Только проверенные открытые ресурсы, без оригинальной графики Microsoft/Apple.
+Yaru is Ubuntu's starting theme. Verify GNOME theme candidates and the Geist Sans, Geist Mono, and Noto fonts before inclusion. Use verified open assets and exclude original Microsoft and Apple artwork.
 
-## 6. Интерфейс
+## 6. Interface
 
-- Рабочий стол: панель задач, меню, поиск, закреплённые/запущенные приложения, трей, часы, уведомления, управление и привязка окон, показ рабочего стола, корзина.
-- Меню: поиск, закреплённые и все приложения, проводник, настройки, профиль, выключение/перезагрузка/сон.
-- Системные приложения: Проводник → Nautilus; Диспетчер задач → GNOME System Monitor; Настройки → GNOME Settings; Блокнот → штатный редактор; Терминал → штатный терминал Ubuntu; Диски → GNOME Disks; Архивы → штатный архиватор; Магазин → App Center; Снимки → GNOME Shell; удалённый рабочий стол → готовый клиент. Без лишних дублей.
-- Категории настроек приближаем к Windows 11 только штатной конфигурацией. Собственная оболочка и глубокая реорганизация отложены.
-- Поведение Nautilus и пользовательские предпочтения сохраняем; специальные настройки опытных пользователей не навязываем.
+- **Desktop.** Taskbar, main menu, search, pinned and running apps, tray, clock, notifications, window management and snapping, Show Desktop, and Trash.
+- **Main menu.** Search, pinned apps, all apps, file manager, settings, profile, and power, restart, and sleep controls.
+- **System applications.** Use Nautilus for File Explorer, GNOME System Monitor for Task Manager, GNOME Settings, the stock editor and terminal, GNOME Disks, the stock archive tool, App Center, GNOME Shell screenshots, and an existing remote desktop client. Avoid duplicate applications.
+- Use supported configuration to bring settings categories closer to Windows 11. Defer a custom settings shell and extensive reorganization.
+- Preserve Nautilus behavior and user preferences. Keep power-user options opt-in.
 
-| Клавиши | Действие |
-|---|---|
-| Win | Главное меню |
-| Win + E | Проводник |
-| Win + I | Настройки |
-| Win + D | Рабочий стол |
-| Win + L | Блокировка |
-| Win + R | Выполнить команду |
-| Win + X | Системные инструменты |
-| Win + V | История буфера |
-| Win + Space | Переключение языка |
-| Win + стрелки | Размещение окон |
-| Win + Tab | Обзор окон |
-| Win + 1…9 | Приложения панели |
-| Win + Shift + S | Снимок области |
-| Alt + Tab | Переключение окон |
-| Ctrl + Shift + Esc | Диспетчер задач |
-| Print Screen | Снимок экрана |
+| Shortcut | Action |
+| --- | --- |
+| Win | Main menu |
+| Win + E | File Explorer |
+| Win + I | Settings |
+| Win + D | Show Desktop |
+| Win + L | Lock |
+| Win + R | Run command |
+| Win + X | System tools |
+| Win + V | Clipboard history |
+| Win + Space | Switch input language |
+| Win + arrow keys | Arrange windows |
+| Win + Tab | Window overview |
+| Win + 1–9 | Taskbar applications |
+| Win + Shift + S | Capture a region |
+| Alt + Tab | Switch windows |
+| Ctrl + Shift + Esc | Task Manager |
+| Print Screen | Screenshot |
 
-Реализация средствами GNOME; сложные некритичные исключения документируем.
+Implement shortcuts using GNOME. Document complex, nonessential exceptions.
 
-## 7. Windows-совместимость
+## 7. Windows compatibility
 
-Обязательна в MVP. Готовые Wine, Proton/GE-Proton, UMU, DXVK, VKD3D-Proton, PowerShell 7; без повторной установки уже включённых в окружение компонентов. Wine для обычных программ, Proton — где полезен; Bottles не обязателен.
+Windows compatibility is required for MVP. Use existing Wine, Proton/GE-Proton, UMU, DXVK, VKD3D-Proton, and PowerShell 7. Reuse components already included in the chosen environment. Use Wine for ordinary applications and Proton where useful. Bottles is optional.
 
-| Формат | Запуск |
-|---|---|
-| EXE | Wine/Proton, двойной клик |
-| MSI | Wine MSI Installer, двойной клик |
-| BAT/CMD | Wine CMD, явное «Выполнить» |
-| PS1 | PowerShell 7, явное «Выполнить» |
-| SH | Штатный Linux Shell |
+| Format | Launch method |
+| --- | --- |
+| EXE | Double-click with Wine or Proton |
+| MSI | Double-click with Wine MSI Installer |
+| BAT/CMD | Explicit Run action using Wine CMD |
+| PS1 | Explicit Run action using PowerShell 7 |
+| SH | Stock Linux shell |
 
-32/64-битные Windows-приложения, установка и запуск без терминала/ручной настройки, пункты установленных программ в меню. Скрипты можно редактировать без случайного исполнения. Собственный эмулятор, менеджер окружений и сложная оболочка исключены. Полная совместимость приложений, Windows API и скриптов не гарантируется.
+Support compatible 32-bit and 64-bit Windows apps, installation and launch without terminal use or manual setup, and entries for installed programs in the main menu. Scripts must be editable without accidental execution. A custom emulator, environment manager, or complex shell is outside scope. Application, Windows API, and script compatibility applies to verified cases.
 
-Распознавание установщиков и предложение нативной версии/аналога по образцу Zorin Exec Guard отложены после MVP; обычный запуск EXE/MSI остаётся обязательным.
+Defer installer identification and native or alternative suggestions in the style of Zorin Exec Guard until after MVP. Direct EXE and MSI launch remains mandatory.
 
-## 8. Терминал и команды
+## 8. Terminal and commands
 
-Штатный терминал Ubuntu Desktop с точками запуска CMD, PowerShell и Bash из меню и терминала. Простые обёртки, доступные через Win + R и подходящие оболочки:
+Use the stock Ubuntu Desktop terminal and provide menu and terminal entry points for CMD, PowerShell, and Bash. Expose simple wrappers through Win + R and the appropriate shells.
 
-| Команда | Назначение |
-|---|---|
+| Command | Opens |
+| --- | --- |
 | `cmd` | Wine CMD |
 | `powershell` | PowerShell 7 |
 | `explorer` | Nautilus |
-| `notepad` | Штатный редактор |
+| `notepad` | Stock text editor |
 | `taskmgr` | GNOME System Monitor |
 | `regedit` | Wine Regedit |
 | `control` | GNOME Settings |
 | `diskmgmt.msc` | GNOME Disks |
-| `appwiz.cpl` | Управление приложениями |
+| `appwiz.cpl` | Application management |
 
-Неподдерживаемые Windows API не имитируем.
+Unsupported Windows APIs are outside scope.
 
-## 9. Установщик
+## 9. Installer
 
-Штатный установщик Ubuntu Desktop (Bootstrap / Subiquity). Название, логотип и оформление согласуем с рабочим столом в пределах поддерживаемой конфигурации. Сохраняем штатный процесс установки. После установки автоматически применяется Bogdanov Default.
+Use the stock Ubuntu Desktop installer (Bootstrap / Subiquity). Align its name, logo, and visual style with the desktop through supported configuration. Preserve the stock installation flow and apply Bogdanov Default automatically after installation.
 
-## 10. Сборка и проверка
+## 10. Build and verification
 
-Официальный ISO Ubuntu Desktop LTS → локальная сборка → проверка результата в QEMU/KVM. Команды сборки, ручной и автоматической установки VM сохраняются; состояния визуальных VM и исходный ISO разделены, другая сборка не подменяется старой установленной системой.
+Build locally from the official Ubuntu Desktop LTS ISO and verify the result in QEMU/KVM. Provide build, manual installation, and automatic installation commands. Keep VM state separate from the source ISO and match saved state to the build being tested.
 
-До MVP — минимальные smoke собственной интеграции: EXE и MSI передаются в Wine. Проверки вызова достаточно; она не означает проверку совместимости стороннего приложения. Расширенное покрытие установщика, интерфейса, команд, обновлений и приложений — после MVP. Тестовые инструменты и фикстуры не входят в ISO; собственного фреймворка и CI/CD нет.
+Before MVP, smoke-test the project's integration by checking that EXE and MSI files are passed to Wine. A backend invocation check meets that requirement. Broader coverage of the installer, interface, commands, updates, and apps comes after MVP. Keep test tools and fixtures out of the ISO and use existing tooling without a custom framework or CI/CD.
 
-Продуктовый результат принимаем в VM визуально. USB отложен до приёмки результата в VM; требования защиты носителей сохранены в [PLAN](PLAN.md#usb-два-режима-и-проверка-назначения).
+Use visual acceptance in a VM. Defer USB work until the VM result is accepted. [USB safety requirements](PLAN.md#usb-modes-and-target-validation)
 
-## 11. Вне MVP
+## 11. Outside the MVP
 
-Изменения внутренностей Ubuntu и файловой системы; свои системные приложения, оболочка настроек, пакетный менеджер и APT-репозиторий; dev-инструменты, SDK, дополнительные PowerToys, power-user настройки и ограничения безопасности. Обязательной регистрации и собственной телеметрии нет. Штатные возможности сохраняем.
+Changes to Ubuntu internals and the file system, custom system apps, a settings shell, a package manager, an APT repository, developer tools, SDKs, additional PowerToys, forced power-user settings, and additional security restrictions. Keep upstream features available. Registration stays optional and the project adds no telemetry.
 
-## 12. Готовность
+## 12. Acceptance criteria
 
-Устанавливаемый ISO проверен в VM; собственный дизайн применён; интерфейс привычен пользователю Windows; совместимые EXE/MSI запускаются двойным кликом; CMD/PowerShell/Bash, основные команды и клавиши работают; Ubuntu штатно работает и обновляется. Обязательные smoke-сценарии пройдены, выполнена оставшаяся ручная приёмка. Upstream не модифицирован, собственного кода минимум. Дорогие некритичные доработки можно заменить штатным вариантом с описанием ограничения; обязательные сценарии — нельзя.
+Verify an installable ISO in a VM. Confirm that the design is applied, the interface is familiar to Windows users, compatible EXE and MSI files launch on double-click, CMD, PowerShell, Bash, key commands, and shortcuts work, and Ubuntu runs and updates normally. Pass the mandatory smoke checks and remaining manual acceptance checks. Keep upstream intact and project-owned code small. A stock solution can replace a costly nonessential change when its limitation is documented. Mandatory scenarios still apply.
 
-## 13. После MVP
+## 13. After MVP
 
-После приёмки результата в VM возвращаемся к USB. Отдельные команды для внешней USB-флешки: прямая запись загрузочного ISO (Live/установщик) и полноценная установка штатным установщиком из Live без промежуточной VM. Программы/настройки установленной ОС сохраняются, загрузчик размещается на USB, диски хоста не изменяются. VM используется для испытаний. USB-цель — строго меньше 500 ГБ (500_000_000_000 байт). Перед физической записью обязательны проверка назначения, исключение системных/внутренних/занятых дисков и подтверждение конкретного устройства; требования и smoke — [PLAN, «USB»](PLAN.md#usb-два-режима-и-проверка-назначения). Не выдавать транспорт USB или флаг removable за абсолютное доказательство типа памяти.
+Return to USB work after VM acceptance. Provide commands for writing a bootable Live or installer ISO and performing a full OS installation directly from Live via the stock installer. The full installation must retain programs and settings, place the bootloader on the selected USB drive, and leave host disks intact. Use VMs for testing. Restrict USB targets to less than 500 GB (500,000,000,000 bytes). Before a physical write, verify the destination, exclude system, internal, and busy drives, and confirm the specific device. USB transport and the removable flag are individual signals for media classification. [USB verification plan](PLAN.md#usb-modes-and-target-validation)
 
-Порядок: базовые приложения Chrome/OpenCode Desktop и CLI → улучшение Windows-совместимости, включая перехват EXE/MSI и предложения нативных приложений по образцу Zorin → структура настроек → единое управление Linux/Windows-приложениями → незаметная безопасность → AI-ассистент → резервное копирование/восстановление → полезные аналоги PowerToys → инфраструктура релизов → публичный релиз с проверкой оборудования, лицензий, происхождения ресурсов и условий распространения. Не начинать заранее.
+Sequence: Chrome and OpenCode Desktop/CLI → Windows compatibility improvements, including EXE/MSI interception and Zorin-style native suggestions → settings structure → unified Linux and Windows app management → unobtrusive security → AI assistant → backup and recovery → selected PowerToys equivalents → release infrastructure → public release with hardware, license, provenance, and redistribution checks. Start these phases in order after MVP.
 
-## 14. Приоритеты
+## 14. Priorities
 
-Надёжность → привычный UX → upstream-совместимость → минимум сопровождения → минимум своего кода → минимум зависимостей → визуальное совершенство. Текущий результат — MVP, ISO и проверка в VM; сроки и версии не назначены.
+Reliability → familiar UX → upstream compatibility → lower maintenance → less project-owned code → fewer dependencies → visual polish. The immediate milestone is the MVP, an installable ISO, and VM acceptance. Dates and future versions remain open.
