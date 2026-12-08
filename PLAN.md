@@ -4,7 +4,7 @@ Ubuntu Desktop 26.04.1 LTS is pinned as the base. Building and installing it hav
 
 ## Development workflow
 
-A small, dependency-free Node CLI in `scripts/` delegates system operations to xorriso, squashfs-tools, and QEMU. `install.sh` configures a target Ubuntu Desktop root filesystem. `build-iso.sh` is a thin entry point to the common build implementation. Node runs on the host only.
+A small Node CLI with no npm dependencies delegates system operations to Docker, xorriso, squashfs-tools, and QEMU. `install.sh` configures a target Ubuntu Desktop root filesystem. `build-iso.sh` is a thin entry point to the common build implementation. Node runs on the host only.
 
 | Command | Purpose |
 | --- | --- |
@@ -12,20 +12,24 @@ A small, dependency-free Node CLI in `scripts/` delegates system operations to x
 | `npm run doctor` | Check the host environment without installing packages. |
 | `npm run preload` | Download and verify the pinned source ISO ahead of a build. |
 | `npm run extract` | Prepare the verified ISO's extracted tree. |
-| `npm run components:install -- --root /path/to/rootfs` | Apply the project overlay to an explicit target. The host root is never selected by default. |
+| `npm run components:install -- --root /path/to/rootfs` | Install Wine and project defaults in an explicit mounted Ubuntu root, through the builder container. The host root is rejected. |
 | `npm run build` | Download and verify any missing inputs, extract the ISO, and write the result under `output/`. |
 | `npm run vm:installer` | Open the built ISO in the manual installation VM. |
 | `npm run vm:installer -- --profile theme` | Open the official Ubuntu ISO in a separate VM for theme development. |
-| `npm run vm:desktop` | Reserved for automatic installation with test defaults (ADR-057). The command currently reports that it is pending. |
+| `npm run vm:desktop` | Install with Ubuntu Autoinstall, boot the installed disk, and open its GNOME desktop. Uses a separate development-only seed ISO. |
 | `npm test` | Run the two EXE and MSI invocation checks without Wine, downloads, or a VM. |
 
 Use Ubuntu 26.04 amd64 and Node 24 with npm on the host. If you use nvm, run `nvm install` and `nvm use`. `npm ci` installs Node project dependencies, and `components:install` applies OS components separately. The number of commands is flexible when they share the same build logic (ADR-056).
 
-`setup` uses `sudo apt-get update` and installs the host packages listed in [the CLI](scripts/cli.mjs), including QEMU/KVM, SPICE, UEFI, the viewer, ISO and SquashFS tools, signature verification, and Python. It may prompt for the sudo password. Firmware virtualization settings and user group membership are managed on the host. Fix any `/dev/kvm` access issue there, then rerun `doctor`. Run the build without sudo.
+`setup` uses `sudo apt-get update` and installs the host packages listed in [the CLI](scripts/cli.mjs), including Docker, QEMU/KVM, SPICE, UEFI, the viewer, ISO and SquashFS tools, signature verification, and Python. It may prompt for the sudo password. Configure access to the Docker daemon and `/dev/kvm` on the host. Run the build without sudo.
 
 `original/` holds the source ISO and extracted tree, `work/` holds intermediate build files, `output/` holds ISOs, SHA-256 files and reports, and `vm/` holds VM state. All four directories are Git-ignored. [Ubuntu Desktop 26.04.1 amd64 release](https://releases.ubuntu.com/26.04.1/) · [Pinned configuration](config.json)
 
 Update the pinned release explicitly. Verify the checksum manifest's signature and the ISO hash before using the source. Reuse cached downloads and extracted trees when the inputs match. Preserve the source's boot layout and account for the ISO's actual SquashFS layers.
+
+The PoC resolves the stock Casper layer chains and applies the same `install.sh` to the minimal, standard, and Live roots. It emits separate full SquashFS images to keep package databases consistent. Cached roots are invalidated by changes to the source checksum, installer, overlay, or builder scripts. The builder uses a digest-pinned official Ubuntu image and stock packages; temporary DNS, service-start policy, and mounts are restored before packing. xorriso replays the source BIOS/UEFI boot layout and refreshes changed media checksums.
+
+The initial ISO retains the upstream images and enhanced-secureboot variants, so it is deliberately larger. Wine integration currently targets the ordinary minimal/standard installation and Live session. Enhanced-secureboot remains the original Ubuntu environment, without project additions; TPM-backed installation, Secure Boot, and hardware acceptance need separate verification. Full roots retain the upstream languages and bypass language-pruning layers that carry an obsolete package database. Reducing ISO duplication can follow a working VM result.
 
 ## Visual verification in VMs
 
@@ -33,8 +37,8 @@ All profiles share the same QEMU launcher. Use QEMU/KVM directly with a separate
 
 - **Manual profile.** `vm:installer` attaches the built ISO and opens `vm/manual/`. Install Ubuntu Desktop using the stock installer. `vm:start --profile manual` boots the saved disk without the ISO after manual installation.
 - **Theme profile.** `vm:installer --profile theme` verifies the official Ubuntu ISO and opens `vm/theme/` for manual installation. `vm:start --profile theme` boots its saved disk independently of project builds.
-- **Automatic profile (planned).** Use Ubuntu's stock Autoinstall for a new disk under `vm/desktop/`, eject the ISO, and verify that the installed GNOME session boots from disk. Reuse verified installed state on later starts. A started QEMU process and an incomplete install are insufficient. Report failures with logs and a screenshot where possible. The old Calamares scenario has been removed. [Ubuntu Autoinstall documentation](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html)
-- Automatic test defaults cover locale, keyboard, time zone, a local user, and partitioning the sole virtual disk. Keep test credentials and automatic login in the VM. Verify locale and time zone on the pinned ISO.
+- **Automatic profile.** Use Ubuntu's stock Autoinstall for a new disk under `vm/desktop/`, shut down, detach both ISOs, and boot the installed disk. Serial markers distinguish installer completion from an installed GNOME session with Wine available. Reuse verified installed state on later starts. Logs and screenshots stay with the VM. [Ubuntu Autoinstall documentation](https://canonical-subiquity.readthedocs-hosted.com/en/latest/intro-to-autoinstall.html)
+- Automatic defaults: English locale, US keyboard, Asia/Tashkent, a local `bogdanov` user with password `bogdanov`, automatic login, and partitioning `/dev/vda`, the sole virtual disk. The seed and credentials stay under `vm/`, outside the product ISO.
 - Associate each profile with its ISO checksum and machine configuration. For a mismatch, `--fresh` starts a new installation and preserves the old directory. Avoid opening the same disk in two QEMU processes. The `manual` and planned `desktop` profiles use the built ISO and should point developers to `build` when it is absent.
 
 ```bash
@@ -77,11 +81,12 @@ Check risky compatibility paths, new-user defaults, and VM interaction before po
 
 `npm test` checks two contracts. An EXE path and an MSI path reach `wine start /unix` unchanged, including spaces and Cyrillic characters. The tests use a command probe and tiny temporary files. They do not run Wine or establish third-party application compatibility.
 
-Verify the OS with `build`, `vm:installer`, and visual acceptance. Autoinstall remains a development tool planned under ADR-057. After MVP, revisit build and installer coverage, user settings, themes, shortcuts, CLI, errors and cancellation, and updates. Expand to real EXE/MSI fixtures, installed program menus, scripts, paths, and architectures as needed. Wine compatibility matrices and gaming remain outside the current test scope.
+Verify the OS with `build`, `vm:installer`, `vm:desktop`, and visual acceptance. Autoinstall is a development tool under ADR-057, separate from the two smoke tests. After MVP, revisit build and installer coverage, user settings, themes, shortcuts, CLI, errors and cancellation, and updates. Expand to real EXE/MSI fixtures, installed program menus, scripts, paths, and architectures as needed. Wine compatibility matrices and gaming remain outside the current test scope.
 
 ## Engineering notes
 
-- The current PoC build adds `bogdanov-poc.json`. The product theme, branding, and Wine integration into the ISO remain later work.
+- The PoC targets WineHQ Stable from its official Ubuntu 26.04 repository, the EXE/MSI desktop handler, a local `/etc/os-release` override with dpkg diversion, GRUB distribution text, and media branding. Keep recommended Wine dependencies, new WoW64, standard per-user configuration, and APT updates. Bottles is excluded at this stage. Full visual branding and the product theme remain later work.
+- WineHQ's Resolute metadata lists `winehq-stable` / `wine-stable` 11.0.0.0~resolute-1 for amd64, with both Windows architectures and only the 64-bit Unix backend. The package list and contents were inspected; this alone is not an installation or application compatibility result. Verify the WineHQ signing key and APT signatures before installation. [Official source](https://dl.winehq.org/wine-builds/ubuntu/dists/resolute/winehq-resolute.sources)
 - On the old Kubuntu base, the PoC verified the signed ISO, remastering, Calamares installation, UEFI disk boot, KDE, and KVM. The old ISOs were removed and the VM disks were retained. Ubuntu Desktop needs its own acceptance run. [Historical PoC commit](https://github.com/vv-bogdanov/bos/commit/51ab1fbe93193fdde99b4b9a4436bdc184e13b2337f5011fac346f6c1f0ab361)
 - In a separate VM with Wine 10, WinSCP launched and an MSI installation completed. These results are specific to those trials. The current [desktop handler](overlay/usr/share/applications/bogdanov-wine.desktop) forwards files to `wine start /unix`. Wine is not yet part of the product ISO.
 - A previous agent environment had `no-new-privileges` set and lacked a visible system SPICE module. VM trials used official SPICE packages unpacked under `original/tools/root`. Use the commands below only if those packages are already unpacked and `doctor` reports missing SPICE. On a normal host, use `npm run setup`.
@@ -112,11 +117,12 @@ Defer both modes until VM acceptance. Both erase the target and require an expli
 
 These are implementation options. Validate compatibility and confirm scope before adopting them.
 
+- The Ubuntu/Wine 10 PoC build was stopped at the user's request on 2026-12-08. No new completed ISO or Ubuntu VM acceptance resulted. The in-progress build and Autoinstall implementation remain unverified; the two Wine invocation smoke tests passed. Do not treat documented command flows as completed acceptance.
 - Start with GNOME Shell and Ubuntu Dock settings, and use existing extensions as needed. One layout places the panel at the bottom, the menu and search on the left, and the tray and clock on the right. Verify overrides on a clean install independently of the cookbook.
 - Change GNOME Settings entry points and supported settings. Keep extensive regrouping deferred.
 - For Nautilus, consider the File Explorer name, folders and drives in the sidebar, address and search controls, and familiar context actions. Preserve stock hidden-file and extension behavior.
 - For the stock Ubuntu terminal, verify the paths and arguments for `wine cmd`, `pwsh`, and `bash`. Wrappers pass arguments and the working directory. Verify command lookup separately inside Wine CMD. Provide distinct edit and run actions for scripts.
-- Consider Bottles only if it simplifies integration. Steam is optional. Reuse bundled DXVK and VKD3D.
+- Keep Steam and Proton/game integration out of the current PoC step. Reuse upstream components when that phase starts.
 - Pin versions and expected results when testing apps and scripts. Include paths with spaces and Cyrillic. Windows API/WMI, services, PowerShell modules, drivers, anti-cheat, Office, and Adobe workflows need separate checks.
 - Check supported installer appearance overrides and Autoinstall input on the pinned ISO. xorriso and squashfs-tools remain candidates for build steps. Cubic was considered. Any tool needs to fit the automated `build-iso.sh` workflow.
 - QEMU/KVM with virt-manager, UEFI/OVMF, snapshots, 8 vCPUs, 16 GB RAM, a dynamic 64 GB disk, and VirtIO/3D were discussed as candidates. Choose boot modes explicitly and verify graphics capability separately.
@@ -142,6 +148,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-08 · Approved an official WineHQ Stable repository exception to the previous Ubuntu-only ADR-006. ADR-029 replaced optional Bottles with ready-made WineHQ Stable/new WoW64, recommended dependencies, and standard per-user configuration; Bottles is not used at this stage. Proton/game integration remains deferred while the ordinary application workflow is built. This avoids owning Wine builds or collecting compatibility libraries manually.
 - Early plans for ten modules, DEB metapackages, an APT repository, and CI/CD gave way to a minimal structure and local builds (ADR-006/007/011/041). The original decision against automated checking was revised later.
 - Windows compatibility returned to MVP. Bottles stayed optional, and security and AI moved beyond MVP (ADR-027/029/044).
 - Additional developer tools and SDKs, file system changes, and imposed Dolphin preferences were excluded (ADR-005/025/042).

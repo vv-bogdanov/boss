@@ -58,7 +58,7 @@ Implement shortcuts using GNOME. Document complex, nonessential exceptions.
 
 ## 7. Windows compatibility
 
-Windows compatibility is required for MVP. Use existing Wine, Proton/GE-Proton, UMU, DXVK, VKD3D-Proton, and PowerShell 7. Reuse components already included in the chosen environment. Use Wine for ordinary applications and Proton where useful. Bottles is optional.
+Windows compatibility is required for MVP. For ordinary applications use ready-made WineHQ Stable from its official Ubuntu repository, with new WoW64 for both 32-bit and 64-bit Windows applications. Keep its recommended dependencies, standard per-user configuration, and APT update path. Do not use Bottles at this stage. Defer Proton/game integration until the ordinary application workflow is working; the later MVP stack includes Proton/GE-Proton, UMU, DXVK, VKD3D-Proton, and PowerShell 7. Reuse components provided by the selected upstream environment.
 
 | Format | Launch method |
 | --- | --- |

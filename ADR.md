@@ -7,7 +7,7 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-003: MVP changes should reduce the learning curve for Windows users.
 - ADR-004: Keep upstream source and packages intact. Avoid forks and package rebuilds.
 - ADR-005: Keep the upstream kernel, drivers, file system, services, package manager, and default security mechanisms.
-- ADR-006: Use standard Ubuntu repositories and updates. A project APT repository is outside the MVP.
+- ADR-006: Use standard Ubuntu repositories and updates; allow the official WineHQ stable repository for Wine. A project APT repository is outside the MVP.
 - ADR-007: Choose the simplest sufficient solution (KISS), build for current needs (YAGNI), and share logic and assets (DRY).
 - ADR-008: Assemble and configure existing components through their supported mechanisms. Limit project code to assembly and integration.
 - ADR-009: Keep project changes in one repository and apply them through supported partial overrides.
@@ -30,7 +30,7 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-026: Implement the shortcuts in SPEC §6 using GNOME. Document and defer complex, nonessential exceptions.
 - ADR-027: Windows compatibility is required for the MVP. Compatible programs must launch after installation without terminal use or manual setup.
 - ADR-028: Use Wine, Proton/GE-Proton, UMU, DXVK, and VKD3D-Proton. Reuse versions already included by the chosen environment.
-- ADR-029: Use Wine for ordinary applications and Proton when it improves compatibility. Bottles is optional.
+- ADR-029: Use ready-made WineHQ Stable with new WoW64 for ordinary 32-bit and 64-bit Windows applications; use its recommended dependencies and standard per-user configuration. Defer Proton integration and do not use Bottles at this stage.
 - ADR-030: Support 32-bit and 64-bit Windows applications, double-click launch for EXE and MSI files, and installed applications in the main menu.
 - ADR-031: Use Wine CMD for BAT and CMD, PowerShell 7 from its official source for PS1, and the Linux shell for SH.
 - ADR-032: Require an explicit Run action for BAT, CMD, and PS1 so opening a script cannot execute it accidentally.
