@@ -135,6 +135,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 | Area | Ideas |
 | --- | --- |
 | Applications | Chrome from its official source after checking redistribution terms, OpenCode Desktop/CLI, and improved graphical install, update, launch, and removal for Linux and Windows applications. |
+| App Center appearance | Revisit matching the sidebar background to the main pane, hiding the vertical divider, and using color navigation icons. Evaluate upstream support for configuring the Flutter theme. Keep the official Snap for the MVP and require separate approval under ADR-004 for any custom build. [Current theming limits](COOKBOOK.md#ubuntu-app-center-sidebar) |
 | EXE/MSI interception | Identify installers and suggest native releases or alternatives in the style of Zorin Exec Guard. Forking and integration need separate approval. [Research](research/topapps/zorin-exec-guard.md) |
 | Settings | Consider System, Devices/Bluetooth, Network, Personalization, Apps, Accounts, Time and Language, Gaming, Accessibility, Security, and Updates. Evaluate a custom settings shell separately. |
 | Unobtrusive security | Low-priority background checks, quarantine, no forced restarts, few prompts, and privilege separation. Check the base for ClamAV, AppArmor/firewall, unattended-upgrades, Lynis, AIDE, and fwupd. A schedule is still open. Update AIDE baselines after legitimate changes. Evaluate Windows app isolation with its UX. A security center could display status from existing tools. |
