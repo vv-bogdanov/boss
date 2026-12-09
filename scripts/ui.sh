@@ -109,6 +109,141 @@ for theme in yaru-white 'Yaru Inverted'; do
   cp -a -- "$repo_dir/bos-cursor/themes/$theme" "$destination"
 done
 
+unpack_tar() {
+  python3 - "$1" "$2" <<'PY'
+import sys, tarfile
+from pathlib import Path
+archive, dest = sys.argv[1], Path(sys.argv[2]).resolve()
+dest.mkdir(parents=True, exist_ok=True)
+with tarfile.open(archive) as tar:
+    for member in tar.getmembers():
+        path = (dest / member.name).resolve()
+        if not path.is_relative_to(dest):
+            raise SystemExit(f'unsafe tar member: {member.name}')
+    tar.extractall(dest, filter='data')
+PY
+}
+
+# Win11 icon theme (GPL-3, pinned upstream commit; STEP Phase 1).
+# The upstream installer creates Win11 + Win11-dark under
+# /usr/share/icons; COOKBOOK fixups are then applied on top.
+win11_archive="$stage_root/Win11-a5b460a.tar.gz"
+fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371' \
+  "$win11_archive" '358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
+unpack_tar "$win11_archive" "$stage_root/win11"
+rm -f -- "$win11_archive"
+win11_src=$(echo "$stage_root"/win11/Win11-icon-theme-*)
+chroot "$target" bash -c "cd '${win11_src#$target}' && bash ./install.sh --dest /usr/share/icons --theme default"
+
+apply_icon_fixups() {
+  local theme_dir="$target/usr/share/icons/$1"
+  local size
+  for size in 16 22 24; do
+    rm -f -- "$theme_dir/places/$size/folder-remote.svg"
+    ln -s '../16/network-workgroup.svg' "$theme_dir/places/$size/folder-remote.svg"
+  done
+  python3 - "$theme_dir" <<'PY'
+import sys
+from pathlib import Path
+theme = Path(sys.argv[1])
+source = theme / 'emblems/16/rating.svg'
+starred = theme / 'places/scalable/starred.svg'
+text = source.read_text()
+if 'width="256"' not in text:
+    text = text.replace('<svg', '<svg width="256" height="256"', 1)
+starred.write_text(text)
+PY
+  rm -f -- "$theme_dir/actions/16/starred.svg"
+  ln -s '../../emblems/16/rating.svg' "$theme_dir/actions/16/starred.svg"
+  rm -f -- "$theme_dir/actions/symbolic/edit-find-symbolic.svg" \
+    "$theme_dir/actions/symbolic/nautilus-folder-search-symbolic.svg"
+  ln -s '../16/edit-find.svg' "$theme_dir/actions/symbolic/edit-find-symbolic.svg"
+  ln -s '../16/edit-find.svg' "$theme_dir/actions/symbolic/nautilus-folder-search-symbolic.svg"
+  cat > "$theme_dir/emblems/16/emblem-symbolic-link.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="1.6" fill="#f7f9fc" stroke="#aab9cb"/>
+  <path d="M4 12l7.5-7.5M6.75 4.5h4.75v4.75" fill="none" stroke="#0875c1"
+        stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+SVG
+  rm -f -- "$theme_dir/emblems/22/emblem-symbolic-link.svg"
+  ln -s '../16/emblem-symbolic-link.svg' "$theme_dir/emblems/22/emblem-symbolic-link.svg"
+  rm -f -- "$theme_dir/places/24/user-trash.svg" "$theme_dir/places/24/user-trash-full.svg"
+  ln -s '../scalable/user-trash.svg' "$theme_dir/places/24/user-trash.svg"
+  ln -s '../scalable/user-trash-full.svg' "$theme_dir/places/24/user-trash-full.svg"
+  # Manual Settings aliases from COOKBOOK Step 9 (verified against a
+  # pristine upstream install: exactly these 43 links differ).
+  while IFS=' ' read -r name link_target; do
+    ln -sfn "$link_target" "$theme_dir/apps/scalable/$name"
+  done <<'ALIASES'
+diagnostics.svg deepin-system-monitor.svg
+night-light.svg redshift.svg
+org.gnome.Settings-about.svg help-about.svg
+org.gnome.Settings-accessibility-hearing.svg multimedia-volume-control.svg
+org.gnome.Settings-accessibility-pointing.svg ../../devices/16/input-mouse.svg
+org.gnome.Settings-accessibility-seeing.svg ../../devices/scalable/video-display.svg
+org.gnome.Settings-accessibility-typing.svg preferences-desktop-keyboard-shortcuts.svg
+org.gnome.Settings-accessibility-zoom.svg preferences-desktop-accessibility-zoom.svg
+org.gnome.Settings-accessibility.svg preferences-desktop-accessibility.svg
+org.gnome.Settings-appearance.svg cs-cat-appearance.svg
+org.gnome.Settings-applications.svg applications-other.svg
+org.gnome.Settings-bluetooth.svg ../../devices/scalable/bluetooth.svg
+org.gnome.Settings-camera-access.svg ../../devices/scalable/camera-web.svg
+org.gnome.Settings-color.svg preferences-color.svg
+org.gnome.Settings-device-diagnostics.svg preferences-system-network-remote.svg
+org.gnome.Settings-device-security.svg ../../status/32/security-high.svg
+org.gnome.Settings-display.svg ../../devices/scalable/video-display.svg
+org.gnome.Settings-keyboard.svg preferences-desktop-keyboard-shortcuts.svg
+org.gnome.Settings-location-access.svg find-location.svg
+org.gnome.Settings-mobile-network.svg network-workgroup.svg
+org.gnome.Settings-mouse.svg ../../devices/scalable/input-mouse.svg
+org.gnome.Settings-multitasking.svg preferences-system-windows.svg
+org.gnome.Settings-network-proxy.svg preferences-system-network-proxy.svg
+org.gnome.Settings-network.svg preferences-system-network-ethernet.svg
+org.gnome.Settings-notifications.svg preferences-system-notifications.svg
+org.gnome.Settings-online-accounts.svg preferences-desktop-user.svg
+org.gnome.Settings-power.svg preferences-system-power.svg
+org.gnome.Settings-printers.svg csd-print-notifications.svg
+org.gnome.Settings-privacy.svg preferences-system-firewall.svg
+org.gnome.Settings-region.svg preferences-desktop-locale.svg
+org.gnome.Settings-remote-desktop.svg remote-desktop.svg
+org.gnome.Settings-screen-lock.svg preferences-system-login.svg
+org.gnome.Settings-search.svg system-search.svg
+org.gnome.Settings-sharing.svg ../../places/scalable/folder-publicshare.svg
+org.gnome.Settings-sound.svg multimedia-volume-control.svg
+org.gnome.Settings-system.svg system-settings.svg
+org.gnome.Settings-thunderbolt-access.svg thunderbolt.svg
+org.gnome.Settings-time.svg org.xfce.panel.clock.svg
+org.gnome.Settings-trash-file-history.svg ../../places/scalable/folder-trash.svg
+org.gnome.Settings-users.svg system-users.svg
+org.gnome.Settings-wacom.svg cs-tablet.svg
+org.gnome.Settings-wellbeing.svg org.xfce.panel.clock.svg
+system-update.svg system-software-update.svg
+ALIASES
+}
+apply_icon_fixups Win11
+apply_icon_fixups Win11-dark
+
+# Light/dark alias themes: Ubuntu switches Yaru-blue <-> Yaru-blue-dark
+# with the colour scheme; the aliases add Win11 on top of Yaru.
+# Stock Yaru-blue dirs are replaced by alias-only dirs on purpose:
+# their own icon files would shadow Win11 in the lookup order.
+for spec in 'Yaru-blue Win11,Yaru Win11 for Ubuntu Blue (light)' \
+            'Yaru-blue-dark Win11-dark,Yaru-dark Win11 for Ubuntu Blue (dark)'; do
+  read -r alias_name alias_inherits alias_display <<< "$spec"
+  alias_dir="$target/usr/share/icons/$alias_name"
+  rm -rf -- "$alias_dir"
+  mkdir -p -- "$alias_dir"
+  {
+    printf '[Icon Theme]\n'
+    printf 'Name=%s\n' "$alias_display"
+    printf 'Inherits=%s\n' "$alias_inherits"
+    printf 'Directories=\n'
+  } > "$alias_dir/index.theme"
+done
+chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11
+chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11-dark
+
 # Greeter cursor only for now; wallpaper/GDM-logo keys arrive with the
 # deferred rebranding phase (see ребрендинг/COOKBOOK.md).
 schemas="$target/usr/share/glib-2.0/schemas"
@@ -128,5 +263,6 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tjust-perfection-desktop@just-perfection 38 (EGO tag 79677)\n'
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
   printf 'extension\tbos@bogdanov-os (repo extensions/bos@bogdanov-os)\n'
+  printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."
