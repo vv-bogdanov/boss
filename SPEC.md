@@ -13,6 +13,7 @@ The base is Ubuntu Desktop 26.04.1 LTS with GNOME and the stock Ubuntu Desktop i
 - `install.sh` applies project changes to a clean Ubuntu Desktop system.
 - `build-iso.sh` builds locally from the official ISO and shares the installer script's logic.
 - `overlay/` holds project configuration, themes, and add-ons. `assets/` holds shared artwork.
+- `extensions/` holds the BOS GNOME Shell extension.
 - `tests/` holds minimal integration smoke tests. Keep their dependencies out of the product ISO.
 - Download preparation and component installation can run as separate development commands. The build reuses those steps.
 - [README](README.md) is the project entry point. SPEC defines requirements, ADR records decisions, PLAN tracks work, and AGENTS defines the working process.
@@ -27,11 +28,14 @@ Bogdanov Default combines Windows 11 ergonomics with a Minimalism + Soft Glass s
 
 Yaru is Ubuntu's starting theme. Verify GNOME theme candidates and the Geist Sans, Geist Mono, and Noto fonts before inclusion. Use verified open assets and exclude original Microsoft and Apple artwork.
 
+Use color icons for apps and content. Use outline icons in the status bar, on Start menu system buttons, and on equivalent controls that use outlines in Windows. [ADR-064](ADR.md)
+
 ## 6. Interface
 
 - **Desktop.** Taskbar, main menu, search, pinned and running apps, tray, clock, notifications, window management and snapping, Show Desktop, and Trash.
 - **Main menu.** Search, pinned apps, all apps, file manager, settings, profile, and power, restart, and sleep controls.
-- **System applications.** Use Nautilus for File Explorer, GNOME System Monitor for Task Manager, GNOME Settings, the stock editor and terminal, GNOME Disks, Disk Usage Analyzer, the stock archive tool, App Center, GNOME Shell screenshots, and an existing remote desktop client. Avoid duplicate applications.
+- **Start control.** The dedicated dock button opens Start on left-click. Right-click and Win + X open the same system-tools menu. The button occupies no numbered app slot. Keep the clock after the other status bar indicators. Keep the lock-screen panel at the bottom when Just Perfection places the desktop panel there.
+- **System applications.** Use Nautilus for File Explorer, Resources for Task Manager, GNOME Settings, the stock editor and terminal, GNOME Disks, Disk Usage Analyzer, the stock archive tool, App Center, GNOME Shell screenshots, and an existing remote desktop client. Avoid duplicate applications.
 - Use supported configuration to bring settings categories closer to Windows 11. Defer a custom settings shell and extensive reorganization.
 - Preserve Nautilus behavior and user preferences. Keep power-user options opt-in.
 
@@ -82,7 +86,7 @@ Use the stock Ubuntu Desktop terminal and provide menu and terminal entry points
 | `powershell` | PowerShell 7 |
 | `explorer` | Nautilus |
 | `notepad` | Stock text editor |
-| `taskmgr` | GNOME System Monitor |
+| `taskmgr` | Resources |
 | `regedit` | Wine Regedit |
 | `control` | GNOME Settings |
 | `diskmgmt.msc` | GNOME Disks |

@@ -6,7 +6,14 @@ Apply changes to the local Ubuntu GNOME session in small steps. Back up the affe
 
 - GNOME 50 on Wayland, light Yaru Blue, and a blue accent. Minimize, maximize, and close controls are on the right.
 - Just Perfection moves the status bar to the bottom. The compact Ubuntu Dock sits in the middle of the same bar, with the clock and system indicators on the right.
-- Lock Panel Bridge manages the panel position when locking and unlocking. Tiling Shell arranges windows.
+- BOS keeps the panel at the bottom on the lock screen when Just Perfection places it there. Tiling Shell arranges windows.
+- Window frames and pop-up menus use the theme defaults. Current appearance work focuses on colors and icons.
+
+## Default application for GNOME extensions
+
+Include Extension Manager (`gnome-shell-extension-manager`) in every standard BOS installation. Its **Browse** tab searches and installs extensions from the GNOME Extensions catalog. Its **Installed** tab manages the extensions already on the system. Use the package from Ubuntu 26.04 LTS Universe. [Ubuntu package](https://packages.ubuntu.com/resolute/gnome-shell-extension-manager)
+
+Add the package to the shared installation defaults when integrating the desktop profile. On a clean BOS installation, open Extension Manager from the app menu and confirm that **Browse** returns results.
 
 ## Develop BOS on Wayland
 
@@ -28,7 +35,7 @@ In the Start button's right-click menu and the Super+X menu, BOS reads localized
 
 ## Status bar button highlights
 
-The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
+The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus in dark mode. In light mode the BOS variant stylesheet overrides the panel and dock colors; see step 21. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
 
 ## Color icons for Files locations and empty pages
 
@@ -107,59 +114,50 @@ windowcontrols > button.close:active > image {
 
 A text-only GTK 4 check confirmed both red shades and the white Close glyph in light and dark modes. For a local rollback of the Close highlight, remove the two `button.close` rules or restore `~/.local/state/bogdanov-gnome/close-button-hover.qfLk3l/gtk.css.before`. Reopen Files to reload the style. To roll back all window control styling, remove the marked block.
 
-## Step 2. Nautilus sidebar background
+## Step 2. Libadwaita sidebar background
 
-The Files sidebar uses the file pane color, which is white in light Yaru Blue. Both active and inactive windows use the current theme color. Row highlights remain visible.
+Standard Libadwaita sidebars use the theme's file-view color unless a more specific rule applies. It is white in light Yaru Blue and follows the dark theme when enabled. The same color applies to active and inactive windows. Step 10 adjusts the navigation split view used by Settings.
 
 Add the following to the same `gtk.css`.
 
 ```css
-/* BEGIN Bogdanov Nautilus sidebar */
-.nautilus-window overlay-split-view > .sidebar-pane {
+/* BEGIN Bogdanov Libadwaita sidebar */
+.sidebar-pane {
     --sidebar-bg-color: var(--view-bg-color);
     --sidebar-backdrop-color: var(--view-bg-color);
 }
-/* END Bogdanov Nautilus sidebar */
+/* END Bogdanov Libadwaita sidebar */
 ```
 
-After changing GTK CSS, restart the Files preview with `systemctl --user restart bogdanov-nautilus-preview.service`. If the service has been unloaded, start it again from the active GNOME session.
+Open Files on the regular GNOME session bus so it receives the desktop's appearance changes. The old `bogdanov-nautilus-preview.service` used a separate D-Bus session. After a GTK CSS edit, close Files once transfers are finished, then reload it from the active GNOME session.
 
 ```bash
-systemd-run --user --collect --unit=bogdanov-nautilus-preview \
-  --setenv="WAYLAND_DISPLAY=$WAYLAND_DISPLAY" \
-  --setenv="XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP" \
-  /usr/bin/dbus-run-session -- /usr/bin/nautilus --new-window /usr/share/themes
+nautilus --quit
+gio open /usr/share/themes
 ```
 
-To roll back, remove the marked block and restart the preview. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-sidebar.UVoGTd/gtk.css.before`.
+To restore the Files-only background rule, replace this block with its earlier version from `~/.local/state/bogdanov-gnome/settings-sidebar.zEFAMl/gtk.css.before`. Reopen the affected applications. Later steps refer to this procedure when they say to restart the preview.
 
-## Step 3. Window corner radius
+## Step 3. Win11 icons
 
-Set an 8 px corner radius on ordinary Libadwaita windows through the theme variable. Maximized, fullscreen, and tiled windows retain square corners. [Libadwaita variables](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1-latest/css-variables.html#window-radius)
-
-Add the following to the same `gtk.css`.
-
-```css
-/* BEGIN Bogdanov window radius */
-window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-right):not(.tiled-bottom):not(.tiled-left):not(.solid-csd) {
-    --window-radius: 8px;
-}
-/* END Bogdanov window radius */
-```
-
-The Libadwaita render test showed 8 px on ordinary windows and 0 px on maximized, fullscreen, and tiled windows. Restart the Nautilus preview as in step 2. To roll back, remove the marked block. The previous CSS is in `~/.local/state/bogdanov-gnome/window-radius.5eRhee/gtk.css.before`.
-
-## Step 4. Win11 icons
-
-GNOME uses the `Win11` icon theme with default yellow folders. The light variant was installed under `~/.local/share/icons/Win11` from commit `a5b460a407da143b32f19a503d7fcebb3edf2371`. [Theme page](https://www.opendesktop.org/p/1546069/) · [Source repository](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371)
+Both variants of the Win11 icon theme use yellow folders. `Win11` is the light variant and `Win11-dark` is the dark variant. Both are installed under `~/.local/share/icons/` from commit `a5b460a407da143b32f19a503d7fcebb3edf2371`. [Theme page](https://www.opendesktop.org/p/1546069/) · [Source repository](https://github.com/yeyushengfan258/Win11-icon-theme/tree/a5b460a407da143b32f19a503d7fcebb3edf2371)
 
 To reinstall, run `bash install.sh --dest "$HOME/.local/share/icons" --theme default` from that source revision. The installer creates both light and dark variants and overwrites existing `Win11` and `Win11-dark` directories. Back them up first if present. Activate the light variant with `gsettings set org.gnome.desktop.interface icon-theme Win11` and restart the preview as in step 2.
 
-GTK loaded the folder, PDF, plain text, and Documents icons from `Win11`. To roll back, run `gsettings set org.gnome.desktop.interface icon-theme Yaru-blue` and restart the preview. The original value is in `~/.local/state/bogdanov-gnome/win11-icons.lpvZxx/icon-theme.before`.
+When Ubuntu switches between light and dark appearance, it can select its Yaru icon theme again. The following local `index.theme` files tell GTK which Win11 variant to use for regular Blue accent theme switches. Each file has an `[Icon Theme]` section, a display name, an empty `Directories=` key, and the stated inheritance order. [Ubuntu issue](https://bugs.launchpad.net/ubuntu/+source/gnome-control-center/+bug/2054856)
 
-## Step 5. Color icons in the Nautilus sidebar
+| User icon theme index | Inherits |
+| --- | --- |
+| `~/.local/share/icons/Yaru-blue/index.theme` | `Win11,Yaru` |
+| `~/.local/share/icons/Yaru-blue-dark/index.theme` | `Win11-dark,Yaru-dark` |
 
-The leading icon in each Places row prefers the regular variant of the active theme. In Win11, GTK falls back to monochrome icons for Starred and Network because the theme lacks regular variants with the requested names. [GTK CSS properties](https://docs.gtk.org/gtk4/css-properties.html)
+To select the dark theme directly, run `gsettings set org.gnome.desktop.interface icon-theme Win11-dark`. GTK loaded standard folder and Documents icons from the matching Win11 variant for both local theme names. In the dark session it also loaded the PDF icon from `Win11-dark`.
+
+To restore stock Yaru icons, move the two local Yaru override directories aside and select `Yaru-blue` or `Yaru-blue-dark` to match the current appearance. The prior icon setting is saved in `~/.local/state/bogdanov-gnome/win11-dark-appearance.OfnTyr/icon-theme.before`.
+
+## Step 4. Color icons in the Nautilus sidebar
+
+The leading icon in each Places row prefers the regular variant of the active theme. GTK can still fall back to a symbolic icon where a regular variant is unavailable. [GTK CSS properties](https://docs.gtk.org/gtk4/css-properties.html)
 
 Add the following to `gtk.css`.
 
@@ -173,23 +171,13 @@ Add the following to `gtk.css`.
 
 Restart the preview as in step 2. Rendering a GTK row with the Nautilus structure confirmed the color icon on the left and the original indicator styling on the right. To roll back, remove the marked block and restart the preview. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-sidebar-icons.XUi4L9/gtk.css.before`.
 
-## Step 6. Nautilus pop-up menu corners
+### Filled blue star for Starred
 
-Reduce the outside corner radius of Files menus from 15 to 8 px. This applies to context menus and menu buttons that use `GtkPopoverMenu` inside the Nautilus window.
+Both Win11 variants use a local `actions/16/starred.svg` symlink to `../../emblems/16/rating.svg`. The star comes from the Win11 icon set and has a solid blue fill (`#3daee9`). GTK resolves it for the regular Starred icon in both modes and through both Yaru Blue aliases.
 
-Add the following to `gtk.css`.
+To restore the stock symbolic star, remove the two added symlinks and run `gtk-update-icon-cache -f` on each of `~/.local/share/icons/Win11` and `~/.local/share/icons/Win11-dark`. The previous Yaru links and icon caches are in `~/.local/state/bogdanov-gnome/nautilus-blue-star.mnAO4V/`.
 
-```css
-/* BEGIN Bogdanov Nautilus menu radius */
-.nautilus-window popover.menu > contents {
-    border-radius: 8px;
-}
-/* END Bogdanov Nautilus menu radius */
-```
-
-The GTK render test measured 8 px for a menu in a Nautilus window and 15 px for a control menu outside it and a popover without the `menu` class. Restart the preview as in step 2. To roll back, remove the marked block and restart. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-menu-radius.oirgCJ/gtk.css.before`.
-
-## Step 7. Nautilus grid selection
+## Step 5. Nautilus grid selection
 
 In icon view, selected tiles use a 2 px corner radius. GTK draws the system accent at 25% opacity in the normal selected state. Reduce tile padding from 6 to 3 px for all tiles so the icon and label stay in place when selected. [Windows accent color guidelines](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/color#accent-color)
 
@@ -214,7 +202,7 @@ Add the following to `gtk.css`.
 
 The GTK test measured a 2 px radius, 3 px padding, and a blue system accent at 25% opacity. Restart the preview as in step 2. To roll back, remove the marked block and restart. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-grid-selection.MZ7920/gtk.css.before`.
 
-## Step 8. Start shortcut in Ubuntu Dock
+## Step 6. Start shortcut in Ubuntu Dock
 
 The `bogdanov-arcmenu-launcher.desktop` shortcut under `~/.local/share/applications/` opens the enabled ArcMenu extension through D-Bus. Pin it first on the left. The nine-dot Show Applications button stays at the end. ArcMenu controls where its menu opens.
 
@@ -236,4 +224,391 @@ Save the file and pin Start first in the dock. The favorites order and the respo
 
 The Start icon uses the exact Win11 SVG path. On another machine, use the corresponding absolute path. The launcher before the icon change is saved in `~/.local/state/bogdanov-gnome/arcmenu-icon.jnAw7I/launcher.desktop.before`.
 
+## Step 7. Time at the right edge of the status bar
+
+Keep the GNOME clock in Just Perfection's right panel section and set the offset to its maximum of 20. BOS treats that combination as the right edge and moves the clock to the last position before the next redraw. The panel had 25 children including hidden items, so the fixed offset alone left two visible indicators after the clock. Install and enable BOS as described in step 27. The clock keeps its 24-hour time display without date, weekday, or seconds.
+
+```bash
+jp_schemas="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/just-perfection-desktop@just-perfection/schemas"
+gsettings --schemadir "$jp_schemas" set org.gnome.shell.extensions.just-perfection clock-menu-position-offset 20
+gsettings set org.gnome.desktop.interface clock-show-date false
+gsettings set org.gnome.desktop.interface clock-show-weekday false
+```
+
+GNOME's clock formatter returned only the time after applying the settings. To restore the previous values on this machine, reset the clock offset and date keys, which previously used their defaults, and set the weekday key back to `true`.
+
+```bash
+dconf reset /org/gnome/shell/extensions/just-perfection/clock-menu-position-offset
+dconf reset /org/gnome/desktop/interface/clock-show-date
+dconf write /org/gnome/desktop/interface/clock-show-weekday true
+```
+
+The original settings are saved in `~/.local/state/bogdanov-gnome/panel-clock.5gGkir/`. Disable BOS to revert to the stock Just Perfection clock positioning.
+
+## Step 8. Transparent Nautilus path bar
+
+Make the breadcrumb background transparent in the toolbar so the header color shows through. The editable location field opened with Ctrl+L has its own GTK widget and keeps its usual background.
+
+Add this block to `gtk.css`.
+
+```css
+/* BEGIN Bogdanov Nautilus pathbar */
+.nautilus-window .nautilus-pathbar {
+    background-color: transparent;
+}
+
+.nautilus-window .nautilus-pathbar button.nautilus-path-button label {
+    font-weight: 400;
+    font-variation-settings: "wght" 400;
+}
+/* END Bogdanov Nautilus pathbar */
+```
+
+The GTK render test showed a transparent breadcrumb background and the same editable entry background before and after the change. Restart the Nautilus preview as in step 2. To roll back, remove this block and restart the preview. The prior CSS is in `~/.local/state/bogdanov-gnome/nautilus-pathbar.317sgF/gtk.css.before`.
+
+## Step 9. Color icons in GNOME Settings
+
+Request regular icons for navigation rows and leading icons in preference cards in standard Libadwaita navigation split views. Settings uses the same Win11 artwork in light and dark modes. The icon theme also retains its symbolic variants for the status bar.
+
+```css
+/* BEGIN Bogdanov navigation sidebar icons */
+navigation-split-view .sidebar-pane .navigation-sidebar > row image,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .prefixes image,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .header > image.icon {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov navigation sidebar icons */
+```
+
+The aliases live in `~/.local/share/icons/Win11/apps/scalable/`, which the installed Win11-dark theme already shares. For example, `org.gnome.Settings-bluetooth.svg` points to `../../devices/scalable/bluetooth.svg`. After adding aliases, rebuild the cache with `gtk-update-icon-cache -f` for both themes and reopen Settings.
+
+The Settings sidebar uses 26 aliases. The preference-card pass adds 17 aliases for rows such as Screen Lock, Location, Cameras, and Device Security. It also uses the colored Wi-Fi and Security Center artwork already available at other sizes in Win11. The paths and targets are in `~/.local/state/bogdanov-gnome/settings-content-icons.ihXb6P/icon-links.json`.
+
+To undo the preference-card pass, restore `gtk.css.before` and the files under `original-icons/` from that directory, and remove the symlinks listed under `added`. Rebuild both caches and reopen Settings.
+
+To undo the earlier sidebar pass, remove this CSS block and the symlinks listed in `~/.local/state/bogdanov-gnome/settings-sidebar.zEFAMl/icon-links.json`, then rebuild both caches and reopen Settings. This directory also contains the previous GTK CSS and icon caches.
+
+## Step 10. Seamless navigation sidebar
+
+In a standard Libadwaita navigation split view, use the window surface color for the sidebar, hide the vertical border, and make the list's horizontal group separators transparent. The group spacing remains. Settings uses a navigation split view. Resources uses an overlay split view and shares these rules. Step 11 keeps the file-view color for Files.
+
+```css
+/* BEGIN Bogdanov seamless navigation sidebar */
+navigation-split-view > .sidebar-pane,
+box.vertical > overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--window-bg-color);
+    --sidebar-backdrop-color: var(--window-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+navigation-split-view .sidebar-pane .navigation-sidebar > separator,
+box.vertical > overlay-split-view > .sidebar-pane .navigation-sidebar > separator {
+    opacity: 0;
+}
+/* END Bogdanov seamless navigation sidebar */
+```
+
+Reopen Settings after changing GTK CSS. For rollback, remove the marked block and reopen Settings. The previous CSS is in `~/.local/state/bogdanov-gnome/settings-seamless-sidebar.Y2KHh3/gtk.css.before`.
+
+## Step 11. Nautilus sidebar dividers
+
+Make the vertical edge and horizontal group dividers transparent in the Files sidebar. The sidebar keeps its theme-derived background and group spacing.
+
+```css
+/* BEGIN Bogdanov Nautilus sidebar dividers */
+window.nautilus-window overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+.nautilus-window placessidebar .navigation-sidebar > separator {
+    opacity: 0;
+}
+/* END Bogdanov Nautilus sidebar dividers */
+```
+
+Reopen Files after applying the GTK CSS. To roll back, remove this block and reopen Files. The previous CSS is in `~/.local/state/bogdanov-gnome/nautilus-sidebar-dividers.lJdMf9/gtk.css.before`.
+
+## Step 12. Accent selection in navigation sidebars
+
+Standard GTK navigation sidebars use the active theme accent at 16% opacity for selected items. This covers the navigation lists in Files and Settings. Hover on an unselected item keeps the theme's neutral feedback.
+
+```css
+/* BEGIN Bogdanov navigation sidebar selection */
+.navigation-sidebar > row:selected,
+.navigation-sidebar > child:selected,
+.navigation-sidebar > flowboxchild:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+}
+/* END Bogdanov navigation sidebar selection */
+```
+
+Reopen affected applications after changing GTK CSS. To roll back, remove the marked block and reopen them. The previous CSS is in `~/.local/state/bogdanov-gnome/navigation-sidebar-selection.kOMjGH/gtk.css.before`.
+
+## Step 13. Dividers inside Settings cards
+
+Make the row borders inside standard preference cards transparent. Hide the vertical separators in the row controls, such as the one between the switch and the more-actions button on Search. The rules target preference cards in the content pane of a navigation split view and grouped cards in the Resources overlay layout. They preserve the card layout.
+
+```css
+/* BEGIN Bogdanov preferences card dividers */
+navigation-split-view > .content-pane preferencespage list.boxed-list > row,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row.expander row.header,
+navigation-split-view > .content-pane preferencespage list.boxed-list row.expander list.nested > row,
+box.vertical > overlay-split-view > .content-pane > stack preferencesgroup list.boxed-list > row {
+    border-bottom-color: transparent;
+}
+
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .suffixes > separator.vertical {
+    opacity: 0;
+}
+/* END Bogdanov preferences card dividers */
+```
+
+Reopen Settings after editing the CSS. To roll back, remove the block and reopen Settings. The previous CSS is in `~/.local/state/bogdanov-gnome/settings-card-dividers.suZzp1/gtk.css.before`.
+
 See the [engineering notes](PLAN.md#engineering-notes) for the archived KDE experiment.
+
+## Step 14. Use color icons for ArcMenu categories and shortcuts
+
+In ArcMenu Preferences, open **Menu → Fine Tune → Icon Style** and choose **Full Color** for **Category Icons** and **Shortcut Icons**. Set **Button Icons** to **Symbolic** for the Start menu system controls (step 21). ArcMenu picks regular icons from the active icon theme when they are available. This setting applies within the menu.
+
+```sh
+arcmenu_schemas="$HOME/.local/share/gnome-shell/extensions/arcmenu@arcmenu.com/schemas"
+for kind in categories shortcuts; do
+    gsettings --schemadir "$arcmenu_schemas" set org.gnome.shell.extensions.arcmenu "icon-style-$kind" Full_Color
+done
+```
+
+To roll back on this host, reset the category and shortcut keys. The previous dconf values are recorded in `~/.local/state/bogdanov-gnome/settings-content-icons.ihXb6P/arcmenu-icon-styles.before`. An empty value records a key that used its default.
+
+## Step 15. Share the search icon across Settings and Files
+
+In both local themes (`~/.local/share/icons/Win11` and `Win11-dark`), link `actions/symbolic/edit-find-symbolic.svg` and `actions/symbolic/nautilus-folder-search-symbolic.svg` to `../16/edit-find.svg`. Both names now use the Win11 magnifier with a handle angled down and right. The symbolic names keep GTK's palette handling in light and dark mode.
+
+Rebuild both caches with `gtk-update-icon-cache -f` and reopen Settings and Files. To roll back, copy the saved SVGs from `~/.local/state/bogdanov-gnome/search-icon.86f5hU` back to the corresponding theme's `actions/symbolic/` directory, replacing the links before rebuilding the caches.
+
+## Step 16. Color the Nautilus shortcut emblem
+
+Use a blue arrow on a light badge for symbolic links in the Files grid. The original SVG below goes in `~/.local/share/icons/Win11/emblems/16/emblem-symbolic-link.svg`. Point `emblems/22/emblem-symbolic-link.svg` at `../16/emblem-symbolic-link.svg` within the Win11 theme. Win11-dark already shares both directories.
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="1.6" fill="#f7f9fc" stroke="#aab9cb"/>
+  <path d="M4 12l7.5-7.5M6.75 4.5h4.75v4.75" fill="none" stroke="#0875c1"
+        stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+```
+
+Request regular icons for the grid's emblems in `~/.config/gtk-4.0/gtk.css`.
+
+```css
+/* BEGIN Bogdanov Nautilus grid emblems */
+.nautilus-window .nautilus-grid-view .nautilus-view-cell > box.dim-label > image {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Nautilus grid emblems */
+```
+
+Nautilus 50.2 positions the emblem box in its grid cell layout code. It stays in the upper-right corner in left-to-right layouts. Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files.
+
+For rollback, remove the CSS block and restore `emblem-16.svg` and `emblem-22.svg` from `~/.local/state/bogdanov-gnome/nautilus-shortcut-emblem.flLBxH/` to the respective theme paths. Replace the size 22 symlink itself. Rebuild both caches and reopen Files.
+
+## Step 17. Color Trash in Ubuntu Dock and show it on the desktop
+
+Ubuntu Dock uses a 24 px icon on this host. Win11 ships outline Trash icons at that size and color artwork in `places/scalable/`. In both `~/.local/share/icons/Win11` and `Win11-dark`, link `places/24/user-trash.svg` and `places/24/user-trash-full.svg` to their counterparts in `../scalable/`. This keeps the system's separate empty and full states. Rebuild both theme caches with `gtk-update-icon-cache -f`.
+
+Keep Ubuntu Dock's built-in Trash enabled and turn on the Desktop Icons NG Trash item. Both open the system Trash.
+
+```sh
+gsettings set org.gnome.shell.extensions.ding show-trash true
+```
+
+To refresh the dock item after changing the icon theme files, toggle its `show-trash` key under `org.gnome.shell.extensions.dash-to-dock` off and back on. On this host the key was unset and defaults to on, so reset it after toggling it off.
+
+For rollback, restore the original files in each theme's `places/24/` from `~/.local/state/bogdanov-gnome/desktop-trash.eyGYDp/`, replacing the links themselves. Rebuild the caches and reset `org.gnome.shell.extensions.ding show-trash` to hide the desktop item again.
+
+## Step 18. Match the Resources sidebar to its content
+
+Resources uses an overlay split view, which is why the original Settings selectors missed it. The overlay selectors in steps 10 and 13 use the window surface for the sidebar and make the vertical edge, sidebar group dividers, and horizontal card dividers transparent. The explicit Files rule in step 11 keeps the file-view surface there.
+
+Reopen Resources after changing GTK CSS. The stock Task Manager mapping is documented in SPEC. To undo this pass, restore `gtk.css.before` from `~/.local/state/bogdanov-gnome/resources-dividers.kbpC0T` and reopen Resources.
+
+## Step 19. Soften card frames and shadows
+
+The global GTK 4 override halves the alpha of the three standard Libadwaita card shadow layers. In the installed Yaru Blue light and dark styles, the outer frame goes from 3% to 1.5%, and the shadow layers go from 7% and 3% to 3.5% and 1.5%. The radius, offsets, blur, and spread retain their shipped values. This covers standard cards across Libadwaita applications, including Settings and Resources. High-contrast mode, on-screen display cards, and active drop targets retain their own styling.
+
+In `~/.config/gtk-4.0/gtk.css`:
+
+```css
+/* BEGIN Bogdanov card shadows */
+@media (prefers-contrast: no-preference) {
+    list.boxed-list,
+    list.content,
+    list.boxed-list-separate > row:not(:drop(active)),
+    .card {
+        box-shadow: 0 0 0 1px rgb(0 0 6 / 1.5%),
+                    0 1px 3px 1px rgb(0 0 6 / 3.5%),
+                    0 2px 6px 2px rgb(0 0 6 / 1.5%);
+    }
+
+    .osd list.boxed-list,
+    .osd list.content,
+    .osd list.boxed-list-separate > row,
+    list.osd.boxed-list,
+    list.osd.content,
+    list.boxed-list-separate > row.osd,
+    .osd .card,
+    .card.osd {
+        box-shadow: none;
+    }
+}
+/* END Bogdanov card shadows */
+```
+
+Reopen running apps to load the override. For rollback, remove the marked block and reopen them. The previous stylesheet is in `~/.local/state/bogdanov-gnome/card-shadows.lnGCIR/gtk.css.before`.
+
+## Step 20. Start menu layout
+
+In ArcMenu Preferences, choose **Menu → Menu Layout → Modern → 11**. In **11 Layout Tweaks**, keep **Show Frequent Apps** enabled. Keep Files and Settings as the extra bottom shortcuts. The layout adds the account and power controls itself. The pinned application list is shared across layouts.
+
+```sh
+arcmenu_schemas="$HOME/.local/share/gnome-shell/extensions/arcmenu@arcmenu.com/schemas"
+schema=org.gnome.shell.extensions.arcmenu
+gsettings --schemadir "$arcmenu_schemas" set "$schema" menu-layout 11
+gsettings --schemadir "$arcmenu_schemas" set "$schema" eleven-show-frequent-apps true
+gsettings --schemadir "$arcmenu_schemas" set "$schema" eleven-layout-extra-shortcuts \
+    "[{'id': 'org.gnome.Nautilus.desktop', 'icon': 'folder-symbolic'}, {'id': 'org.gnome.Settings.desktop', 'icon': 'org.gnome.Settings-symbolic'}]"
+```
+
+To roll back, restore the previous values from `~/.local/state/bogdanov-gnome/arcmenu-eleven.uyS72V/`. Reset keys whose saved dconf files are empty.
+
+## Step 21. Light colors in the Start menu
+
+BOS ships the ArcMenu 11 light palette in `extensions/bos@bogdanov-os/stylesheet-light.css`. Both variants import its shared `stylesheet.css`. The matching `stylesheet-dark.css` leaves the dark ArcMenu palette to GNOME Shell. GNOME Shell 50 needs both variant-specific filenames to restore the light override after switching back from dark.
+
+The menu surface uses `#f1f1f1`, the search input uses `#ffffff`, and the footer uses `#ebebeb`. The footer is the last box in the 11 layout's main content. Its inset fill covers ArcMenu's inline background color while following the existing corner radius.
+
+```css
+.arcmenu-menu .popup-menu-content {
+    background-color: #f1f1f1;
+}
+
+.arcmenu-menu #ArcMenuSearchEntry {
+    background-color: #ffffff;
+    border-color: #dddddd;
+}
+
+.arcmenu-menu .popup-menu-content > StBoxLayout > StBoxLayout:last-child > StBoxLayout:last-child {
+    box-shadow: inset 0 0 0 100px #ebebeb;
+}
+
+.arcmenu-menu .popup-menu-content > StBoxLayout > StBoxLayout:last-child > StBoxLayout:last-child .arcmenu-button StIcon {
+    color: #292929;
+}
+```
+
+Repack and update BOS as in step 27 after editing these colors. GNOME picks the matching variant after a color-scheme change.
+
+The same variant stylesheets make the status bar and Ubuntu Dock follow the selected theme. Yaru hardcodes `#131313` for `#panel` and the dock background in both its light and dark Shell themes, so stock Ubuntu looks dark in light mode as well. The light variant overrides the panel and dock backgrounds to `#f1f1f1` with `#292929` text and icons, dark translucent hover and pressed highlights, and a dark translucent focused or checked dock tile. The dark variant restates the `#131313` panel and dock backgrounds with the light separator. Recording and sharing indicators keep their Yaru colors and white text in light mode. The lock and login screens keep Yaru's transparent panel with white buttons. To roll back, remove the panel and dock rules from both variant stylesheets and publish a new revision.
+
+Set ArcMenu's `icon-style-buttons` to `Symbolic` under `org.gnome.shell.extensions.arcmenu`. The bottom Files and Settings shortcuts use the theme's symbolic icons from step 20, and ArcMenu supplies the symbolic power icon. The light stylesheet gives the three controls a dark glyph. App tiles retain their color icons.
+
+To undo the system icon pass, restore the two dconf values from `~/.local/state/bogdanov-gnome/arcmenu-system-icons.BSuJ7q/` and remove the footer icon color override from the BOS light stylesheet.
+
+## Step 22. Pin the everyday apps in Start
+
+Under ArcMenu Preferences → Menu → Pinned Apps, put Files, the default browser, Calculator, Text Editor, Settings, and App Center in that order. The current host's default browser is Google Chrome. A fresh profile should use its own default browser. The six installed launchers on this host resolve to `org.gnome.Nautilus.desktop, google-chrome.desktop, org.gnome.Calculator.desktop, org.gnome.TextEditor.desktop, org.gnome.Settings.desktop, snap-store_snap-store.desktop`.
+
+The 11 layout keeps Frequent enabled and uses a fixed two-column grid. The installed version has no preference for the number of columns.
+
+To roll back, reset the ArcMenu `pinned-apps` key. The previous dconf state is recorded in `~/.local/state/bogdanov-gnome/arcmenu-pins.LyXs20/pinned-apps.before`. It was unset and used the defaults.
+
+## Step 23. Transparent Shell icon buttons
+
+BOS shares the icon-button rules in `extensions/bos@bogdanov-os/stylesheet.css` across both light and dark styles.
+
+The right-hand Quick Settings actions and notification expand, collapse, and dismiss buttons have transparent backgrounds at rest. Modal icon buttons share the rule. Hover, press, and keyboard focus still give feedback. Labeled actions and toggles retain the Shell theme.
+
+Remove the shared icon-button rules from BOS and repack it to undo just this appearance change.
+
+## Step 24. Follow the theme in the ArcMenu power submenu
+
+The shared BOS stylesheet targets ArcMenu power rows directly. Their symbolic icons inherit the row text color in either mode. Keep ArcMenu shortcut icons at `Full_Color` for other shortcuts.
+
+```css
+.arcmenu-menu Gjs_arcmenu_arcmenu_com_menuWidgets_PowerMenuItem StIcon {
+    -st-icon-style: symbolic;
+    color: inherit;
+}
+```
+
+Remove this rule from the shared BOS stylesheet and repack it to undo the power icon override.
+
+## Step 25. Windows-style desktop shortcuts
+
+Use the built-in GNOME bindings for the development profile.
+
+| Schema | Key | Profile value |
+| --- | --- | --- |
+| `org.gnome.settings-daemon.plugins.media-keys` | `home` | `['<Super>e']` |
+| `org.gnome.settings-daemon.plugins.media-keys` | `control-center` | `['<Super>i']` |
+| `org.gnome.desktop.wm.keybindings` | `panel-run-dialog` | `['<Alt>F2', '<Super>r']` |
+| `org.gnome.shell.keybindings` | `show-screenshot-ui` | `['Print', '<Super><Shift>s']` |
+| `org.gnome.shell.keybindings` | `toggle-overview` | `['<Super>Tab']` |
+| `org.gnome.shell.keybindings` | `toggle-message-tray` | `['<Super>m']` |
+
+Remove Super+Tab and Shift+Super+Tab from the old application switcher bindings. Alt+Tab remains assigned to window switching. Add Ctrl+Shift+Esc as a custom shortcut for `/usr/bin/resources` under `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/bogdanov-task-manager/`. Link `~/.local/bin/taskmgr` to `/usr/bin/resources` for Run.
+
+The previous dconf values are in `~/.local/state/bogdanov-gnome/windows-shortcuts.Ceyr7J/dconf-before.json` and `~/.local/state/bogdanov-gnome/resources-taskmgr.FKr1uQ/dconf-before.json`. To roll back, write the saved values with `dconf write`, reset keys whose saved value is empty, and remove the local taskmgr link. Check unresolved bindings and clean-profile acceptance in PLAN.
+
+## Step 26. Clipboard history and emoji shortcuts
+
+Install [All-in-One Clipboard](https://extensions.gnome.org/extension/8671/all-in-one-clipboard/) from GNOME Extensions and enable it. The development host uses version 31. In the extension preferences, keep the Clipboard and Emoji tabs enabled. Under keyboard shortcuts, assign Super+V to Clipboard and Super+Period to Emoji.
+
+```sh
+extension=all-in-one-clipboard@NiffirgkcaJ.github.com
+schemas="$HOME/.local/share/gnome-shell/extensions/$extension/schemas"
+schema=org.gnome.shell.extensions.all-in-one-clipboard
+gnome-extensions enable "$extension"
+gsettings --schemadir "$schemas" set "$schema" shortcut-open-clipboard "['<Super>v']"
+gsettings --schemadir "$schemas" set "$schema" shortcut-open-emoji "['<Super>period']"
+```
+
+GNOME notifications are already on Super+M from step 25. Remove Super+Period from `org.freedesktop.ibus.panel.emoji hotkey` to avoid a collision. On this host, the remaining IBus shortcut is Super+Semicolon. Auto-paste stays at the extension's existing setting, so on this host an item is copied for manual paste.
+
+To roll back, restore the saved dconf values in `~/.local/state/bogdanov-gnome/clipboard-shortcuts.dAcvpm/dconf-before.json`. Reset keys whose saved values are empty.
+
+## Step 27. Install the BOS desktop extension
+
+BOS uses Ubuntu Dock, ArcMenu, and the Just Perfection clock settings from step 7. It adds Start directly before the dock's app area. Its first successful attachment removes only the old `bogdanov-arcmenu-launcher.desktop` favorite, so Super+1 remains the first application. The last Show Applications control remains available.
+
+Start uses the same sizing and interaction styles as Ubuntu Dock app tiles. It uses `bos-logo-white.svg` on a dark dock and `bos-logo-black.svg` on a light dock. Both files live in `extensions/bos@bogdanov-os/`. A fully transparent dock uses the panel color to select the logo.
+
+From the repository root:
+
+```sh
+bos_bundle_dir=$(mktemp -d)
+gnome-extensions pack --out-dir="$bos_bundle_dir" \
+    --extra-source=lock-panel.js \
+    --extra-source=stylesheet-light.css \
+    --extra-source=stylesheet-dark.css \
+    --extra-source=bos-logo-white.svg \
+    --extra-source=bos-logo-black.svg \
+    extensions/bos@bogdanov-os
+gnome-extensions install --force "$bos_bundle_dir/bos@bogdanov-os.shell-extension.zip"
+```
+
+After a new GNOME sign-in, enable BOS with `gnome-extensions enable bos@bogdanov-os` if needed. On the development host BOS is already listed among enabled extensions and will load on the next sign-in. Select Start with the left mouse button for ArcMenu. Use the right mouse button or Super+X for system tools.
+
+The menu groups App Center, Power, Logs, System, Network, Disk Usage Analyzer, Disks, and Terminal above Resources, Settings, Files, Search, and Run a Command. The last group contains session power actions and Desktop. Available applications and permitted session actions are shown through GNOME.
+
+To roll back, disable BOS and pin the existing Start launcher first again. The previous favorites and enabled-extensions values were saved in `~/.local/state/bogdanov-gnome/bos-first-install.6seN54/`. For the earlier lock-screen and theme behavior, restore the old local bridge as described in step 28.
+
+## Step 28. Keep the lock-screen panel at the bottom
+
+The lock-screen panel integration is part of BOS. When Just Perfection has moved the desktop panel to the bottom, BOS keeps it there through lock and unlock and hands the placement back to Just Perfection after its desktop state is ready. A top panel stays a top panel. The lock screen keeps the stock GNOME authentication UI. Start and the system-tools popup are available on the unlocked desktop.
+
+Install BOS as in step 27 and sign in again. The ArcMenu and transparency rules from the old bridge are included in BOS. For the development host, the legacy bridge metadata now declares no session modes. This leaves the already-running bridge and styles in place until sign-out and prevents it from loading alongside BOS on the next sign-in. The original metadata, extension files, and dconf settings are backed up in `~/.local/state/bogdanov-gnome/bos-lock-panel.bnIRt6/`.
+
+For rollback, restore the legacy bridge metadata from that backup, disable BOS, ensure the old bridge is enabled, and sign in again. Re-pin the old Start launcher if BOS already migrated it.

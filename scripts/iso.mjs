@@ -1,6 +1,9 @@
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, readJson, run, sha256 } from './common.mjs';
+import { customize } from './builder.mjs';
 
 export const sourceIso = at('original', config.iso.filename);
 export const builtIso = at('output', 'bogdanov-os-poc-amd64.iso');
@@ -68,26 +71,56 @@ export async function extract() {
   return tree;
 }
 
-export async function build() {
+export async function build(options = {}) {
+  await mkdir(at('work'), { recursive: true });
+  const lockFile = at('work/build.lock');
+  let lock;
+  try { lock = await open(lockFile, 'wx'); }
+  catch (error) { if (error.code === 'EEXIST') throw new Error('A build is already running (work/build.lock).'); throw error; }
+  try { return await buildLocked(options); }
+  finally { await lock.close(); await rm(lockFile, { force: true }); }
+}
+
+async function buildLocked(options) {
   const tree = await extract();
+  const customized = await customize(tree, options);
   await mkdir(at('output'), { recursive: true });
   await mkdir(at('work'), { recursive: true });
   const marker = at('work', 'poc.json');
-  await json(marker, { name: 'Bogdanov OS PoC', source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'media marker only; upstream root filesystem unchanged' });
+  await json(marker, { name: 'Bogdanov OS PoC', source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'WineHQ Stable (new WoW64), EXE/MSI associations, system name and GRUB; stock GNOME design', roots: await readJson(path.join(customized, 'sources.json')) });
   const temporary = `${builtIso}.part`;
   await rm(temporary, { force: true });
-  // Derive boot flags from this exact authenticated image, including its appended EFI partition.
-  // shlex parses quoting as data; no generated text is ever evaluated by a shell.
-  const recipe = await run('xorriso', ['-indev', sourceIso, '-report_el_torito', 'as_mkisofs'], { capture: true });
-  const bootArgs = JSON.parse(await run('python3', ['-c', 'import json,shlex,sys; print(json.dumps(shlex.split(sys.argv[1])))', recipe], { capture: true }));
-  if (!bootArgs.includes('-b') || !bootArgs.includes('-e')) throw new Error('Expected BIOS and EFI boot recipe is missing');
-  await run('xorriso', ['-as', 'mkisofs', '-iso-level', '3', '-r', '-J', '-o', temporary, ...bootArgs, tree, '-graft-points', `bogdanov-poc.json=${marker}`]);
+  const mappings = [[path.join(customized, 'casper'), '/casper'], [path.join(customized, 'grub'), '/boot/grub'], [path.join(customized, 'disk-info'), '/.disk/info'], [marker, '/bogdanov-poc.json']];
+  // Refresh changed media checksums; every other source file remains untouched.
+  const originalSums = (await readFile(path.join(tree, 'md5sum.txt'), 'utf8')).split('\n').filter(Boolean);
+  const checksummed = new Set(originalSums.map(line => line.slice(34).replace(/^\.\//, '/')));
+  const sums = originalSums.filter(line => {
+    const name = line.slice(34).replace(/^\.\//, '/');
+    return line && name !== '/md5sum.txt' && !mappings.some(([, dest]) => name === dest || name.startsWith(dest + '/'));
+  });
+  for (const [file, dest] of mappings) {
+    const files = (await stat(file)).isDirectory()
+      ? (await readdir(file, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)) : [file];
+    for (const current of files) {
+      const name = `${dest}${current === file ? '' : '/' + path.relative(file, current)}`;
+      // Keep upstream omissions for boot images patched by xorriso replay.
+      if (dest === '/boot/grub' && !checksummed.has(name)) continue;
+      const md5 = createHash('md5');
+      for await (const chunk of createReadStream(current)) md5.update(chunk);
+      sums.push(`${md5.digest('hex')}  .${name}`);
+    }
+  }
+  const checksumFile = at('work/md5sum.txt');
+  await writeFile(checksumFile, sums.join('\n') + '\n');
+  mappings.push([checksumFile, '/md5sum.txt']);
+  // xorriso's native replay preserves the source's BIOS/UEFI boot equipment.
+  await run('xorriso', ['-indev', sourceIso, '-outdev', temporary, '-boot_image', 'any', 'replay', '-compliance', 'iso_9660_level=3', '-volid', 'BOGDANOV_OS_POC', '-rm_r', '/casper', '--', ...mappings.flatMap(([file, dest]) => ['-map', file, dest]), '-commit', '-end']);
   const digest = await sha256(temporary);
   await rename(temporary, builtIso);
   await writeFile(`${builtIso}.sha256`, `${digest}  ${path.basename(builtIso)}\n`);
   const boot = await run('xorriso', ['-indev', builtIso, '-report_el_torito', 'plain', '-report_system_area', 'plain'], { capture: true });
   await writeFile(at('output', 'boot-layout.txt'), boot);
-  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, scope: 'PoC media round-trip, not full MVP' });
+  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
   console.log(`Built: ${builtIso}\nSHA256 ${digest}`);
   return builtIso;
 }

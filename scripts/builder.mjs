@@ -1,0 +1,44 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, realpath, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { at, config, exists, json, readJson, root, run } from './common.mjs';
+
+export async function prepareBuilder() {
+  try { await run('docker', ['info', '--format', '{{.ServerVersion}}'], { capture: true }); }
+  catch { throw new Error('The build needs access to a running Docker daemon. Run npm run setup; start Docker and check your Docker permissions on the host.'); }
+  await run('docker', ['build', '-t', 'bogdanov-builder:local', '-f', at('scripts/Builder.Dockerfile'), at('scripts')]);
+}
+export function containerArgs() {
+  return ['run', '--rm', '--init', '--cap-add', 'SYS_ADMIN', '--security-opt', 'apparmor=unconfined',
+    '--mount', `type=bind,source=${root},target=/project,readonly`];
+}
+export async function customize(tree, { fresh = false } = {}) {
+  const work = at('work/rootfs');
+  await mkdir(work, { recursive: true });
+  const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/components.sh'];
+  for (const entry of await readdir(at('overlay'), { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
+  }
+  const hash = createHash('sha256').update(config.iso.sha256);
+  for (const file of inputs.sort()) hash.update(file).update(await readFile(at(file)));
+  const key = hash.digest('hex');
+  const stamp = path.join(work, 'completed.json');
+  if (!fresh && await exists(stamp) && (await readJson(stamp)).key === key && await exists(path.join(work, 'casper/install-sources.yaml'))) {
+    console.log('Reusing customized root filesystems.');
+    return work;
+  }
+  await rm(stamp, { force: true });
+  await prepareBuilder();
+  await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
+    '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
+    'bash', '/project/scripts/rootfs.sh', String(process.getuid()), String(process.getgid())]);
+  await json(stamp, { key, completedAt: new Date().toISOString() });
+  return work;
+}
+export async function installComponents(directory) {
+  const target = await realpath(directory);
+  if (target === '/' || target === root) throw new Error('Select a separate Ubuntu root filesystem.');
+  await prepareBuilder();
+  await run('docker', [...containerArgs(), '--mount', `type=bind,source=${target},target=/target`,
+    'bogdanov-builder:local', 'bash', '/project/scripts/components.sh', '/target']);
+}

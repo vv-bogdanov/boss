@@ -119,7 +119,8 @@ These are implementation options. Validate compatibility and confirm scope befor
 
 - The Ubuntu/Wine 10 PoC build was stopped at the user's request on 2026-12-08. No new completed ISO or Ubuntu VM acceptance resulted. The in-progress build and Autoinstall implementation remain unverified; the two Wine invocation smoke tests passed. Do not treat documented command flows as completed acceptance.
 - Start with GNOME Shell and Ubuntu Dock settings, and use existing extensions as needed. One layout places the panel at the bottom, the menu and search on the left, and the tray and clock on the right. Verify overrides on a clean install independently of the cookbook.
-- Change GNOME Settings entry points and supported settings. Keep extensive regrouping deferred.
+- Evaluate a compact Start layout with pinned apps, optional frequent apps, and an alphabetical all-apps list in one scroll area. ArcMenu 11 opens All Apps on a separate page. The stock Windows layout shows the full list alongside pins. Prefer a supported layout or an upstream option before considering custom code.
+- Change GNOME Settings entry points and use supported configuration. For the MVP appearance pass, focus on visual cues familiar to Windows users, including navigation, color, and icons. Keep the stock labels, explanatory text, and control behavior. Defer extensive regrouping.
 - For Nautilus, consider the File Explorer name, folders and drives in the sidebar, address and search controls, and familiar context actions. Preserve stock hidden-file and extension behavior.
 - For the stock Ubuntu terminal, verify the paths and arguments for `wine cmd`, `pwsh`, and `bash`. Wrappers pass arguments and the working directory. Verify command lookup separately inside Wine CMD. Provide distinct edit and run actions for scripts.
 - Keep Steam and Proton/game integration out of the current PoC step. Reuse upstream components when that phase starts.
@@ -127,6 +128,17 @@ These are implementation options. Validate compatibility and confirm scope befor
 - Check supported installer appearance overrides and Autoinstall input on the pinned ISO. xorriso and squashfs-tools remain candidates for build steps. Cubic was considered. Any tool needs to fit the automated `build-iso.sh` workflow.
 - QEMU/KVM with virt-manager, UEFI/OVMF, snapshots, 8 vCPUs, 16 GB RAM, a dynamic 64 GB disk, and VirtIO/3D were discussed as candidates. Choose boot modes explicitly and verify graphics capability separately.
 - Record actual package versions, pin needed third-party resources, and retain standard Ubuntu updates. Zorin OS and Linux Mint are usability references. Verify GNOME support and asset provenance and licensing before inclusion.
+
+## Shortcut rollout
+
+The development profile has Super+E for Files, Super+I for Settings, Super+R for Run, Super+Shift+S for the screenshot UI, and Ctrl+Shift+Esc for Resources. Super+Tab is assigned to the overview. Super+M retains notifications. All-in-One Clipboard is configured on the development host with Super+V for history and Super+Period for emoji. ArcMenu on Super and Tiling Shell on Super+Arrow were already configured. The settings and the taskmgr command were checked locally. Physical keypresses and clean-profile acceptance are pending.
+
+1. Check the SPEC §6 shortcuts in a clean QEMU GNOME profile. The development profile was checked for Super+1–9, Super+Arrow, and the clipboard and emoji menus before installing BOS.
+2. Connect the remaining SPEC §8 commands for Run. The local taskmgr command points to Resources. Explorer, notepad, control, diskmgmt.msc and appwiz.cpl still need their entry points. Verify cmd, regedit, and powershell with the corresponding Wine and PowerShell components installed.
+3. BOS now supplies a dedicated Start control on the primary Ubuntu Dock, one system-tools menu for right-click and Super+X, and a clock that stays last when Just Perfection uses its maximum right offset. A headless GNOME 50 session verified ArcMenu activation, both system-tools triggers, Super+1 dispatch to slot 1, and clock order with 25 extra indicators. The installed development session still needs a new sign-in and visual acceptance.
+4. The system-tools menu uses native Ubuntu counterparts. Defer an equivalent for Device Manager, Computer Management, Mobility Center, and an elevated terminal. App Center opens normally and Desktop shows the current workspace by minimizing its windows. Additional docks and auto-hide behavior are unverified.
+5. The headless GNOME 50 session verified that only BOS handles the bottom panel, Start is absent during lock, and the dock control and panel placement return after unlock. Recheck the BOS lock-screen panel on the host after a new sign-in and in the clean VM. Verify the bottom and top Just Perfection settings, window positions during lock and unlock, and theme switching.
+6. Apply the verified extension and bindings as shared new-user defaults through the installation overlay. Preserve existing user overrides. Verify in QEMU before treating these settings as release defaults.
 
 ## Post-MVP ideas
 
@@ -149,6 +161,10 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-09 · The BOS variant stylesheets now make the status bar and Ubuntu Dock follow the selected light or dark theme instead of Yaru's dark `#131313` in both modes. The lock screen panel stays transparent with white buttons. Visual verification on the development host is required after publishing a new revision.
+- 2026-12-08 · ADR-065 now includes the lock-screen status bar. The existing local bridge moved into BOS to retain the bottom position across lock and unlock with one integration.
+- 2026-12-08 · ADR-023 names Resources as Task Manager because it is the stock monitor on Ubuntu 26.04. SPEC previously listed GNOME System Monitor. Both Ctrl+Shift+Esc and the taskmgr command now target Resources.
+- 2026-12-08 · ADR-064 previously reserved outline icons for the status bar. It now includes Start menu system buttons and equivalent Windows controls to make those actions familiar while retaining color for app icons.
 - 2026-12-08 · Approved an official WineHQ Stable repository exception to the previous Ubuntu-only ADR-006. ADR-029 replaced optional Bottles with ready-made WineHQ Stable/new WoW64, recommended dependencies, and standard per-user configuration; Bottles is not used at this stage. Proton/game integration remains deferred while the ordinary application workflow is built. This avoids owning Wine builds or collecting compatibility libraries manually.
 - Early plans for ten modules, DEB metapackages, an APT repository, and CI/CD gave way to a minimal structure and local builds (ADR-006/007/011/041). The original decision against automated checking was revised later.
 - Windows compatibility returned to MVP. Bottles stayed optional, and security and AI moved beyond MVP (ADR-027/029/044).

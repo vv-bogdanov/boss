@@ -3,6 +3,6 @@ Type=Application
 Name=Windows application
 Name[ru]=Программа Windows
 Exec=wine start /unix %f
-MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msi;
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msi;application/x-msdownload;application/x-msdos-program;
 Icon=wine
 NoDisplay=true

@@ -4,9 +4,11 @@ import path from 'node:path';
 import { at, config, exists, json, parseArgs, run } from './common.mjs';
 import { build, extract, preload } from './iso.mjs';
 import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.mjs';
+import { installComponents } from './builder.mjs';
+import { desktopVm } from './autoinstall.mjs';
 
-const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3'];
-const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3'];
+const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io'];
+const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker'];
 function checkNode() {
   if (Number(process.versions.node.split('.')[0]) !== 24) throw new Error('Use the project Node version: nvm use');
 }
@@ -40,10 +42,10 @@ try {
       break;
     case 'preload': await preload(); break;
     case 'extract': await extract(); break;
-    case 'build': await build(); break;
+    case 'build': await build(options); break;
     case 'components:install':
       if (!options.root) throw new Error('Provide --root /path/to/target-rootfs; the host root is never the default.');
-      await run('bash', [at('install.sh'), '--root', options.root]);
+      await installComponents(options.root);
       break;
     case 'vm:installer': {
       const profile = options.profile ?? 'manual';
@@ -53,7 +55,9 @@ try {
       break;
     }
     case 'vm:desktop':
-      throw new Error('Automatic installation for Ubuntu Desktop is pending. Use npm run vm:installer for the built ISO or npm run vm:installer -- --profile theme for the official ISO.');
+      await doctor(); await desktopVm(options);
+      if (!options.headless) await consoleVm('desktop');
+      break;
     case 'vm:start':
       await doctor(); await launch(options.profile ?? 'desktop', options);
       if (!options.headless) await consoleVm(options.profile ?? 'desktop');

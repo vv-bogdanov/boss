@@ -24,7 +24,7 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-020: Create original logos and wallpapers. Use verified open assets and exclude original Microsoft and Apple artwork.
 - ADR-021: Brand system information, GRUB, Plymouth, GDM, the lock screen, wallpapers, the installer, and the ISO through supported overrides. Retain Ubuntu's technical identifiers.
 - ADR-022: Configure the desktop, panel, menu, search, tray, and windows using GNOME settings and existing extensions where needed.
-- ADR-023: Use existing Ubuntu Desktop system applications and avoid duplicates. Make their names and launch workflows familiar to Windows users.
+- ADR-023: Use existing Ubuntu Desktop system applications, including Resources as Task Manager, and avoid duplicates. Make their names and launch workflows familiar to Windows users.
 - ADR-024: Use straightforward configuration for GNOME Settings. Defer extensive regrouping and a custom settings shell.
 - ADR-025: Preserve Nautilus behavior and hidden-file and extension visibility unless a change has a substantive reason. Keep power-user settings opt-in.
 - ADR-026: Implement the shortcuts in SPEC §6 using GNOME. Document and defer complex, nonessential exceptions.
@@ -65,3 +65,5 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-061: Use local Git and commit completed milestones. Attach origin only on a separate user instruction.
 - ADR-062: Keep current Windows checks to minimal EXE/MSI invocation through Wine. Defer application catalogs, deeper GUI/CLI checks, and Proton testing.
 - ADR-063: Prefer a native Linux release when available. Use Wine as a fallback for Windows programs and defer installer interception until after MVP.
+- ADR-064: Use color icons for apps and content, and outline icons for the status bar, Start menu system buttons, and equivalent controls that use outlines in Windows.
+- ADR-065: Use the BOS GNOME Shell extension for the dock Start control, its system-tools menu, the rightmost clock, and the lock-screen panel position when stock configuration alone cannot provide them.

@@ -48,17 +48,17 @@ export function qemuArguments(directory, fw, withIso, isoFile = builtIso) {
   else args.push('-boot', 'order=c');
   return args;
 }
-export async function launch(profile, { fresh = false, withIso = false } = {}) {
+export async function launch(profile, { fresh = false, withIso = false, extraArgs = [] } = {}) {
   profileDirectory(profile);
   await mkdir(at('vm'), { recursive: true });
   const lockFile = at('vm', `${profile.replaceAll('/', '-')}.launch.lock`);
   let lock;
   try { lock = await open(lockFile, 'wx'); }
   catch (error) { if (error.code === 'EEXIST') throw new Error(`VM start is locked: ${lockFile}. Check for another command before removing a stale lock.`); throw error; }
-  try { return await launchLocked(profile, { fresh, withIso }); }
+  try { return await launchLocked(profile, { fresh, withIso, extraArgs }); }
   finally { await lock.close(); await rm(lockFile, { force: true }); }
 }
-async function launchLocked(profile, { fresh, withIso }) {
+async function launchLocked(profile, { fresh, withIso, extraArgs }) {
   const theme = profile === 'theme';
   const image = theme ? config.iso : await checkedBuild();
   const directory = profileDirectory(profile);
@@ -71,7 +71,7 @@ async function launchLocked(profile, { fresh, withIso }) {
   }
   const stateFile = path.join(directory, 'state.json');
   let state = !fresh && await exists(stateFile) ? await readJson(stateFile) : null;
-  if (!withIso && (!state || (profile !== 'manual' && !theme && state.stage !== 'ready'))) {
+  if (!withIso && (!state || (profile !== 'manual' && !theme && !['installed', 'ready'].includes(state.stage)))) {
     throw new Error(`VM ${profile} has no installation to boot. Start it with its installation command.`);
   }
   if (state && !sameImage(state, image)) throw new Error('Saved VM uses a different ISO/configuration. Use --fresh; the old disk will be preserved.');
@@ -90,6 +90,7 @@ async function launchLocked(profile, { fresh, withIso }) {
   if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
   for (const filename of ['qmp.sock', 'spice.sock', 'qemu.pid']) await rm(path.join(directory, filename), { force: true });
   const args = qemuArguments(directory, fw, withIso, theme ? sourceIso : builtIso);
+  args.push(...extraArgs);
   if (theme) {
     for (const component of ['themes', 'icons']) {
       const source = at('overlay', 'usr', 'share', component);
