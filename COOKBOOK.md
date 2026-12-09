@@ -64,6 +64,10 @@ statuspage > scrolledwindow > viewport > box > clamp > box > label.title {
 
 A text check in both appearances confirmed the weight change and equal font sizes. Reopen applications to load the rule. For rollback, remove the marked block or restore `~/.local/state/bogdanov-gnome/status-title-weight.FRKat3/gtk.css.before`.
 
+## Ubuntu App Center sidebar
+
+The installed App Center Snap (revision 1518, source `b343e733`) builds its sidebar with Flutter's `YaruMasterDetailPage` and defines its navigation icons in Dart. Its Yaru theme exposes sidebar color and separator controls to application code. System GTK CSS and the desktop icon theme have no controls for these three elements. Keep the Canonical Snap for the MVP under ADR-004 and ADR-047. [App Center layout](https://raw.githubusercontent.com/ubuntu/app-center/b343e733/packages/app_center/lib/store/store_app.dart), [Navigation icons](https://raw.githubusercontent.com/ubuntu/app-center/b343e733/packages/app_center/lib/store/store_pages.dart), [Yaru theme API](https://pub.dev/documentation/yaru/latest/yaru/YaruMasterDetailThemeData-class.html)
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest. The Close button turns red with a white glyph on hover and uses a darker red while pressed. Check apps with custom title bars separately.
