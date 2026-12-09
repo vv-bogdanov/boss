@@ -87,7 +87,6 @@ Verify the OS with `build`, `vm:installer`, `vm:desktop`, and visual acceptance.
 
 - The PoC targets WineHQ Stable from its official Ubuntu 26.04 repository, the EXE/MSI desktop handler, a local `/etc/os-release` override with dpkg diversion, GRUB distribution text, and media branding. Keep recommended Wine dependencies, new WoW64, standard per-user configuration, and APT updates. Bottles is excluded at this stage. Full visual branding and the product theme remain later work.
 - WineHQ's Resolute metadata lists `winehq-stable` / `wine-stable` 11.0.0.0~resolute-1 for amd64, with both Windows architectures and only the 64-bit Unix backend. The package list and contents were inspected; this alone is not an installation or application compatibility result. Verify the WineHQ signing key and APT signatures before installation. [Official source](https://dl.winehq.org/wine-builds/ubuntu/dists/resolute/winehq-resolute.sources)
-- On the old Kubuntu base, the PoC verified the signed ISO, remastering, Calamares installation, UEFI disk boot, KDE, and KVM. The old ISOs were removed and the VM disks were retained. Ubuntu Desktop needs its own acceptance run. [Historical PoC commit](https://github.com/vv-bogdanov/bos/commit/51ab1fbe93193fdde99b4b9a4436bdc184e13b2337f5011fac346f6c1f0ab361)
 - In a separate VM with Wine 10, WinSCP launched and an MSI installation completed. These results are specific to those trials. The current [desktop handler](overlay/usr/share/applications/bogdanov-wine.desktop) forwards files to `wine start /unix`. Wine is not yet part of the product ISO.
 - A previous agent environment had `no-new-privileges` set and lacked a visible system SPICE module. VM trials used official SPICE packages unpacked under `original/tools/root`. Use the commands below only if those packages are already unpacked and `doctor` reports missing SPICE. On a normal host, use `npm run setup`.
 
@@ -95,8 +94,6 @@ Verify the OS with `build`, `vm:installer`, `vm:desktop`, and visual acceptance.
 export QEMU_MODULE_DIR="$PWD/original/tools/root/usr/lib/x86_64-linux-gnu/qemu"
 export LD_LIBRARY_PATH="$PWD/original/tools/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
-
-The old KDE cookbook, Plasma theme package, icons, licenses, and preview scripts were archived locally in `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/kde-experiment.tar.gz`. The archive paths are relative to the repository root. Before extracting, check `sha256sum -c kde-experiment.sha256` from the archive directory and list entries with `tar -tzf kde-experiment.tar.gz`. Restore only the needed paths.
 
 ## Windows and DOS commands in Bash
 
@@ -161,6 +158,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-09 · Legacy references to the previous non-Ubuntu base removed from the repository. Ubuntu Desktop 26.04.1 LTS with GNOME (ADR-001) is the sole base; no results from any earlier base carry over.
 - 2026-12-09 · The BOS variant stylesheets now make the status bar and Ubuntu Dock follow the selected light or dark theme instead of Yaru's dark `#131313` in both modes. The lock screen panel stays transparent with white buttons. Visual verification on the development host is required after publishing a new revision.
 - 2026-12-08 · ADR-065 now includes the lock-screen status bar. The existing local bridge moved into BOS to retain the bottom position across lock and unlock with one integration.
 - 2026-12-08 · ADR-023 names Resources as Task Manager because it is the stock monitor on Ubuntu 26.04. SPEC previously listed GNOME System Monitor. Both Ctrl+Shift+Esc and the taskmgr command now target Resources.
@@ -168,10 +166,10 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 - 2026-12-08 · Approved an official WineHQ Stable repository exception to the previous Ubuntu-only ADR-006. ADR-029 replaced optional Bottles with ready-made WineHQ Stable/new WoW64, recommended dependencies, and standard per-user configuration; Bottles is not used at this stage. Proton/game integration remains deferred while the ordinary application workflow is built. This avoids owning Wine builds or collecting compatibility libraries manually.
 - Early plans for ten modules, DEB metapackages, an APT repository, and CI/CD gave way to a minimal structure and local builds (ADR-006/007/011/041). The original decision against automated checking was revised later.
 - Windows compatibility returned to MVP. Bottles stayed optional, and security and AI moved beyond MVP (ADR-027/029/044).
-- Additional developer tools and SDKs, file system changes, and imposed Dolphin preferences were excluded (ADR-005/025/042).
-- A custom settings shell, new Calamares screens and modules, and mandatory pinning of all packages gave way to supported mechanisms (ADR-014/024/037). Plasma version numbers, licensing, paths, compatibility, and estimates discussed in chat were provisional.
+- Additional developer tools and SDKs, file system changes, and imposed file-manager preferences were excluded (ADR-005/025/042).
+- A custom settings shell, new installer screens and modules, and mandatory pinning of all packages gave way to supported mechanisms (ADR-014/024/037). Version numbers, licensing, paths, compatibility, and estimates discussed in chat were provisional.
 - 2026-12-07 · Documentation was consolidated, ideas moved into PLAN, and DISCUSSION.md and IDEAS.md were removed. ADR-007 was clarified and ADR-049 emphasized minimizing owned code. Product scope stayed the same.
-- 2026-12-07 · KDE was confirmed at that stage and Zorin-style interception moved after MVP (ADR-001/051). ADR-040/041 replaced a predominantly manual approach with small local automated checks, while keeping CI/CD and heavy infrastructure out (ADR-050/052).
+- 2026-12-07 · Zorin-style interception moved after MVP (ADR-051). ADR-040/041 replaced a predominantly manual approach with small local automated checks, while keeping CI/CD and heavy infrastructure out (ADR-050/052).
 - 2026-12-07 · Both USB modes were requested with verification of the selected external drive. ADR-053/054 and S13/S14 were added. Physical writes stayed outside the automated VM PoC.
 - 2026-12-07 · The PoC CLI was reduced to five commands, with download and extraction handled by build. USB targets were restricted to strictly below 500 GB (ADR-055).
 - 2026-12-07 · Separate preload, install, and other useful commands were allowed, removing the five-command cap (ADR-056). Physical USB installation moved to the stock Live installer, with VMs reserved for tests (ADR-053).
@@ -179,4 +177,4 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 - 2026-12-07 · USB and S13/S14 moved after VM acceptance, preserving target safeguards (ADR-053). The next Windows test focus was console applications via Wine (ADR-062).
 - 2026-12-07 · The project scope was clarified as an OS assembler with interface, GUI, and CLI. Wine provides compatibility. Two minimal Wine smoke tests replaced the S01–S14 matrix and per-feature test requirements (ADR-040/041/050/052/062). DOS commands in Bash were recorded for later discussion.
 - 2026-12-07 · ADR-008 replaced the previous configuration → theme → package → script → code sequence with assembly and supported configuration of existing components. This keeps project development focused on integration.
-- 2026-12-07 · Ubuntu Desktop 26.04.1 LTS with GNOME and Ubuntu's stock installer replaced Kubuntu, Plasma, and Calamares (ADR-001/002/006/012/017–019/021–026/033/037/039). The migration changed configuration, scripts, and documentation without a build or VM run. Prior results apply to the old base. Autoinstall remains ADR-057 work.
+- 2026-12-07 · Ubuntu Desktop 26.04.1 LTS with GNOME and Ubuntu's stock installer became the sole base (ADR-001/002/006/012/017–019/021–026/033/037/039). The changeover changed configuration, scripts, and documentation without a build or VM run, so no earlier result carries over. Autoinstall remains ADR-057 work.

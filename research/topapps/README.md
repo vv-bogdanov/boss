@@ -20,15 +20,15 @@ The research priority is a proposal. **P0** covers the first routing investigati
 | Priority | Application | Source ranks | Proposed route or limitation |
 | --- | --- | --- | --- |
 | P0 | Google Chrome | FH:5, TW:4 | Offer the same Linux app from its official source. Keep installation optional. |
-| P0 | Adobe Acrobat Reader | FH:3, FH:20 | Consider Okular for reading and annotation. Check forms, signatures, and Acrobat-specific features separately. |
+| P0 | Adobe Acrobat Reader | FH:3, FH:20 | Consider Evince, the stock Ubuntu PDF viewer, for reading and annotation. Check forms, signatures, and Acrobat-specific features separately. |
 | P0 | Adobe Photoshop | FH:12 | Distinguish the Windows app, web edition, and alternatives. GIMP and Krita are candidates with their own feature sets. |
-| P0 | Adobe Premiere Pro | TW:19 | Evaluate Kdenlive against an actual editing workflow. |
+| P0 | Adobe Premiere Pro | TW:19 | Evaluate a native Linux video editor such as Shotcut against an actual editing workflow. |
 | P0 | AnyDesk | FH:2 | Offer the same Linux app. Check Wayland, inbound connections, and required features. |
 | P0 | CCleaner | FH:7 | Explain the Windows-specific role. A Linux replacement is optional. |
 | P0 | Mozilla Firefox ESR (Legacy) | MG:18 | Offer the current supported Firefox release for Linux and exclude the legacy build. |
 | P0 | Steam | TW:34 | Consider native Steam as optional. Check games and Proton separately. |
 | P0 | VLC | FH:11, FH:17 | Consider native VLC and select an official or distribution source. |
-| P0 | WinRAR | FH:9, FH:14 | Consider Ark and archive backends. Check RAR and 7z, passwords, and required operations. |
+| P0 | WinRAR | FH:9, FH:14 | Consider File Roller, the stock Ubuntu archive tool, and archive backends. Check RAR and 7z, passwords, and required operations. |
 | P1 | Adobe Illustrator | TW:36 | Consider Inkscape and verify formats and workflows separately. |
 | P1 | Adobe Lightroom | TW:26 | Consider darktable or RawTherapee. Check catalog management and RAW workflows. |
 | P1 | CapCut | TW:14 | Investigate the web edition and alternatives. Verify feature coverage individually. |
@@ -44,9 +44,9 @@ The research priority is a proposal. **P0** covers the first routing investigati
 | P2 | GS Auto Clicker | MG:1 | Evaluate input automation and check Wayland and Wine limitations separately. |
 | P2 | GTA: Vice City | FH:6 | Evaluate separately under Wine or Proton. Verify the game release and installer rights. |
 | P2 | Hide.me VPN | TW:22 | Investigate the official Linux client or profiles. Keep installation optional. |
-| P2 | Microsoft Phone Link | TW:30 | Evaluate KDE Connect for selected features. Full replacement is unverified. |
+| P2 | Microsoft Phone Link | TW:30 | Evaluate GSConnect for selected features. Full replacement is unverified. |
 | P2 | PhotoCraft | MG:13 | Check provenance, Linux support, and suitability before recommending. |
-| P2 | Proton VPN | TW:37 | Investigate the official Linux client and desktop integration, including the previously noted KDE question. |
+| P2 | Proton VPN | TW:37 | Investigate the official Linux client and desktop integration. |
 | P2 | Roblox | TW:12 | Check platform and anti-cheat restrictions before making launch claims. |
 | P2 | SketchUp | TW:39 | Identify the version and whether the workflow is web or desktop. Test 3D and plug-ins separately. |
 | P2 | SRWare Iron | MG:12 | Check current maintenance and the official Linux build. Avoid a duplicate browser. |
@@ -83,13 +83,13 @@ The research priority is a proposal. **P0** covers the first routing investigati
 Scenarios 1–3 belong to post-MVP interception. Scenarios 4–5 are candidates for direct Windows launches and require testing.
 
 1. Check identification of Chrome, Firefox, VLC, and AnyDesk. Offer the same application for Linux.
-2. Evaluate Reader → Okular, WinRAR → Ark, and Premiere → Kdenlive. Name the alternatives explicitly and verify the features the workflow needs.
+2. Evaluate Reader → Evince, WinRAR → File Roller, and Premiere → Shotcut. Name the alternatives explicitly and verify the features the workflow needs.
 3. Use Photoshop and CCleaner to check that the UX explains the limitations and keeps alternative installation optional.
 4. Evaluate MusicBee, TinyTask, and ImgBurn as direct Wine candidates from these rankings. Choose a specific official version and demonstrate a useful operation.
 5. Use 7-Zip and Notepad++ as manually selected EXE/MSI controls. Their rules are present in the reviewed Zorin database. The sampled rankings did not include them.
 
 Test the exact version, official installer and SHA-256, EXE/MSI and architecture, file name and MIME type, identification, native target or Wine, menu entry, reboot, relaunch, and a useful operation. Also cover unknown or renamed files, spaces and Cyrillic in paths, cancellation, unavailable networks or packages, and false matches. Results remain unverified.
 
-Verify the official distribution channel and target release for VLC, Steam, and other candidates before testing. [Chrome for Linux](https://support.google.com/chrome/answer/95346) · [AnyDesk for Linux](https://anydesk.com/en/downloads/linux) · [Minecraft edition downloads](https://www.minecraft.net/en-us/download) · [Okular](https://apps.kde.org/okular/) · [Ark](https://apps.kde.org/ark/)
+Verify the official distribution channel and target release for VLC, Steam, and other candidates before testing. [Chrome for Linux](https://support.google.com/chrome/answer/95346) · [AnyDesk for Linux](https://anydesk.com/en/downloads/linux) · [Minecraft edition downloads](https://www.minecraft.net/en-us/download)
 
 Interception is deferred until after MVP and forking requires approval. Direct EXE/MSI launch remains in scope for MVP. [Zorin Exec Guard evaluation](zorin-exec-guard.md)

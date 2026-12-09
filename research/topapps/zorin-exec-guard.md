@@ -1,6 +1,6 @@
 # Zorin Exec Guard after MVP
 
-Source review dated 2026-12-07. The code was not run on the Kubuntu base used at the time. EXE/MSI interception and native app suggestions are deferred until after MVP. Forking and integration require separate approval and have not been performed. [ADR-051](../../ADR.md)
+Source review dated 2026-12-07. The code was not run. EXE/MSI interception and native app suggestions are deferred until after MVP. Forking and integration require separate approval and have not been performed. [ADR-051](../../ADR.md)
 
 ## Findings
 
@@ -20,9 +20,9 @@ Source review dated 2026-12-07. The code was not run on the Kubuntu base used at
 | Source observation | Implication for Bogdanov OS |
 | --- | --- |
 | GTK3, Python GI, python3-apt, APTDaemon GTK widgets, and Flatpak GI are dependencies. [Package metadata](https://github.com/ZorinOS/zorin-exec-guard/blob/bf126e4ba2cd846ee48ce17b7979d2fb5ffa711e/debian/control) | Check availability and dependency cost on Ubuntu Desktop. GTK alone has no GNOME Shell requirement. |
-| The store opens through the `org.gnome.Software` D-Bus name and APT installation uses AptClient. | Store interoperability, previously considered for Discover, remains unverified on Ubuntu App Center. Check supported handoff and stock installation paths. A custom package manager is outside scope. |
+| The store opens through the `org.gnome.Software` D-Bus name and APT installation uses AptClient. | Store interoperability remains unverified on Ubuntu App Center. Check supported handoff and stock installation paths. A custom package manager is outside scope. |
 | The package name, links, and copy are Zorin-specific, with one fixed JSON database. | The reviewed code exposed no external extension mechanism. A package copy or second JSON file alone would leave integration gaps. |
-| The database maps Acrobat to Evince, WinRAR to p7zip-rar, and 7-Zip to p7zip-full, among other specific targets. | Verify package names and desktop IDs on Ubuntu Desktop. The original review listed Okular and Ark as candidates. Also check the chosen base's existing PDF and archive tools. |
+| The database maps Acrobat to Evince, WinRAR to p7zip-rar, and 7-Zip to p7zip-full, among other specific targets. | Verify package names and desktop IDs on Ubuntu Desktop, including its existing PDF and archive tools. |
 | An unknown EXE gets a warning and a Run Anyway choice. There is a separate Linux handler. | Agree on a future flow with few repeated prompts. DEB and AppImage handling are outside this proposal. |
 
 The reviewed license metadata lists GPL-3+ for the code and GPL-2+ for the database. Source headers also mention GPLv3. Before redistribution, review the included licenses, notices, and exact terms for selected files. The full audit is pending. [Code license metadata](https://github.com/ZorinOS/zorin-exec-guard/blob/bf126e4ba2cd846ee48ce17b7979d2fb5ffa711e/debian/copyright) · [Database license metadata](https://github.com/ZorinOS/zorin-exec-guard-app-db/blob/546b6edc3ffdc543ba2378c9c8d2d21e69377585/debian/copyright)

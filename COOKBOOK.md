@@ -367,8 +367,6 @@ navigation-split-view > .content-pane preferencespage list.boxed-list > row .suf
 
 Reopen Settings after editing the CSS. To roll back, remove the block and reopen Settings. The previous CSS is in `~/.local/state/bogdanov-gnome/settings-card-dividers.suZzp1/gtk.css.before`.
 
-See the [engineering notes](PLAN.md#engineering-notes) for the archived KDE experiment.
-
 ## Step 14. Use color icons for ArcMenu categories and shortcuts
 
 In ArcMenu Preferences, open **Menu → Fine Tune → Icon Style** and choose **Full Color** for **Category Icons** and **Shortcut Icons**. Set **Button Icons** to **Symbolic** for the Start menu system controls (step 21). ArcMenu picks regular icons from the active icon theme when they are available. This setting applies within the menu.
