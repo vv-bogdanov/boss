@@ -1,3 +1,9 @@
+/* Panel buttons paint their highlight directly, except for the clock. */
+#panel .panel-button,
+#panel .panel-button.clock-display .clock {
+    border-radius: 0 !important;
+}
+
 /* Shared Shell icon buttons. */
 .quick-settings-system-item .icon-button,
 .message .message-header .message-expand-button,

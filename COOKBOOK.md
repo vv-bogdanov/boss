@@ -18,6 +18,10 @@ After changing `scripts/bos-dev-loader.js`, extension metadata, or GSettings sch
 
 GNOME retains imported modules for the lifetime of the Shell process. Revisions use unique paths so GJS loads fresh modules. A new sign-in clears those old in-memory modules. A nested GNOME Shell is also available for isolated development. [GNOME Shell extension debugging](https://gjs.guide/extensions/development/debugging.html)
 
+## Status bar button highlights
+
+The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest while keeping the hover and press feedback. The title bar supplies the background in both light and dark modes. Check apps with custom title bars separately.
