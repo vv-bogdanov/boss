@@ -34,11 +34,11 @@
 
 ### 1. Инвентарь и пины
 
-- [ ] Зафиксировать версии расширений с хоста (`~/.local/share/gnome-shell/extensions/*/metadata.json`: ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31) + их LICENSE (All-in-One Clipboard — GPL-3.0 подтверждён по апстриму, см. Механику п.3).
-- [ ] URL загрузок с extensions.gnome.org по этим версиям + SHA-256.
-- [ ] Тарбол Win11 по коммиту выше + SHA-256.
-- [ ] Отфильтрованный `dconf dump` нужных путей с хоста (org/gnome/shell/extensions/{arcmenu,just-perfection,all-in-one-clipboard}, keybindings, ding, background/interface только в части часов, иконок и курсора) — reviewed-данные в репо, без хостовых путей и секретов.
-- [ ] Курсор по умолчанию: `yaru-white`, размер 32 (как на хосте; стоковые 24 мелковаты — решение пользователя 2026-12-09). Тёмный контур читается и на светлой, и на тёмной теме; fallback на `Yaru Inverted` — по гейту шага 5.
+- [x] Зафиксировать версии расширений с хоста (`~/.local/share/gnome-shell/extensions/*/metadata.json`: ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31) + их LICENSE (All-in-One Clipboard — GPL-3.0 подтверждён по апстриму, см. Механику п.3).
+- [x] URL загрузок с extensions.gnome.org по этим версиям + SHA-256. Пины (version_tag — внутренний pk версии из EGO API `shell_version_map` для shell 50; голая версия в URL даёт 404): ArcMenu v74 tag 75483 `ef414c90dcb5f2b0c6ccb5f8e59fd9963c584789d3d8d26740ddb731100c4b40`; Just Perfection v38 tag 79677 `ed221318cc0b652d7aabad9dbdebe9f2c4e6e13003b37b601b8c6556fb8294c3`; All-in-One Clipboard v31 tag 75818 `0ea9ce32f02320fc70ac40342b7b361d78dca608b90fa485e0e15f50b928ab23`. Лицензии в зипах: ArcMenu — GPL-2 (LICENSE в зипе), Just Perfection — GPL-3.0 (в зипе), AIO — в зипе LICENSE нет: `ui.sh` скачивает пиновый `https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/LICENSE` (SHA-256 `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986`) в каталог расширения. Все три зипа содержат schemas/ и metadata с shell-version, включающей 50.
+- [x] Тарбол Win11 по коммиту выше + SHA-256: `https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371` — `358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a`, 8.8 МБ; GPL-3 (`COPYING` в архиве); апстримный `install.sh --theme default` ставит `Win11` + `Win11-dark` (при root — в `/usr/share/icons`).
+- [x] Отфильтрованный `dconf dump` нужных путей с хоста — снят 2026-12-09 (arcmenu, just-perfection, all-in-one-clipboard, wm/shell/media-keys keybindings, ding; интерфейс: clock-show-date/weekday=false, icon-theme/gtk-theme=Yaru-blue, cursor-theme=yaru-white, cursor-size=32). Адаптации для продукта: пины ArcMenu по COOKBOOK Step 22 с заменой хостового `google-chrome.desktop` на `firefox_firefox.desktop`; хостовые `favorite-apps` (личный список) в продукт не переносим — остаются стоковые Ubuntu.
+- [x] Курсор по умолчанию: `yaru-white`, размер 32 (как на хосте; стоковые 24 мелковаты — решение пользователя 2026-12-09). Тёмный контур читается и на светлой, и на тёмной теме; fallback на `Yaru Inverted` — по гейту шага 5.
 
 ### 2. CSS в skel
 
