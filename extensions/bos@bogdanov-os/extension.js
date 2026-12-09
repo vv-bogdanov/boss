@@ -25,8 +25,9 @@ const ADMIN_TOOLS = [
     ['App Center', 'snap-store_snap-store.desktop'],
     ['Power Options', 'gnome-power-panel.desktop'],
     ['System Logs', 'org.gnome.Logs.desktop'],
-    ['System', 'gnome-system-panel.desktop'],
+    ['System', 'gnome-about-panel.desktop'],
     ['Network Connections', 'gnome-network-panel.desktop'],
+    ['Disk Usage', 'org.gnome.baobab.desktop'],
     ['Disk Management', 'org.gnome.DiskUtility.desktop'],
     ['Terminal', 'org.gnome.Ptyxis.desktop'],
 ];

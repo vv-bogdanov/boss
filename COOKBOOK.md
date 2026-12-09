@@ -20,6 +20,10 @@ GNOME retains imported modules for the lifetime of the Shell process. Revisions 
 
 The dock Start logo scales to 80% on the mouse press that opens or closes the menu, then returns to full size on release. When a popup owns the pointer, BOS observes the click on its actor and tracks the button until it is released. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOS tracks the actual ArcMenu state, including keyboard activation and dismissal.
 
+### System tools menu shortcuts
+
+In the Start button's right-click menu and the Super+X menu, **System** opens Settings directly on **About** through `gnome-about-panel.desktop`. **Disk Usage** opens Disk Usage Analyzer through `org.gnome.baobab.desktop` and appears immediately before **Disk Management**, which opens GNOME Disks. The target installer includes Ubuntu's `baobab` package.
+
 ## Status bar button highlights
 
 The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.

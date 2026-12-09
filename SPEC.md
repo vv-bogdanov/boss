@@ -31,7 +31,7 @@ Yaru is Ubuntu's starting theme. Verify GNOME theme candidates and the Geist San
 
 - **Desktop.** Taskbar, main menu, search, pinned and running apps, tray, clock, notifications, window management and snapping, Show Desktop, and Trash.
 - **Main menu.** Search, pinned apps, all apps, file manager, settings, profile, and power, restart, and sleep controls.
-- **System applications.** Use Nautilus for File Explorer, GNOME System Monitor for Task Manager, GNOME Settings, the stock editor and terminal, GNOME Disks, the stock archive tool, App Center, GNOME Shell screenshots, and an existing remote desktop client. Avoid duplicate applications.
+- **System applications.** Use Nautilus for File Explorer, GNOME System Monitor for Task Manager, GNOME Settings, the stock editor and terminal, GNOME Disks, Disk Usage Analyzer, the stock archive tool, App Center, GNOME Shell screenshots, and an existing remote desktop client. Avoid duplicate applications.
 - Use supported configuration to bring settings categories closer to Windows 11. Defer a custom settings shell and extensive reorganization.
 - Preserve Nautilus behavior and user preferences. Keep power-user options opt-in.
 
