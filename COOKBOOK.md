@@ -18,7 +18,7 @@ After changing `scripts/bos-dev-loader.js`, extension metadata, or GSettings sch
 
 GNOME retains imported modules for the lifetime of the Shell process. Revisions use unique paths so GJS loads fresh modules. A new sign-in clears those old in-memory modules. A nested GNOME Shell is also available for isolated development. [GNOME Shell extension debugging](https://gjs.guide/extensions/development/debugging.html)
 
-The dock Start logo scales to 80% while pressed. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOS tracks the actual ArcMenu state, including keyboard activation and dismissal.
+The dock Start logo scales to 80% on the mouse press that opens or closes the menu, then returns to full size on release. When a popup owns the pointer, BOS observes the click on its actor and tracks the button until it is released. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOS tracks the actual ArcMenu state, including keyboard activation and dismissal.
 
 ## Status bar button highlights
 

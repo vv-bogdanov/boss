@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -236,6 +237,37 @@ export default class BosExtension extends Extension {
         const manager = new PopupMenu.PopupMenuManager(button);
         manager.addMenu(menu);
 
+        let popupPressWatch = 0;
+        const updatePressed = () => {
+            const scale = button.pressed || popupPressWatch ? 0.8 : 1;
+            icon.icon?.ease({scale_x: scale, scale_y: scale, duration: 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        };
+        const capturePopupPress = (_actor, event) => {
+            if (!popupPressWatch && event.type() === Clutter.EventType.BUTTON_PRESS) {
+                const number = event.get_button();
+                const target = global.stage.get_event_actor(event);
+                if ((number === 1 || number === 3) && target && button.contains(target)) {
+                    const mask = number === 1 ? Clutter.ModifierType.BUTTON1_MASK : Clutter.ModifierType.BUTTON3_MASK;
+                    // The dismissed popup may swallow the matching release event.
+                    popupPressWatch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+                        if (global.get_pointer()[2] & mask)
+                            return GLib.SOURCE_CONTINUE;
+                        popupPressWatch = 0;
+                        updatePressed();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                    updatePressed();
+                }
+            }
+            return Clutter.EVENT_PROPAGATE;
+        };
+        button.connect('notify::pressed', updatePressed);
+        menu.actor.connectObject('captured-event', capturePopupPress, button);
+        button.connect('destroy', () => {
+            if (popupPressWatch)
+                GLib.source_remove(popupPressWatch);
+        });
+
         let arcMenu;
         const updateSelected = () => {
             if (menu.isOpen || arcMenu?.isOpen)
@@ -247,8 +279,10 @@ export default class BosExtension extends Extension {
             const current = Main.panel.statusArea.ArcMenu?.arcMenu;
             if (arcMenu !== current) {
                 arcMenu?.disconnectObject(button);
+                arcMenu?.actor?.disconnectObject(button);
                 arcMenu = current;
                 arcMenu?.connectObject('open-state-changed', updateSelected, button);
+                arcMenu?.actor.connectObject('captured-event', capturePopupPress, button);
             }
             updateSelected();
         };
@@ -258,11 +292,6 @@ export default class BosExtension extends Extension {
         }
         connectArcMenu();
 
-        const updatePressed = () => {
-            const scale = button.pressed ? 0.8 : 1;
-            icon.icon?.ease({scale_x: scale, scale_y: scale, duration: 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        };
-        button.connect('notify::pressed', updatePressed);
         menu.connect('open-state-changed', (_menu, open) => {
             updateSelected();
             if (dash.get_parent())
