@@ -1,0 +1,40 @@
+#dash .bos-start-button StIcon {
+    -st-icon-style: symbolic;
+    color: #ffffff;
+}
+
+#dash .bos-start-button.bos-start-on-light StIcon {
+    color: #202020;
+}
+
+/* Shared Shell icon buttons. */
+.quick-settings-system-item .icon-button,
+.message .message-header .message-expand-button,
+.message .message-header .message-close-button,
+.message-notification-group .message-collapse-button,
+.modal-dialog .icon-button {
+    background-color: transparent !important;
+}
+
+.quick-settings-system-item .icon-button:hover,
+.quick-settings-system-item .icon-button:checked,
+.message .message-header .message-expand-button:hover,
+.message .message-header .message-close-button:hover,
+.message-notification-group .message-collapse-button:hover,
+.modal-dialog .icon-button:hover {
+    background-color: rgba(128, 128, 128, 0.18) !important;
+}
+
+.quick-settings-system-item .icon-button:active,
+.message .message-header .message-expand-button:active,
+.message .message-header .message-close-button:active,
+.message-notification-group .message-collapse-button:active,
+.modal-dialog .icon-button:active {
+    background-color: rgba(128, 128, 128, 0.28) !important;
+}
+
+/* ArcMenu power submenu icons inherit their row text color. */
+.arcmenu-menu Gjs_arcmenu_arcmenu_com_menuWidgets_PowerMenuItem StIcon {
+    -st-icon-style: symbolic;
+    color: inherit;
+}

@@ -8,6 +8,16 @@ Apply changes to the local Ubuntu GNOME session in small steps. Back up the affe
 - Just Perfection moves the status bar to the bottom. The compact Ubuntu Dock sits in the middle of the same bar, with the clock and system indicators on the right.
 - Lock Panel Bridge manages the panel position when locking and unlocking. Tiling Shell arranges windows.
 
+## Develop BOS on Wayland
+
+From the repository root, run `npm run bos:watch`. The first run backs up the current installation and installs a development loader under the same `bos@bogdanov-os` UUID. Sign out and back in once to load it. Enable BOS after signing in if it was disabled. Use `npm run bos:watch -- --once` to install the loader or publish one revision and exit.
+
+Keep the watcher running while editing. It groups saves and publishes the complete extension tree to a new directory, so local imports and resources resolve within the same revision. It reloads JavaScript and the active CSS variant together. Updates wait until unlock when BOS is already running on the lock screen. A load or activation error keeps or restores the last working revision. Check the active and rejected revisions in GNOME Shell's journal with `journalctl --user -b -g 'BOS dev:'`.
+
+After changing `scripts/bos-dev-loader.js`, extension metadata, or GSettings schemas, restart the watcher and sign in again. Ctrl+C stops the watcher and leaves the last running revision active. To return to the regular release extension, stop the watcher, install the regular BOS release bundle, and sign in again. The release bundle contains the original extension entry point and excludes the watcher and revision directories.
+
+GNOME retains imported modules for the lifetime of the Shell process. Revisions use unique paths so GJS loads fresh modules. A new sign-in clears those old in-memory modules. A nested GNOME Shell is also available for isolated development. [GNOME Shell extension debugging](https://gjs.guide/extensions/development/debugging.html)
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest while keeping the hover and press feedback. The title bar supplies the background in both light and dark modes. Check apps with custom title bars separately.

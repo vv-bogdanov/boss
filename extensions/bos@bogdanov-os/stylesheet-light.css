@@ -1,0 +1,19 @@
+@import url("stylesheet.css");
+
+.arcmenu-menu .popup-menu-content {
+    background-color: #f1f1f1;
+}
+
+.arcmenu-menu #ArcMenuSearchEntry {
+    background-color: #ffffff;
+    border-color: #dddddd;
+}
+
+/* The last box of the 11 layout is the footer. Its fill is set inline. */
+.arcmenu-menu .popup-menu-content > StBoxLayout > StBoxLayout:last-child > StBoxLayout:last-child {
+    box-shadow: inset 0 0 0 100px #ebebeb;
+}
+
+.arcmenu-menu .popup-menu-content > StBoxLayout > StBoxLayout:last-child > StBoxLayout:last-child .arcmenu-button StIcon {
+    color: #292929;
+}

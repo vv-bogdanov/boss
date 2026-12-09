@@ -1,0 +1,355 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
+import {BaseIcon} from 'resource:///org/gnome/shell/ui/iconGrid.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import LockPanelBridge from './lock-panel.js';
+
+const DOCK_UUID = 'ubuntu-dock@ubuntu.com';
+const JP_UUID = 'just-perfection-desktop@just-perfection';
+const LEGACY_START = 'bogdanov-arcmenu-launcher.desktop';
+const LEGACY_BRIDGE = 'lock-panel-bridge@local';
+const TOOLS_KEY = 'open-system-tools';
+
+const ADMIN_TOOLS = [
+    ['App Center', 'snap-store_snap-store.desktop'],
+    ['Power Options', 'gnome-power-panel.desktop'],
+    ['System Logs', 'org.gnome.Logs.desktop'],
+    ['System', 'gnome-system-panel.desktop'],
+    ['Network Connections', 'gnome-network-panel.desktop'],
+    ['Disk Management', 'org.gnome.DiskUtility.desktop'],
+    ['Terminal', 'org.gnome.Ptyxis.desktop'],
+];
+
+const SYSTEM_TOOLS = [
+    ['Task Manager', 'net.nokyan.Resources.desktop'],
+    ['Settings', 'org.gnome.Settings.desktop'],
+    ['Files', 'org.gnome.Nautilus.desktop'],
+];
+
+export default class BosExtension extends Extension {
+    enable({strictDock = false} = {}) {
+        this._settings = this.getSettings();
+        this._clockSource = 0;
+        this._rightBox = Main.panel._rightBox;
+        this._rightBox.connectObject('notify::last-child', () => this._queueClock(), this);
+        Main.extensionManager.connectObject('extension-state-changed', (_manager, extension) => {
+            if (extension.uuid === DOCK_UUID)
+                void this._connectDock();
+            else if (extension.uuid === JP_UUID)
+                this._queueClock();
+            else if (extension.uuid === LEGACY_BRIDGE) {
+                this._syncLockPanel();
+                void this._connectDock();
+            }
+        }, this);
+        Main.layoutManager.connectObject('startup-complete', () => {
+            this._syncLockPanel();
+            void this._connectDock();
+        }, this);
+        Main.sessionMode.connectObject('updated', () => {
+            this._syncLockPanel();
+            if (this._locked()) {
+                this._disconnectDock();
+            } else {
+                this._queueClock();
+                void this._connectDock();
+            }
+        }, this);
+
+        Main.wm.addKeybinding(TOOLS_KEY, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+            () => this._toggleTools());
+
+        this._syncLockPanel();
+        this._queueClock();
+        return this._connectDock(strictDock);
+    }
+
+    disable() {
+        Main.wm.removeKeybinding(TOOLS_KEY);
+        Main.extensionManager.disconnectObject(this);
+        Main.sessionMode.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
+        this._rightBox?.disconnectObject(this);
+        if (this._clockSource)
+            global.compositor.get_laters().remove(this._clockSource);
+        this._clockSource = 0;
+        this._lockPanel?.disable();
+        this._lockPanel = null;
+        this._disconnectDock();
+        this._settings = null;
+        this._rightBox = null;
+    }
+
+    _locked() {
+        return Main.sessionMode.isLocked || Main.sessionMode.currentMode === 'unlock-dialog';
+    }
+
+    _syncLockPanel() {
+        const legacy = Main.extensionManager.lookup(LEGACY_BRIDGE);
+        const legacyWillRun = legacy?.enabled && legacy.sessionModes?.length;
+        if (this._lockPanel || legacyWillRun || legacy?.state === ExtensionState.ACTIVE ||
+            legacy?.state === ExtensionState.ACTIVATING || legacy?.state === ExtensionState.DEACTIVATING)
+            return;
+
+        const bridge = new LockPanelBridge();
+        bridge.enable();
+        this._lockPanel = bridge;
+    }
+
+    _queueClock() {
+        if (this._locked() || this._clockSource ||
+            this._rightBox.get_last_child() === Main.panel.statusArea.dateMenu?.container)
+            return;
+
+        // Run after the panel update but before it can be painted.
+        this._clockSource = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._clockSource = 0;
+            const clock = Main.panel.statusArea.dateMenu?.container;
+            const right = this._rightBox;
+            const jp = Main.extensionManager.lookup(JP_UUID);
+            if (!this._locked() && clock?.get_parent() === right && right.get_last_child() !== clock &&
+                jp?.state === ExtensionState.ACTIVE) {
+                const settings = jp.stateObj.getSettings();
+                if (settings.get_int('clock-menu-position') === 1 &&
+                    settings.get_int('clock-menu-position-offset') === 20)
+                    right.set_child_above_sibling(clock, null);
+            }
+            return false;
+        });
+    }
+
+    async _connectDock(strict = false) {
+        const dockExtension = Main.extensionManager.lookup(DOCK_UUID);
+        if (this._locked() || dockExtension?.state !== ExtensionState.ACTIVE) {
+            this._disconnectDock();
+            return;
+        }
+
+        const settings = this._settings;
+        try {
+            // Ubuntu Dock exports its manager for integrations with other extensions.
+            const module = await import(dockExtension.dir.get_child('extension.js').get_uri());
+            if (this._settings !== settings || this._locked() || dockExtension.state !== ExtensionState.ACTIVE)
+                return;
+
+            const manager = module.dockManager;
+            if (!manager || this._dockManager === manager)
+                return;
+
+            this._disconnectDock();
+            this._dockManager = manager;
+            this._dockSignals = [
+                manager.connect('docks-ready', () => this._attachStart()),
+                manager.connect('docks-destroyed', () => this._detachStart()),
+                manager.connect('destroy', () => this._disconnectDock()),
+            ];
+            this._attachStart();
+        } catch (error) {
+            this._disconnectDock();
+            if (strict)
+                throw error;
+            console.error('BOS could not attach to Ubuntu Dock', error);
+        }
+    }
+
+    _disconnectDock() {
+        this._detachStart();
+        for (const id of this._dockSignals ?? [])
+            this._dockManager.disconnect(id);
+        this._dockSignals = [];
+        this._dockManager = null;
+    }
+
+    _attachStart() {
+        this._detachStart();
+        const dock = this._dockManager.mainDock;
+        const dash = dock?.dash;
+        // This container holds the scroll view and Show Applications, outside the app list.
+        const container = dash?._container;
+        const background = dash?._background;
+        if (!background || !container || dash._scrollView?.get_parent() !== container)
+            return;
+
+        const label = this.gettext('Start');
+        const icon = new BaseIcon(label, {
+            showLabel: false,
+            setSizeManually: true,
+            createIcon: size => new St.Icon({
+                gicon: Gio.ThemedIcon.new_from_names(['applications-all-symbolic', 'view-app-grid-symbolic']),
+                icon_size: size,
+            }),
+        });
+        icon.setIconSize(dash.iconSize);
+        const button = new St.Button({
+            style_class: 'overview-tile bos-start-button',
+            accessible_name: label,
+            child: icon,
+            button_mask: St.ButtonMask.ONE | St.ButtonMask.THREE,
+            can_focus: true,
+            track_hover: true,
+        });
+        const item = new St.Bin({
+            style_class: 'dash-item-container',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            child: button,
+        });
+        this._startItem = item;
+        container.insert_child_below(item, dash._scrollView);
+
+        // Ubuntu Dock can stay dark even when GNOME uses the light theme.
+        const updateContrast = () => {
+            let color = background.get_theme_node().get_background_color();
+            if (color.alpha === 0)
+                color = Main.panel.get_theme_node().get_background_color();
+            const brightness = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue;
+            if (brightness >= 128)
+                button.add_style_class_name('bos-start-on-light');
+            else
+                button.remove_style_class_name('bos-start-on-light');
+        };
+        background.connectObject('style-changed', updateContrast, button);
+        Main.panel.connectObject('style-changed', updateContrast, button);
+        updateContrast();
+
+        const menu = new PopupMenu.PopupMenu(button, 0.25, dock.position);
+        this._toolsMenu = menu;
+        Main.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+        const manager = new PopupMenu.PopupMenuManager(button);
+        manager.addMenu(menu);
+
+        menu.connect('open-state-changed', (_menu, open) => {
+            if (open)
+                button.add_style_pseudo_class('checked');
+            else
+                button.remove_style_pseudo_class('checked');
+            if (dash.get_parent())
+                dash.emit(open ? 'menu-opened' : 'menu-closed');
+        });
+        button.connect('clicked', (_button, number) => {
+            if (number === 3)
+                this._toggleTools();
+            else
+                this._openStart();
+        });
+        button.connect('key-press-event', (_button, event) => {
+            const symbol = event.get_key_symbol();
+            if (symbol !== Clutter.KEY_Menu &&
+                !(symbol === Clutter.KEY_F10 && event.get_state() & Clutter.ModifierType.SHIFT_MASK))
+                return Clutter.EVENT_PROPAGATE;
+            this._toggleTools();
+            return Clutter.EVENT_STOP;
+        });
+        dash.connectObject('icon-size-changed', () => {
+            icon.setIconSize(dash.iconSize);
+        }, button);
+        item.connect('destroy', () => {
+            if (this._startItem === item) {
+                this._startItem = null;
+                this._toolsMenu = null;
+                menu.destroy();
+            }
+        });
+
+        // Migrate only the project launcher, once its replacement is attached.
+        const favorites = global.settings.get_strv('favorite-apps');
+        if (favorites.includes(LEGACY_START) && global.settings.is_writable('favorite-apps'))
+            global.settings.set_strv('favorite-apps', favorites.filter(id => id !== LEGACY_START));
+    }
+
+    _detachStart() {
+        this._toolsMenu?.destroy();
+        this._toolsMenu = null;
+        const item = this._startItem;
+        this._startItem = null;
+        item?.destroy();
+    }
+
+    _openStart() {
+        if (this._locked())
+            return;
+        this._toolsMenu?.close();
+        Gio.DBus.session.call(
+            'com.Extensions.ArcMenu', '/com/Extensions/ArcMenu', 'com.Extensions.ArcMenu',
+            'ToggleArcMenu', null, null, Gio.DBusCallFlags.NO_AUTO_START, -1, null,
+            (connection, result) => {
+                try {
+                    connection.call_finish(result);
+                } catch (error) {
+                    Main.notifyError(this.gettext('BOS'), this.gettext('ArcMenu is unavailable.'));
+                    console.error(error);
+                }
+            });
+    }
+
+    _toggleTools() {
+        const menu = this._toolsMenu;
+        if (this._locked() || !menu)
+            return;
+        if (menu.isOpen) {
+            menu.toggle();
+            return;
+        }
+
+        menu.removeAll();
+        const hasAdminTools = this._addApps(menu, ADMIN_TOOLS);
+        const hasSystemTools = SYSTEM_TOOLS.some(([, id]) => GioUnix.DesktopAppInfo.new(id));
+        if (hasAdminTools && hasSystemTools)
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addApps(menu, SYSTEM_TOOLS);
+        menu.addAction(this.gettext('Search'), () => Main.overview.show());
+        menu.addAction(this.gettext('Run'), () => Main.openRunDialog());
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        const actions = SystemActions.getDefault();
+        const power = new PopupMenu.PopupSubMenuMenuItem(this.gettext('Shut down or sign out'));
+        menu.addMenuItem(power);
+        for (const [label, available, activate] of [
+            ['Sign out', 'canLogout', 'activateLogout'],
+            ['Sleep', 'canSuspend', 'activateSuspend'],
+            ['Shut down', 'canPowerOff', 'activatePowerOff'],
+            ['Restart', 'canRestart', 'activateRestart'],
+        ]) {
+            if (actions[available])
+                power.menu.addAction(this.gettext(label), () => actions[activate]());
+        }
+        power.visible = !power.menu.isEmpty();
+
+        menu.addAction(this.gettext('Desktop'), () => {
+            Main.overview.hide();
+            const workspace = global.workspace_manager.get_active_workspace();
+            for (const window of workspace.list_windows()) {
+                if (!window.skip_taskbar && window.showing_on_its_workspace() && window.can_minimize())
+                    window.minimize();
+            }
+        });
+        menu.toggle();
+        menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+    }
+
+    _addApps(menu, rows) {
+        let added = false;
+        for (const [label, id] of rows) {
+            const app = GioUnix.DesktopAppInfo.new(id);
+            if (!app)
+                continue;
+            menu.addAction(this.gettext(label), () => {
+                app.launch([], global.create_app_launch_context(global.get_current_time(), -1));
+            });
+            added = true;
+        }
+        return added;
+    }
+}

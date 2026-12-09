@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.bos" path="/org/gnome/shell/extensions/bos/">
+    <key name="open-system-tools" type="as">
+      <default>['&lt;Super&gt;x']</default>
+      <summary>Open the Start system tools menu</summary>
+    </key>
+  </schema>
+</schemalist>
