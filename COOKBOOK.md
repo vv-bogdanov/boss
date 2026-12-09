@@ -51,7 +51,7 @@ Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `st
 
 ### Breadcrumb text weight
 
-In the Nautilus pathbar block in `~/.config/gtk-4.0/gtk.css`, set `font-weight: 400` on `.nautilus-window .nautilus-pathbar button.nautilus-path-button label`. Reopen Files. To roll back, remove just the label rule or restore `~/.local/state/bogdanov-gnome/nautilus-path-weight.Jjg1TD/gtk.css.before`.
+In the Nautilus pathbar block in `~/.config/gtk-4.0/gtk.css`, set `font-weight: 400` and `font-variation-settings: "wght" 400` on `.nautilus-window .nautilus-pathbar button.nautilus-path-button label`. Nautilus applies a bold Pango attribute to the text, so the appearance of Ubuntu Sans depends on setting its variable-font weight axis explicitly. Reopen Files. To roll back the breadcrumb styling, remove the label rule.
 
 ## Lighter Libadwaita page headings
 
