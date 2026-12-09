@@ -188,10 +188,11 @@ export default class BosExtension extends Extension {
         const icon = new BaseIcon(label, {
             showLabel: false,
             setSizeManually: true,
-            createIcon: size => new St.Icon({
-                gicon: logo,
-                icon_size: size,
-            }),
+            createIcon: size => {
+                const actor = new St.Icon({gicon: logo, icon_size: size});
+                actor.set_pivot_point(0.5, 0.5);
+                return actor;
+            },
         });
         icon.setIconSize(dash.iconSize);
         const button = new St.Button({
@@ -235,11 +236,35 @@ export default class BosExtension extends Extension {
         const manager = new PopupMenu.PopupMenuManager(button);
         manager.addMenu(menu);
 
-        menu.connect('open-state-changed', (_menu, open) => {
-            if (open)
+        let arcMenu;
+        const updateSelected = () => {
+            if (menu.isOpen || arcMenu?.isOpen)
                 button.add_style_pseudo_class('checked');
             else
                 button.remove_style_pseudo_class('checked');
+        };
+        const connectArcMenu = () => {
+            const current = Main.panel.statusArea.ArcMenu?.arcMenu;
+            if (arcMenu !== current) {
+                arcMenu?.disconnectObject(button);
+                arcMenu = current;
+                arcMenu?.connectObject('open-state-changed', updateSelected, button);
+            }
+            updateSelected();
+        };
+        // ArcMenu can replace its panel button when its settings change.
+        for (const box of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox]) {
+            box.connectObject('child-added', connectArcMenu, 'child-removed', connectArcMenu, button);
+        }
+        connectArcMenu();
+
+        const updatePressed = () => {
+            const scale = button.pressed ? 0.8 : 1;
+            icon.icon?.ease({scale_x: scale, scale_y: scale, duration: 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        };
+        button.connect('notify::pressed', updatePressed);
+        menu.connect('open-state-changed', (_menu, open) => {
+            updateSelected();
             if (dash.get_parent())
                 dash.emit(open ? 'menu-opened' : 'menu-closed');
         });
@@ -259,6 +284,7 @@ export default class BosExtension extends Extension {
         });
         dash.connectObject('icon-size-changed', () => {
             icon.setIconSize(dash.iconSize);
+            updatePressed();
         }, button);
         item.connect('destroy', () => {
             if (this._startItem === item) {

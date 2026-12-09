@@ -18,6 +18,8 @@ After changing `scripts/bos-dev-loader.js`, extension metadata, or GSettings sch
 
 GNOME retains imported modules for the lifetime of the Shell process. Revisions use unique paths so GJS loads fresh modules. A new sign-in clears those old in-memory modules. A nested GNOME Shell is also available for isolated development. [GNOME Shell extension debugging](https://gjs.guide/extensions/development/debugging.html)
 
+The dock Start logo scales to 80% while pressed. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOS tracks the actual ArcMenu state, including keyboard activation and dismissal.
+
 ## Status bar button highlights
 
 The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
@@ -36,6 +38,10 @@ In `~/.config/gtk-4.0/gtk.css`, ask GTK for the regular icon variant in the Naut
 ```
 
 Reopen Files on `trash:///` to check both icons. To roll back, remove the marked block and reopen Files. The previous GTK stylesheet is in `~/.local/state/bogdanov-gnome/nautilus-location-icons.zIBhbB/gtk.css.before`.
+
+### Network breadcrumb
+
+Nautilus requests `folder-remote-symbolic` for the Network breadcrumb. In both Win11 theme variants, link `places/{16,22,24}/folder-remote.svg` to `../16/network-workgroup.svg`. This reuses the colored network icon for regular lookups. Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `network:///`. To roll back, restore the six saved files from `~/.local/state/bogdanov-gnome/start-feedback-network.3lj86t/` and rebuild the caches.
 
 ## Step 1. Window control backgrounds
 
