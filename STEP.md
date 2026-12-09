@@ -1,0 +1,96 @@
+# STEP — план сборки UI-PoC из COOKBOOK
+
+Цель: один `npm run build` собирает Live ISO, у которого рабочий стол сразу выглядит и ведёт себя как настроенный dev-хост по [COOKBOOK.md](COOKBOOK.md) (внешний вид GNOME, расширения, шорткаты, иконки, курсоры). Проверяем сначала в Live-VM (`vm:installer`), затем тот же набор у установленного пользователя (`vm:desktop`).
+
+Ребрендинг (названия сверх существующего PoC-минимума, логотипы, обои, Plymouth, GDM) **не** входит в этот план — он в [ребрендинг/COOKBOOK.md](ребрендинг/COOKBOOK.md), делаем позже.
+
+## Исходное состояние (проверено)
+
+- Пайплайн существует: `scripts/rootfs.sh:32` → `scripts/components.sh:43` → `install.sh` внутри builder-контейнера, отдельно для minimal-, standard- и Live-корней; `scripts/media.py` + `scripts/iso.mjs` собирают ISO через xorriso.
+- UI в нём сейчас ноль: `install.sh:31` ставит только `winehq-stable desktop-file-utils baobab`; в `overlay/` только Wine-доступы, GRUB_DISTRIBUTOR и poc.txt; расширение BOS из `extensions/` сборкой не устанавливается.
+- Всё из COOKBOOK шаги 1–29 (CSS, dconf-настройки, расширения ArcMenu/Just Perfection/All-in-One Clipboard, иконки Win11) живёт только на dev-хосте вручную.
+- Сама сборка Ubuntu ещё не верифицирована (PLAN, Approaches to evaluate: билд остановлен 2026-12-08 без завершённого ISO). Поэтому сначала бейзлайн без UI.
+
+## Механика (решения до кода)
+
+1. Новый **`scripts/ui.sh`** в целевой chroot, вызывается из `install.sh` после apt-установки пакетов — один путь для ISO-корней и для standalone `components:install` (ADR-012/056). Обязательно добавить `scripts/ui.sh` в кеш-ключ билда (`scripts/builder.mjs:18`, сейчас там install.sh/Builder.Dockerfile/rootfs.sh/media.py/components.sh + все файлы overlay): без этого переиспользованные корневые ФС молча пропустят UI-изменения. Скрипт идемпотентен (ADR-013): симлинки `ln -sfn`, замена только Bogdanov-управляемых каталогов расширений/курсоров, дефолты без блокировки пользовательских значений.
+2. **Три слоя дефолтов:**
+   - CSS: блоки `BEGIN/END Bogdanov` из хостового `~/.config/gtk-4.0/gtk.css` (15 блоков) собираются в `overlay/etc/skel/.config/gtk-4.0/gtk.css` — для новых пользователей; наследует ли Live-user из skel — проверка на шаге 2, fallback `overlay/etc/xdg/gtk-4.0/gtk.css` (пользовательский файл всё равно выигрывает).
+   - Настройки: незаблокированная системная dconf-база `overlay/etc/dconf/db/bogdanov.d/00-ui` + `dconf update` в chroot — шорткаты (шаг 25 COOKBOOK), формат часов (шаг 7), корзина на десктопе (шаг 17), список включённых расширений, Just Perfection, ArcMenu, All-in-One Clipboard. Обои сюда не пишем: ребрендинг позже, стоковые обои Ubuntu остаются.
+   - Расширения и курсоры копирует `ui.sh` из единственных источников в репозитории (`extensions/`, `bos-cursor/themes/`) в целевую ФС — без дублей в `overlay/`.
+3. **Сторонние расширения не из apt** (ArcMenu, Just Perfection, All-in-One Clipboard) вендорятся пинами с extensions.gnome.org по хостовым версиям (74 / 38 / 31): SHA-256 и URL в `ui.sh`, кеш загрузок в git-ignored `work/`, распаковка в `/usr/share/gnome-shell/extensions/<uuid>/`, компиляция их схем. Лицензию каждого подтвердить до включения (ADR-014); не подтверждается — расширение откладываем и документируем исключение из SPEC §6, а не угадываем. All-in-One Clipboard уже проверен (2026-12-09): апстримный `LICENSE` в репозитории автора — GPL-3.0; в EGO-зипе файла лицензии нет, поэтому `ui.sh` кладёт текст GPL-3.0 в каталог установленного расширения, а ссылку на исходники фиксирует в манифесте сборки (при публичной раздаче ISO — соблюдение GPL-3 по передаче, ADR-046).
+4. **Иконки Win11** (GPL-3 по `COPYING` в теме на хосте): пиновый тарбол апстримного коммита `a5b460a407da143b32f19a403d7fcebb3edf2371` скачивается в билде (SHA-256 в `ui.sh`, LICENSE сохраняется в целевой ФС), а не копией на ~82 МБ в git.
+5. **Ребрендинг не трогаем**: существующий PoC-минимум в `install.sh` (os-release NAME, GRUB_DISTRIBUTOR в overlay, `.disk/info`, volid) остаётся как есть; Plymouth/GDM-логотипы и обои — отдельный план.
+6. Из apt в `install.sh` добавляем только `gnome-shell-extension-manager` (COOKBOOK, раздел про приложения расширений) и `resources`, если его нет в целевой корневой ФС (проверить по манифесту корня; `baobab` уже ставится). Шрифты Geist (ADR-018) не включаем до проверки — стоковый Ubuntu Sans.
+
+## Шаги
+
+### 0. Бейзлайн без UI
+
+- [ ] `npm run doctor`, `npm run test` (2 smoke — зелёные), `npm run build` текущим деревом.
+- [ ] `npm run vm:installer` — загрузить Live, скриншот стокового десктопа.
+- Гейт: проблемы самой сборки/ISO отделены от UI; дальше работаем только на зелёном бейзлайне.
+
+### 1. Инвентарь и пины
+
+- [ ] Зафиксировать версии расширений с хоста (`~/.local/share/gnome-shell/extensions/*/metadata.json`: ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31) + их LICENSE (All-in-One Clipboard — GPL-3.0 подтверждён по апстриму, см. Механику п.3).
+- [ ] URL загрузок с extensions.gnome.org по этим версиям + SHA-256.
+- [ ] Тарбол Win11 по коммиту выше + SHA-256.
+- [ ] Отфильтрованный `dconf dump` нужных путей с хоста (org/gnome/shell/extensions/{arcmenu,just-perfection,all-in-one-clipboard}, keybindings, ding, background/interface только в части часов, иконок и курсора) — reviewed-данные в репо, без хостовых путей и секретов.
+- [ ] Курсор по умолчанию: `yaru-white`, размер 32 (как на хосте; стоковые 24 мелковаты — решение пользователя 2026-12-09). Тёмный контур читается и на светлой, и на тёмной теме; fallback на `Yaru Inverted` — по гейту шага 5.
+
+### 2. CSS в skel
+
+- [ ] Собрать `overlay/etc/skel/.config/gtk-4.0/gtk.css` только из `BEGIN/END Bogdanov` блоков хостового файла (НЕ копировать файл хоста целиком).
+- [ ] Подключить `ui.sh` в `install.sh`, добавить `scripts/ui.sh` в кеш-ключ `builder.mjs:18`.
+- [ ] Билд → Live VM. Гейт: видны шаги 1–2, 4–5, 8–13, 18–19, 29 COOKBOOK (контролы окон, сайдбары, pathbar, диалоги выбора файла) ещё со стоковыми иконками; Live-user получил CSS из skel (иначе — fallback в `/etc/xdg/gtk-4.0/gtk.css`).
+
+### 3. Расширения и dconf-дефолты
+
+- [ ] `ui.sh`: apt (Extension Manager, resources при отсутствии), вендоринг 3 расширений пинами, `glib-compile-schemas` в их каталогах, dconf keyfile `00-ui` + `dconf update`. Для All-in-One Clipboard дополнительно положить текст GPL-3.0 (`LICENSE` из апстримного репозитория автора, пиновый URL+SHA-256 в `ui.sh`) в каталог расширения.
+  - Включённые расширения: сток Ubuntu (ding, ubuntu-dock, snapd-search-provider, web-search-provider) + arcmenu, just-perfection, all-in-one-clipboard. Host-only `lock-panel-bridge` и Step 6 launcher НЕ ставим (заменены BOS). **Tiling Shell в ОС не включаем** (решение пользователя 2026-12-09): Win+стрелки — штатные Mutter edge-tiling из Ubuntu-оверрайдов, кастомных тайловых раскладок в PoC нет.
+  - Настройки: Just Perfection (панель внизу, clock offset 20 — шаги 7/28 COOKBOOK), ArcMenu (layout 11, frequent, extra shortcuts Files/Settings, icon styles: категории/шорткаты Full Color, кнопки Symbolic; пины шага 22), All-in-One Clipboard (Super+V история, Super+Period emoji), биндинги шага 25 (Super+E/I/R, Super+Shift+S, Super+Tab overview, Super+M, Ctrl+Shift+Esc → Resources), `ding show-trash` (шаг 17), часы без даты/будней.
+- [ ] Гейт Live: нижняя панель, часы последним элементом справа, ArcMenu 11 открывается по Super и из дока, меню Super+X/правый клик, шорткаты отвечают (включая штатные Win+стрелки), корзина на десктопе.
+
+### 4. BOS
+
+- [ ] `ui.sh` копирует `extensions/bos@bogdanov-os/` → `/usr/share/gnome-shell/extensions/bos@bogdanov-os/`, компилирует его схемы, включает в enabled-extensions (шаги 27–28 COOKBOOK).
+- [ ] Гейт Live: кнопка Start в Ubuntu Dock слева и не занимает numbered-слот (Super+1 — первое приложение), левый клик открывает ArcMenu, правый клик и Super+X — системные инструменты, на экране блокировки панель внизу без Start, после разблокировки всё возвращается.
+
+### 5. Курсор мыши
+
+Ассеты уже в репо: `bos-cursor/themes/` (Yaru, Yaru Inverted, yaru-white; CC-BY-SA-4.0, notice-файлы внутри тем). Дефолт продукта — как на хосте пользователя: тема `yaru-white`, размер **32** (стоковый 24 мелковат; решение пользователя 2026-12-09). Это системный дефолт для новых пользователей и Live, не блокирующий: пользователь может поменять в Tweaks, а существующие пользователи при повторном запуске не затрагиваются (ADR-013).
+
+- [ ] `ui.sh` копирует `cp -a` из `bos-cursor/themes/yaru-white` и `.../Yaru Inverted` в `/usr/share/icons/` целевой ФС. Тема `Yaru` из bos-cursor пропускаем: её имя совпадает со стоковой темой Yaru Ubuntu (`/usr/share/icons/Yaru`), дублировать/перезаписывать сток незачем (KISS); при желании сравнить в VM — отдельным решением.
+  - Именно `cp -a` из `ui.sh`, а не через overlay: в темах 274 симлинка (`default`, хэши, угловые стрелки), а `install.sh` копирует overlay только обычными файлами (`find -type f`) — симлинки потеряются и курсор по умолчанию сломается. LICENSE_CCBYSA/THIRD-PARTY-NOTICE копируются вместе с темой.
+- [ ] Дефолт: в dconf keyfile `00-ui` добавить `[org/gnome/desktop/interface] cursor-theme='yaru-white'` и `cursor-size=32`. Обе темы (`yaru-white`, `Yaru Inverted`, обе `Inherits=Yaru`) доступны пользователю для смены, например в Tweaks.
+- [ ] Курсор на экране входа: стоковый греетер берёт `cursor-theme=Yaru` из Ubuntu-оверрайда. В `ui.sh` создать `/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override` только с секцией `[org.gnome.desktop.interface:GNOME-Greeter] cursor-theme='yaru-white'` (без ребрендинг-ключей логотипа/обоев — они позже по ребрендинг-плану) и выполнить `glib-compile-schemas`.
+- [ ] Гейт Live + установленный пользователь: указатель `yaru-white` на светлой и тёмной темах (контраст на белых окнах и на тёмном доке), все контексты (resize-стрелки, ввод текста, занятость), экран входа показывает тот же курсор, переключение темы в Tweaks работает. Если белый корпус теряет читаемость на белом — fallback на `Yaru Inverted` одним изменением дефолта.
+
+### 6. Иконки Win11
+
+- [ ] `ui.sh`: распаковать пиновый тарбол в `/usr/share/icons/Win11` и `/usr/share/icons/Win11-dark`, сохранить `COPYING`, `gtk-update-icon-cache -f` обе.
+- [ ] Alias-темы `Yaru-blue` / `Yaru-blue-dark` (маленькие `index.theme` с `Inherits=Win11,Yaru` / `Win11-dark,Yaru-dark`) в `/usr/share/icons/`; в dconf-дефолт `icon-theme` не пишем — Ubuntu сама переключает Yaru-blue ↔ Yaru-blue-dark по светлой/тёмной теме (проверить гейтом).
+- [ ] Фиксы иконок из COOKBOOK как идемпотентные симлинки/файлы в целевой ФС: network breadcrumb (шаг Network), starred empty page (шаг Starred), синяя звезда (Filled blue star), search icon (шаг 15), эмблема ярлыка (шаг 16, SVG из COOKBOOK), цветная корзина 24px (шаг 17), alias-иконки Settings (шаг 9: список перегенерировать сравнением хостовой темы со стоковым тарболом, закоммитить как reviewed-данные в `ui.sh`).
+- [ ] Гейт Live: цветные иконки в Files (сайдбар, pathbar, сетка, пустые страницы Trash/Starred/Network), Settings (сайдбар и карточки), Resources; цветная корзина в доке; переключение светлая/тёмная сохраняет Win11-набор и читаемость.
+
+### 7. Приёмка
+
+- [ ] `npm test` зелёный; `npm run build` с записью версий apt-пакетов, расширений (пины), иконок и курсоров (источник `bos-cursor/`, дефолт `yaru-white`, размер 32) в манифест `/usr/share/bogdanov-os/` (расширить текущий `packages.txt` по образцу install.sh:62).
+- [ ] Live-чеклист по шагам 2–6 в обеих цветовых темах, скриншоты в `vm/` (ADR-059).
+- [ ] `npm run vm:desktop -- --fresh`: установленный первый пользователь получает те же дефолты автоматически (ADR-038); поменять одну настройку в VM, ребут — значение сохраняется (дефолты не заблокированы, ADR-013).
+- [ ] Итог в PLAN: что проверено визуально в VM, что отложено как ограничение PoC (App Center сайдбар, установщик-картинки и т.п.), не заявлять непроверенное.
+
+## Вне этого плана
+
+- Ребрендинг полностью: имена, логотипы, обои, Plymouth, GDM-фон/логотип — [ребрендинг/COOKBOOK.md](ребрендинг/COOKBOOK.md).
+- Шрифты Geist и полная тема Bogdanov Default (этап 4 Milestones в PLAN), курсорные варианты сверх двух установленных тем.
+- BOS dev-loader/watch (хостовая разработка), уже существующий PoC-минимум имён не расширяем.
+- Совместимость приложений и Proton — этапы 3 Milestones, здесь только UI-слой.
+
+## Риски и точки решения
+
+- Live-user может не наследовать skel → fallback `/etc/xdg/gtk-4.0/gtk.css` (шаг 2).
+- All-in-One Clipboard: лицензия подтверждена (GPL-3.0 в апстриме); в EGO-зипе LICENSE отсутствует — `ui.sh` обязан положить текст лицензии в установку, иначе раздавать расширение нельзя. Лицензии ArcMenu/Just Perfection на хосте есть файлами — подтвердить те же тексты в пиновых зипах на шаге 1.
+- Формат dconf keyfile для массивов ArcMenu и custom-keybindings — валидировать отсутствием ворнингов `dconf update` и `gsettings get` в VM.
+- Кеш билда: любое изменение `ui.sh`/пинов обязано менять кеш-ключ, иначе «Reusing customized root filesystems» съест правку молча.

@@ -137,6 +137,12 @@ The development profile has Super+E for Files, Super+I for Settings, Super+R for
 5. The headless GNOME 50 session verified that only BOS handles the bottom panel, Start is absent during lock, and the dock control and panel placement return after unlock. Recheck the BOS lock-screen panel on the host after a new sign-in and in the clean VM. Verify the bottom and top Just Perfection settings, window positions during lock and unlock, and theme switching.
 6. Apply the verified extension and bindings as shared new-user defaults through the installation overlay. Preserve existing user overrides. Verify in QEMU before treating these settings as release defaults.
 
+## PoC UI build plan (automating COOKBOOK)
+
+Goal: one `npm run build` produces a Live ISO whose desktop already looks and behaves like the development-host COOKBOOK profile — CSS, GNOME settings, extensions, BOS, Win11 icons and the `yaru-white` cursor — checked first in the Live VM, then for the installed user. Rebranding (names outside the existing PoC minimum, logos, wallpapers, Plymouth/GDM) is deferred to [ребрендинг COOKBOOK](ребрендинг/COOKBOOK.md).
+
+Canonical step plan: [STEP.md](STEP.md) — baseline build, inventory/pins, CSS via skel, extensions + dconf defaults, BOS, cursors from `bos-cursor/`, Win11 icons, and the Live/installed acceptance gates. One commit per phase after the baseline gate.
+
 ## Post-MVP ideas
 
 See SPEC §13 for sequencing. The entries below are candidates for investigation.
@@ -158,6 +164,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-09 · PoC UI defaults (see [STEP.md](STEP.md)): cursor `yaru-white` at size 32 (stock 24 is too small); Tiling Shell is not included in the OS — Win+arrows use stock Mutter tiling; All-in-One Clipboard vendoring is license-clean (upstream GPL-3.0, verified 2026-12-09; the EGO zip ships no LICENSE, so the build installs the GPL text alongside the extension).
 - 2026-12-09 · Legacy references to the previous non-Ubuntu base removed from the repository. Ubuntu Desktop 26.04.1 LTS with GNOME (ADR-001) is the sole base; no results from any earlier base carry over.
 - 2026-12-09 · The BOS variant stylesheets now make the status bar and Ubuntu Dock follow the selected light or dark theme instead of Yaru's dark `#131313` in both modes. The lock screen panel stays transparent with white buttons. Visual verification on the development host is required after publishing a new revision.
 - 2026-12-08 · ADR-065 now includes the lock-screen status bar. The existing local bridge moved into BOS to retain the bottom position across lock and unlock with one integration.
