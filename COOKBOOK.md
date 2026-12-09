@@ -49,6 +49,21 @@ For both Win11 variants, create `places/scalable/starred.svg` from the theme's b
 
 Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `starred:///`. GTK reported a 256 × 256 source texture for the 128 px illustration at 1× and 2× in both themes. To roll back, remove the two added scalable files, rebuild the caches, and reopen Files.
 
+## Lighter Libadwaita page headings
+
+In `~/.config/gtk-4.0/gtk.css`, set the shared `.title-1` style and status page titles to weight 400. In the default Yaru Blue styles these headings use weight 800. The rule also applies to the empty Network, Trash, and Starred pages in Files.
+
+```css
+/* BEGIN Bogdanov status page titles */
+.title-1,
+statuspage > scrolledwindow > viewport > box > clamp > box > label.title {
+    font-weight: 400;
+}
+/* END Bogdanov status page titles */
+```
+
+A text check in both appearances confirmed the weight change and equal font sizes. Reopen applications to load the rule. For rollback, remove the marked block or restore `~/.local/state/bogdanov-gnome/status-title-weight.FRKat3/gtk.css.before`.
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest. The Close button turns red with a white glyph on hover and uses a darker red while pressed. Check apps with custom title bars separately.
