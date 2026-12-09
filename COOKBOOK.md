@@ -49,6 +49,10 @@ For both Win11 variants, create `places/scalable/starred.svg` from the theme's b
 
 Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `starred:///`. GTK reported a 256 × 256 source texture for the 128 px illustration at 1× and 2× in both themes. To roll back, remove the two added scalable files, rebuild the caches, and reopen Files.
 
+### Breadcrumb text weight
+
+In the Nautilus pathbar block in `~/.config/gtk-4.0/gtk.css`, set `font-weight: 400` on `.nautilus-window .nautilus-pathbar button.nautilus-path-button label`. Reopen Files. To roll back, remove just the label rule or restore `~/.local/state/bogdanov-gnome/nautilus-path-weight.Jjg1TD/gtk.css.before`.
+
 ## Lighter Libadwaita page headings
 
 In `~/.config/gtk-4.0/gtk.css`, set the shared `.title-1` style and status page titles to weight 400. In the default Yaru Blue styles these headings use weight 800. The rule also applies to the empty Network, Trash, and Starred pages in Files.
