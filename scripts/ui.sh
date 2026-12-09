@@ -89,6 +89,14 @@ fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/L
   "$target/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" \
   '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
 
+# BOS itself, copied from the single source of truth in extensions/
+# (the dev loader/watcher in scripts/bos-watch.mjs is host-only).
+bos_dest="$target/usr/share/gnome-shell/extensions/bos@bogdanov-os"
+rm -rf -- "$bos_dest"
+mkdir -p -- "$(dirname -- "$bos_dest")"
+cp -a -- "$repo_dir/extensions/bos@bogdanov-os" "$bos_dest"
+chroot "$target" glib-compile-schemas '/usr/share/gnome-shell/extensions/bos@bogdanov-os/schemas'
+
 # Mouse cursors (bos-cursor/ in this repository; CC-BY-SA-4.0 notices
 # are copied along with each theme). The stock-named Yaru theme is not
 # copied: Ubuntu already ships it under the same name. cp -a preserves
@@ -119,5 +127,6 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tarcmenu@arcmenu.com 74 (EGO tag 75483)\n'
   printf 'extension\tjust-perfection-desktop@just-perfection 38 (EGO tag 79677)\n'
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
+  printf 'extension\tbos@bogdanov-os (repo extensions/bos@bogdanov-os)\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."

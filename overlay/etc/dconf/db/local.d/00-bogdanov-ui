@@ -35,7 +35,7 @@ command='/usr/bin/resources'
 hotkey=['<Super>semicolon']
 
 [org/gnome/shell]
-enabled-extensions=['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'just-perfection-desktop@just-perfection', 'arcmenu@arcmenu.com', 'all-in-one-clipboard@NiffirgkcaJ.github.com', 'snapd-search-provider@canonical.com', 'web-search-provider@ubuntu.com']
+enabled-extensions=['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'just-perfection-desktop@just-perfection', 'arcmenu@arcmenu.com', 'all-in-one-clipboard@NiffirgkcaJ.github.com', 'snapd-search-provider@canonical.com', 'web-search-provider@ubuntu.com', 'bos@bogdanov-os']
 
 [org/gnome/shell/extensions/ding]
 show-trash=true

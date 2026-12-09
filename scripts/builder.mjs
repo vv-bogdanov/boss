@@ -25,6 +25,10 @@ export async function customize(tree, { fresh = false } = {}) {
       if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
     }
   }
+  // ui.sh copies the BOS extension source into the target as well.
+  for (const entry of await readdir(at('extensions', 'bos@bogdanov-os'), { recursive: true, withFileTypes: true })) {
+    if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
+  }
   const hash = createHash('sha256').update(config.iso.sha256);
   for (const file of inputs.sort()) hash.update(file).update(await readFile(at(file)));
   const key = hash.digest('hex');

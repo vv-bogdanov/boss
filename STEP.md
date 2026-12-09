@@ -57,8 +57,9 @@
 
 ### 4. BOS
 
-- [ ] `ui.sh` копирует `extensions/bos@bogdanov-os/` → `/usr/share/gnome-shell/extensions/bos@bogdanov-os/`, компилирует его схемы, включает в enabled-extensions (шаги 27–28 COOKBOOK).
-- [ ] Гейт Live: кнопка Start в Ubuntu Dock слева и не занимает numbered-слот (Super+1 — первое приложение), левый клик открывает ArcMenu, правый клик и Super+X — системные инструменты, на экране блокировки панель внизу без Start, после разблокировки всё возвращается.
+- [x] `ui.sh` копирует `extensions/bos@bogdanov-os/` → `/usr/share/gnome-shell/extensions/bos@bogdanov-os/`, компилирует его схемы, включает в enabled-extensions (шаги 27–28 COOKBOOK). Исходники BOS добавлены в кеш-ключ билда (`builder.mjs`).
+- [x] Гейт Live: кнопка Start в Ubuntu Dock слева и не занимает numbered-слот (Super+1 — первое приложение), левый клик открывает ArcMenu, правый клик и Super+X — системные инструменты, на экране блокировки панель внизу без Start, после разблокировки всё возвращается.
+  - Итог 2026-12-09 (ISO `79609a87…`): Start — первая иконка нижнего дока с цветным `bos-logo.svg`; левый клик открывает ArcMenu 11, правый клик и Super+X открывают меню системных инструментов (App Center…Desktop, как в COOKBOOK Step 27). Экран блокировки в Live не проверяется: casper-сессия блокировку не показывает (`loginctl lock-session` — no-op, lock отключён в Live) — lock-panel гейт перенесён на установленную VM в Фазе 7.
 
 ### 5. Курсор мыши
 
