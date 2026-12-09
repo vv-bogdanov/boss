@@ -43,6 +43,12 @@ Reopen Files on `trash:///` to check both icons. To roll back, remove the marked
 
 Nautilus requests `folder-remote-symbolic` for the Network breadcrumb. In both Win11 theme variants, link `places/{16,22,24}/folder-remote.svg` to `../16/network-workgroup.svg`. This reuses the colored network icon for regular lookups. Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `network:///`. To roll back, restore the six saved files from `~/.local/state/bogdanov-gnome/start-feedback-network.3lj86t/` and rebuild the caches.
 
+### Starred empty page
+
+For both Win11 variants, create `places/scalable/starred.svg` from the theme's blue `emblems/16/rating.svg` and add `width="256" height="256"` to its opening SVG element. Retain the original `viewBox`, path, and fill. The themes already expose `places` through `places@2x`. GTK uses the new scalable entry for the empty page and the original `actions/16/starred.svg` for small icons.
+
+Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `starred:///`. GTK reported a 256 × 256 source texture for the 128 px illustration at 1× and 2× in both themes. To roll back, remove the two added scalable files, rebuild the caches, and reopen Files.
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest. The Close button turns red with a white glyph on hover and uses a darker red while pressed. Check apps with custom title bars separately.
