@@ -1,0 +1,192 @@
+/* Bogdanov OS default GTK 4 styles for new users (via /etc/skel).
+   Assembled 2026-12-09 from the BEGIN/END Bogdanov blocks of the
+   development host ~/.config/gtk-4.0/gtk.css (COOKBOOK steps 1-2, 4-5,
+   8-13, 18-19, 29 and related sections). Edit here, not on the host;
+   host experiments go through COOKBOOK first, then land here. */
+/* BEGIN Bogdanov window controls */
+windowcontrols > button:not(:hover):not(:active) > image {
+    background-color: transparent;
+    background-image: none;
+}
+
+windowcontrols > button.close:hover > image,
+windowcontrols > button.close:active > image {
+    background-color: #c42b1c;
+    background-image: none;
+    color: white;
+    -gtk-icon-shadow: none;
+}
+
+windowcontrols > button.close:active > image {
+    background-color: #a4261b;
+}
+/* END Bogdanov window controls */
+
+/* BEGIN Bogdanov Libadwaita sidebar */
+.sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+}
+/* END Bogdanov Libadwaita sidebar */
+
+/* BEGIN Bogdanov Nautilus sidebar icons */
+.nautilus-window placessidebar row .sidebar-revealer > box > image:first-child {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Nautilus sidebar icons */
+
+/* BEGIN Bogdanov Nautilus grid selection */
+.nautilus-window .nautilus-grid-view {
+    --bogdanov-file-accent: var(--accent-bg-color);
+}
+
+.nautilus-window .nautilus-grid-view gridview > child:selected {
+    --accent-bg-color: var(--bogdanov-file-accent);
+    border-radius: 2px;
+}
+
+.nautilus-window .nautilus-grid-view .nautilus-view-cell {
+    padding: 3px;
+}
+/* END Bogdanov Nautilus grid selection */
+
+/* BEGIN Bogdanov Nautilus pathbar */
+.nautilus-window .nautilus-pathbar {
+    background-color: transparent;
+}
+
+.nautilus-window .nautilus-pathbar button.nautilus-path-button label {
+    font-weight: 400;
+    font-variation-settings: "wght" 400;
+}
+/* END Bogdanov Nautilus pathbar */
+
+/* BEGIN Bogdanov Nautilus location icons */
+.nautilus-window .nautilus-pathbar button.nautilus-path-button image,
+.nautilus-window statuspage image.icon {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Nautilus location icons */
+
+/* BEGIN Bogdanov status page titles */
+.title-1,
+statuspage > scrolledwindow > viewport > box > clamp > box > label.title {
+    font-weight: 400;
+}
+/* END Bogdanov status page titles */
+
+/* BEGIN Bogdanov navigation sidebar icons */
+navigation-split-view .sidebar-pane .navigation-sidebar > row image,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .prefixes image,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .header > image.icon {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov navigation sidebar icons */
+
+/* BEGIN Bogdanov seamless navigation sidebar */
+navigation-split-view > .sidebar-pane,
+box.vertical > overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--window-bg-color);
+    --sidebar-backdrop-color: var(--window-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+navigation-split-view .sidebar-pane .navigation-sidebar > separator,
+box.vertical > overlay-split-view > .sidebar-pane .navigation-sidebar > separator {
+    opacity: 0;
+}
+/* END Bogdanov seamless navigation sidebar */
+
+/* BEGIN Bogdanov Nautilus sidebar dividers */
+window.nautilus-window overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+.nautilus-window placessidebar .navigation-sidebar > separator {
+    opacity: 0;
+}
+/* END Bogdanov Nautilus sidebar dividers */
+
+/* BEGIN Bogdanov navigation sidebar selection */
+.navigation-sidebar > row:selected,
+.navigation-sidebar > child:selected,
+.navigation-sidebar > flowboxchild:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+}
+/* END Bogdanov navigation sidebar selection */
+
+/* BEGIN Bogdanov preferences card dividers */
+navigation-split-view > .content-pane preferencespage list.boxed-list > row,
+navigation-split-view > .content-pane preferencespage list.boxed-list > row.expander row.header,
+navigation-split-view > .content-pane preferencespage list.boxed-list row.expander list.nested > row,
+box.vertical > overlay-split-view > .content-pane > stack preferencesgroup list.boxed-list > row {
+    border-bottom-color: transparent;
+}
+
+navigation-split-view > .content-pane preferencespage list.boxed-list > row .suffixes > separator.vertical {
+    opacity: 0;
+}
+/* END Bogdanov preferences card dividers */
+
+/* BEGIN Bogdanov Nautilus grid emblems */
+.nautilus-window .nautilus-grid-view .nautilus-view-cell > box.dim-label > image {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Nautilus grid emblems */
+
+/* BEGIN Bogdanov card shadows */
+@media (prefers-contrast: no-preference) {
+    list.boxed-list,
+    list.content,
+    list.boxed-list-separate > row:not(:drop(active)),
+    .card {
+        box-shadow: 0 0 0 1px rgb(0 0 6 / 1.5%),
+                    0 1px 3px 1px rgb(0 0 6 / 3.5%),
+                    0 2px 6px 2px rgb(0 0 6 / 1.5%);
+    }
+
+    .osd list.boxed-list,
+    .osd list.content,
+    .osd list.boxed-list-separate > row,
+    list.osd.boxed-list,
+    list.osd.content,
+    list.boxed-list-separate > row.osd,
+    .osd .card,
+    .card.osd {
+        box-shadow: none;
+    }
+}
+/* END Bogdanov card shadows */
+
+/* BEGIN Bogdanov file chooser appearance */
+filechooser placessidebar row .sidebar-revealer > box > image:first-child,
+filechooser pathbar button image {
+    -gtk-icon-style: regular;
+}
+
+filechooser placessidebar .navigation-sidebar > separator {
+    opacity: 0;
+}
+
+filechooser paned > separator {
+    background-color: transparent;
+    background-image: none;
+}
+
+filechooser #pathbarbox {
+    background-color: transparent;
+    border-bottom-color: transparent;
+}
+
+filechooser pathbar {
+    background-color: transparent;
+}
+
+filechooser pathbar button:not(:hover):not(:active) {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+/* END Bogdanov file chooser appearance */

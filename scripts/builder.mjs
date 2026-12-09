@@ -15,9 +15,15 @@ export function containerArgs() {
 export async function customize(tree, { fresh = false } = {}) {
   const work = at('work/rootfs');
   await mkdir(work, { recursive: true });
-  const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/components.sh'];
+  const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/components.sh', 'scripts/ui.sh'];
   for (const entry of await readdir(at('overlay'), { recursive: true, withFileTypes: true })) {
     if (entry.isFile()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
+  }
+  // ui.sh copies these cursor themes (including symlinks) into the target.
+  for (const theme of ['yaru-white', 'Yaru Inverted']) {
+    for (const entry of await readdir(at('bos-cursor', 'themes', theme), { recursive: true, withFileTypes: true })) {
+      if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
+    }
   }
   const hash = createHash('sha256').update(config.iso.sha256);
   for (const file of inputs.sort()) hash.update(file).update(await readFile(at(file)));

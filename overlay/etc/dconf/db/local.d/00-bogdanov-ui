@@ -1,0 +1,5 @@
+# Bogdanov OS system defaults (unlocked: users can override).
+# Compiled by `dconf update` during installation (scripts/ui.sh).
+[org/gnome/desktop/interface]
+cursor-theme='yaru-white'
+cursor-size=32

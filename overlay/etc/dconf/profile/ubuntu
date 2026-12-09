@@ -1,0 +1,5 @@
+# Bogdanov OS dconf profiles: user overrides win over system defaults.
+# Minimal Ubuntu roots ship no profile with system-db:local, without
+# this the compiled /etc/dconf/db/local defaults would never be read.
+user-db:user
+system-db:local

@@ -58,6 +58,7 @@ for kind in ('application/vnd.microsoft.portable-executable', 'application/x-ms-
 mime.parent.mkdir(parents=True, exist_ok=True)
 with mime.open('w') as stream: defaults.write(stream)
 PY
+bash "$script_dir/scripts/ui.sh" "$target"
 chroot "$target" update-desktop-database /usr/share/applications
 chroot "$target" dpkg-query -W winehq-stable wine-stable > "$target/usr/share/bogdanov-os/packages.txt"
 echo "Bogdanov OS PoC installed in $target; user profiles preserved."
