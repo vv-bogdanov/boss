@@ -1,1 +1,15 @@
 @import url("stylesheet.css");
+
+/* Yaru keeps the panel and dock dark in both modes. Follow the selected theme. */
+#panel,
+#panel:overview {
+    background-color: #131313 !important;
+}
+
+#dashtodockContainer #dash .dash-background {
+    background-color: #131313 !important;
+}
+
+#dashtodockContainer #dash .dash-separator {
+    background-color: rgba(255, 255, 255, 0.3) !important;
+}
