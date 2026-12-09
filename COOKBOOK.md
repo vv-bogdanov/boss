@@ -24,7 +24,7 @@ The shared BOS Shell stylesheet sets the panel button radius to zero, including 
 
 ## Step 1. Window control backgrounds
 
-Make standard GTK 4 window controls transparent at rest while keeping the hover and press feedback. The title bar supplies the background in both light and dark modes. Check apps with custom title bars separately.
+Make standard GTK 4 window controls transparent at rest. The Close button turns red with a white glyph on hover and uses a darker red while pressed. Check apps with custom title bars separately.
 
 The rule is in `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` (usually `~/.config/gtk-4.0/gtk.css`). A GTK 4 test window showed the circles removed and the control icons still visible. Restart running apps if needed. [Libadwaita example](https://discourse.gnome.org/t/gnome-49-libadwaita-looking-for-help-to-change-close-button-shape-from-rounded-to-squared/33984)
 
@@ -34,10 +34,22 @@ windowcontrols > button:not(:hover):not(:active) > image {
     background-color: transparent;
     background-image: none;
 }
+
+windowcontrols > button.close:hover > image,
+windowcontrols > button.close:active > image {
+    background-color: #c42b1c;
+    background-image: none;
+    color: white;
+    -gtk-icon-shadow: none;
+}
+
+windowcontrols > button.close:active > image {
+    background-color: #a4261b;
+}
 /* END Bogdanov window controls */
 ```
 
-Check active and inactive windows, along with hover and press states. There was no user `gtk.css` before this step. The original state is recorded in `~/.local/state/bogdanov-gnome/window-controls.MzXdJB/gtk-css-state.txt`. To roll back, remove the marked block. If the file contains no other rules, remove it.
+A text-only GTK 4 check confirmed both red shades and the white Close glyph in light and dark modes. For a local rollback of the Close highlight, remove the two `button.close` rules or restore `~/.local/state/bogdanov-gnome/close-button-hover.qfLk3l/gtk.css.before`. Reopen Files to reload the style. To roll back all window control styling, remove the marked block.
 
 ## Step 2. Nautilus sidebar background
 
