@@ -64,6 +64,11 @@ elif sys.argv[1] == 'finish':
         text = cfg.read_text()
         text = re.sub(r'layerfs-path=[a-zA-Z0-9_.-]+\.squashfs', 'layerfs-path=bogdanov-live.squashfs', text)
         text = re.sub(r'(\blinux\s+/casper/vmlinuz\s+)(?![^\n]*layerfs-path=)', r'\1layerfs-path=bogdanov-live.squashfs ', text)
+        # Casper derives live HOST/USERNAME from the first word of .disk/info
+        # (flavour); pin the stock ubuntu identity explicitly so media
+        # branding text cannot change the live user/hostname.
+        if 'hostname=ubuntu' not in text:
+            text = text.replace('layerfs-path=bogdanov-live.squashfs', 'layerfs-path=bogdanov-live.squashfs hostname=ubuntu username=ubuntu')
         text = text.replace('Try or Install Ubuntu', 'Try or Install Bogdanov OS')
         cfg.write_text(text)
     (work / 'disk-info').write_text('Bogdanov OS PoC — Ubuntu Desktop 26.04.1 LTS amd64\n')
