@@ -1,0 +1,4 @@
+Derived from Ubuntu Yaru (ubuntu/yaru, master), using the same paint inversion as Yaru Inverted.
+Upstream commit: 6c447c74e711cc23f6068df765135c2813b82ca6
+Cursor artwork license: CC-BY-SA-4.0; see LICENSE_CCBYSA.
+SVG-only paint edit in the busy/shapes layers: gradient fills become flat white, solid white paints become black (dark contours), solid black details become white. Filter and clip references and the shadows layer are untouched. No curves, quantization, or raster RGB post-processing; alpha, hotspots, sizes, and animation delays are preserved.

@@ -11,3 +11,6 @@
 # Local Node dependencies, if introduced
 node_modules/
 npm-debug.log*
+
+# Local upstream checkouts used for cursor experiments
+/bos-cursor/vendor/

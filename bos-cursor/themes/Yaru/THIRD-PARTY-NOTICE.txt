@@ -1,0 +1,4 @@
+Derived from Ubuntu Yaru cursor artwork (ubuntu/yaru, master).
+Upstream commit: 6c447c74e711cc23f6068df765135c2813b82ca6
+Cursor artwork license: CC-BY-SA-4.0; see LICENSE_CCBYSA.
+Original upstream Yaru cursor set; no color transform applied.
