@@ -1,12 +1,3 @@
-#dash .bos-start-button StIcon {
-    -st-icon-style: symbolic;
-    color: #ffffff;
-}
-
-#dash .bos-start-button.bos-start-on-light StIcon {
-    color: #202020;
-}
-
 /* Shared Shell icon buttons. */
 .quick-settings-system-item .icon-button,
 .message .message-header .message-expand-button,

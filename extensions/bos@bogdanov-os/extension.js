@@ -182,11 +182,14 @@ export default class BosExtension extends Extension {
             return;
 
         const label = this.gettext('Start');
+        const whiteLogo = new Gio.FileIcon({file: this.dir.get_child('bos-logo-white.svg')});
+        const blackLogo = new Gio.FileIcon({file: this.dir.get_child('bos-logo-black.svg')});
+        let logo = whiteLogo;
         const icon = new BaseIcon(label, {
             showLabel: false,
             setSizeManually: true,
             createIcon: size => new St.Icon({
-                gicon: Gio.ThemedIcon.new_from_names(['applications-all-symbolic', 'view-app-grid-symbolic']),
+                gicon: logo,
                 icon_size: size,
             }),
         });
@@ -214,10 +217,12 @@ export default class BosExtension extends Extension {
             if (color.alpha === 0)
                 color = Main.panel.get_theme_node().get_background_color();
             const brightness = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue;
-            if (brightness >= 128)
-                button.add_style_class_name('bos-start-on-light');
-            else
-                button.remove_style_class_name('bos-start-on-light');
+            const nextLogo = brightness >= 128 ? blackLogo : whiteLogo;
+            if (nextLogo === logo)
+                return;
+            logo = nextLogo;
+            if (icon.icon)
+                icon.icon.gicon = logo;
         };
         background.connectObject('style-changed', updateContrast, button);
         Main.panel.connectObject('style-changed', updateContrast, button);
