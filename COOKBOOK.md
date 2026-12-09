@@ -612,3 +612,50 @@ The lock-screen panel integration is part of BOS. When Just Perfection has moved
 Install BOS as in step 27 and sign in again. The ArcMenu and transparency rules from the old bridge are included in BOS. For the development host, the legacy bridge metadata now declares no session modes. This leaves the already-running bridge and styles in place until sign-out and prevents it from loading alongside BOS on the next sign-in. The original metadata, extension files, and dconf settings are backed up in `~/.local/state/bogdanov-gnome/bos-lock-panel.bnIRt6/`.
 
 For rollback, restore the legacy bridge metadata from that backup, disable BOS, ensure the old bridge is enabled, and sign in again. Re-pin the old Start launcher if BOS already migrated it.
+
+## Step 29. File chooser dialogs like Files
+
+Apply the Files appearance from steps 4, 8, and 11 to file chooser dialogs (`GtkFileDialog`, portal file pickers, and embedded `GtkFileChooserWidget`s): regular (colored) icons in the places sidebar and path buttons, transparent sidebar group separators and paned divider, and a transparent path area at rest. The location entry opened with Ctrl+L keeps its own background, and hover/pressed path buttons keep their feedback.
+
+```css
+/* BEGIN Bogdanov file chooser appearance */
+filechooser placessidebar row .sidebar-revealer > box > image:first-child,
+filechooser pathbar button image {
+    -gtk-icon-style: regular;
+}
+
+filechooser placessidebar .navigation-sidebar > separator {
+    opacity: 0;
+}
+
+filechooser paned > separator {
+    background-color: transparent;
+    background-image: none;
+}
+
+filechooser #pathbarbox {
+    background-color: transparent;
+    border-bottom-color: transparent;
+}
+
+filechooser pathbar {
+    background-color: transparent;
+}
+
+filechooser pathbar button:not(:hover):not(:active) {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+/* END Bogdanov file chooser appearance */
+```
+
+The paned divider is painted by the theme as a 1 px `background-image`, so clearing `background-color` alone is not enough. A widget-tree dump of `Gtk.FileDialog` confirmed the selectors: the divider is `paned > separator`, the sidebar groups are direct `separator` children of `list.navigation-sidebar`, the path buttons are `pathbar button.toggle`, and the leading sidebar image is the first child in each row's revealer box.
+
+Verify with a test chooser window (a `Gtk.FileChooserWidget` under Xvfb, read back pixel by pixel): colored sidebar pixels went from 0 to 722, the vertical divider column went from 400 shaded rows to 0, and both horizontal sidebar separator rows disappeared, with no other layout change. After editing the CSS, restart the GTK portal so browser file pickers reload it:
+
+```sh
+systemctl --user restart xdg-desktop-portal-gtk
+```
+
+Then open a file dialog in any app (for example, attach a file in the browser) and confirm the sidebar icons are colored, no divider lines show, and the path area has no background until hovered. To roll back, remove the marked block, restart the portal service, and reopen the dialog. The previous stylesheet is in `~/.local/state/bogdanov-gnome/file-dialog-appearance.SEwD26/gtk.css.before`.
