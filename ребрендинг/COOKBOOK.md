@@ -209,7 +209,7 @@ gsettings set org.gnome.desktop.screensaver picture-uri "file://$PWD/assets/bran
 
 ## Порядок внедрения и приёмки
 
-1. Ассеты (чеклист выше) — от дизайнера/владельца; до их появления шаги 2–3 и 5 не выполнить даже плейсхолдерно можно на существующих `bos-logo-white.svg`/`bos-logo-black.svg` из `extensions/bos@bogdanov-os/` — но это плейсхолдер, не финальный логотип.
+1. Ассеты (чеклист выше) — от дизайнера/владельца; до их появления шаги 2–3 и 5 не выполнить даже плейсхолдерно можно на существующем `bos-logo.svg` из `extensions/bos@bogdanov-os/` — но это плейсхолдер, не финальный логотип.
 2. Overlay + install.sh (шаги 1–5), `media.py` (шаг 6).
 3. `npm run build`, затем `npm run vm:installer` (Live-меню, установщик, первая загрузка) и `npm run vm:desktop` (автоустановка, рабочий стол, блокировка, вход).
 4. Визуальная приёмка по SPEC §4/§12: имя в About, GRUB, Plymouth (boot/shutdown/reboot), GDM-логотип и фон, обои светлая/тёмная, экран блокировки. Скриншоты остаются в `vm/` (`ADR-059`).

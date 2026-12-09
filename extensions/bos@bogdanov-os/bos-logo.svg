@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-140 -140 280 280" width="280" height="280">
+  <title>BOS Petals 02 / Pearl — no outer circle</title>
+  <defs>
+    <circle id="single" cy="-50" r="50"/>
+    <path id="double" d="M 0 0 A 50 50 0 0 0 43.30127018922193 -75 A 50 50 0 0 0 0 0 Z"/>
+    <path id="triple" d="M 0 0 A 50 50 0 0 0 0 -50 A 50 50 0 0 0 0 0 Z"/>
+  </defs>
+
+  <g transform="scale(1.38) rotate(180)">
+    <use xlink:href="#single" fill="#f52e36" transform="rotate(0)"/>
+    <use xlink:href="#single" fill="#ff8b26" transform="rotate(60)"/>
+    <use xlink:href="#single" fill="#ffd91c" transform="rotate(120)"/>
+    <use xlink:href="#single" fill="#20be61" transform="rotate(180)"/>
+    <use xlink:href="#single" fill="#305df2" transform="rotate(240)"/>
+    <use xlink:href="#single" fill="#a340df" transform="rotate(300)"/>
+
+    <use xlink:href="#double" fill="#be351d" transform="rotate(0)"/>
+    <use xlink:href="#double" fill="#b87b0f" transform="rotate(60)"/>
+    <use xlink:href="#double" fill="#4eaa12" transform="rotate(120)"/>
+    <use xlink:href="#double" fill="#079aab" transform="rotate(180)"/>
+    <use xlink:href="#double" fill="#3922ab" transform="rotate(240)"/>
+    <use xlink:href="#double" fill="#b01980" transform="rotate(300)"/>
+
+    <use xlink:href="#triple" fill="#fff0f3" transform="rotate(0)"/>
+    <use xlink:href="#triple" fill="#fff3e7" transform="rotate(60)"/>
+    <use xlink:href="#triple" fill="#fdffe8" transform="rotate(120)"/>
+    <use xlink:href="#triple" fill="#e6fff0" transform="rotate(180)"/>
+    <use xlink:href="#triple" fill="#e8efff" transform="rotate(240)"/>
+    <use xlink:href="#triple" fill="#f9eaff" transform="rotate(300)"/>
+  </g>
+</svg>

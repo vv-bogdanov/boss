@@ -581,7 +581,7 @@ To roll back, restore the saved dconf values in `~/.local/state/bogdanov-gnome/c
 
 BOS uses Ubuntu Dock, ArcMenu, and the Just Perfection clock settings from step 7. It adds Start directly before the dock's app area. Its first successful attachment removes only the old `bogdanov-arcmenu-launcher.desktop` favorite, so Super+1 remains the first application. The last Show Applications control remains available.
 
-Start uses the same sizing and interaction styles as Ubuntu Dock app tiles. It uses `bos-logo-white.svg` on a dark dock and `bos-logo-black.svg` on a light dock. Both files live in `extensions/bos@bogdanov-os/`. A fully transparent dock uses the panel color to select the logo.
+Start uses the same sizing and interaction styles as Ubuntu Dock app tiles. It uses the single colour `bos-logo.svg` from `extensions/bos@bogdanov-os/` on both dark and light docks — the petals mark needs no per-theme variant, so the extension no longer selects a logo by dock brightness.
 
 From the repository root:
 
@@ -591,8 +591,7 @@ gnome-extensions pack --out-dir="$bos_bundle_dir" \
     --extra-source=lock-panel.js \
     --extra-source=stylesheet-light.css \
     --extra-source=stylesheet-dark.css \
-    --extra-source=bos-logo-white.svg \
-    --extra-source=bos-logo-black.svg \
+    --extra-source=bos-logo.svg \
     extensions/bos@bogdanov-os
 gnome-extensions install --force "$bos_bundle_dir/bos@bogdanov-os.shell-extension.zip"
 ```

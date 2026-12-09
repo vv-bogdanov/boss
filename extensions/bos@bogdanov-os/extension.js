@@ -187,9 +187,7 @@ export default class BosExtension extends Extension {
             return;
 
         const label = this.gettext('Start');
-        const whiteLogo = new Gio.FileIcon({file: this.dir.get_child('bos-logo-white.svg')});
-        const blackLogo = new Gio.FileIcon({file: this.dir.get_child('bos-logo-black.svg')});
-        let logo = whiteLogo;
+        const logo = new Gio.FileIcon({file: this.dir.get_child('bos-logo.svg')});
         const icon = new BaseIcon(label, {
             showLabel: false,
             setSizeManually: true,
@@ -216,23 +214,6 @@ export default class BosExtension extends Extension {
         });
         this._startItem = item;
         container.insert_child_below(item, dash._scrollView);
-
-        // Ubuntu Dock can stay dark even when GNOME uses the light theme.
-        const updateContrast = () => {
-            let color = background.get_theme_node().get_background_color();
-            if (color.alpha === 0)
-                color = Main.panel.get_theme_node().get_background_color();
-            const brightness = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue;
-            const nextLogo = brightness >= 128 ? blackLogo : whiteLogo;
-            if (nextLogo === logo)
-                return;
-            logo = nextLogo;
-            if (icon.icon)
-                icon.icon.gicon = logo;
-        };
-        background.connectObject('style-changed', updateContrast, button);
-        Main.panel.connectObject('style-changed', updateContrast, button);
-        updateContrast();
 
         const menu = new PopupMenu.PopupMenu(button, 0.25, dock.position);
         this._toolsMenu = menu;
