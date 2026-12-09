@@ -20,22 +20,25 @@ const JP_UUID = 'just-perfection-desktop@just-perfection';
 const LEGACY_START = 'bogdanov-arcmenu-launcher.desktop';
 const LEGACY_BRIDGE = 'lock-panel-bridge@local';
 const TOOLS_KEY = 'open-system-tools';
+const ABOUT_PANEL = 'gnome-about-panel.desktop';
+
+const shellText = text => GLib.dgettext('gnome-shell', text);
 
 const ADMIN_TOOLS = [
-    ['App Center', 'snap-store_snap-store.desktop'],
-    ['Power Options', 'gnome-power-panel.desktop'],
-    ['System Logs', 'org.gnome.Logs.desktop'],
-    ['System', 'gnome-about-panel.desktop'],
-    ['Network Connections', 'gnome-network-panel.desktop'],
-    ['Disk Usage', 'org.gnome.baobab.desktop'],
-    ['Disk Management', 'org.gnome.DiskUtility.desktop'],
-    ['Terminal', 'org.gnome.Ptyxis.desktop'],
+    'snap-store_snap-store.desktop',
+    'gnome-power-panel.desktop',
+    'org.gnome.Logs.desktop',
+    ABOUT_PANEL,
+    'gnome-network-panel.desktop',
+    'org.gnome.baobab.desktop',
+    'org.gnome.DiskUtility.desktop',
+    'org.gnome.Ptyxis.desktop',
 ];
 
 const SYSTEM_TOOLS = [
-    ['Task Manager', 'net.nokyan.Resources.desktop'],
-    ['Settings', 'org.gnome.Settings.desktop'],
-    ['Files', 'org.gnome.Nautilus.desktop'],
+    'net.nokyan.Resources.desktop',
+    'org.gnome.Settings.desktop',
+    'org.gnome.Nautilus.desktop',
 ];
 
 export default class BosExtension extends Extension {
@@ -366,29 +369,29 @@ export default class BosExtension extends Extension {
 
         menu.removeAll();
         const hasAdminTools = this._addApps(menu, ADMIN_TOOLS);
-        const hasSystemTools = SYSTEM_TOOLS.some(([, id]) => GioUnix.DesktopAppInfo.new(id));
+        const hasSystemTools = SYSTEM_TOOLS.some(id => GioUnix.DesktopAppInfo.new(id));
         if (hasAdminTools && hasSystemTools)
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._addApps(menu, SYSTEM_TOOLS);
-        menu.addAction(this.gettext('Search'), () => Main.overview.show());
-        menu.addAction(this.gettext('Run'), () => Main.openRunDialog());
+        menu.addAction(shellText('Search'), () => Main.overview.show());
+        menu.addAction(shellText('Run a Command'), () => Main.openRunDialog());
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         const actions = SystemActions.getDefault();
-        const power = new PopupMenu.PopupSubMenuMenuItem(this.gettext('Shut down or sign out'));
+        const power = new PopupMenu.PopupSubMenuMenuItem(shellText('Power Off Menu'));
         menu.addMenuItem(power);
         for (const [label, available, activate] of [
-            ['Sign out', 'canLogout', 'activateLogout'],
-            ['Sleep', 'canSuspend', 'activateSuspend'],
-            ['Shut down', 'canPowerOff', 'activatePowerOff'],
-            ['Restart', 'canRestart', 'activateRestart'],
+            ['Log Out…', 'canLogout', 'activateLogout'],
+            ['Suspend', 'canSuspend', 'activateSuspend'],
+            ['Power Off…', 'canPowerOff', 'activatePowerOff'],
+            ['Restart…', 'canRestart', 'activateRestart'],
         ]) {
             if (actions[available])
-                power.menu.addAction(this.gettext(label), () => actions[activate]());
+                power.menu.addAction(shellText(label), () => actions[activate]());
         }
         power.visible = !power.menu.isEmpty();
 
-        menu.addAction(this.gettext('Desktop'), () => {
+        menu.addAction(GLib.dgettext('gtk40', 'Desktop'), () => {
             Main.overview.hide();
             const workspace = global.workspace_manager.get_active_workspace();
             for (const window of workspace.list_windows()) {
@@ -402,11 +405,12 @@ export default class BosExtension extends Extension {
 
     _addApps(menu, rows) {
         let added = false;
-        for (const [label, id] of rows) {
+        for (const id of rows) {
             const app = GioUnix.DesktopAppInfo.new(id);
             if (!app)
                 continue;
-            menu.addAction(this.gettext(label), () => {
+            const label = id === ABOUT_PANEL ? shellText('System') : app.get_display_name();
+            menu.addAction(label, () => {
                 app.launch([], global.create_app_launch_context(global.get_current_time(), -1));
             });
             added = true;

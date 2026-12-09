@@ -22,7 +22,9 @@ The dock Start logo scales to 80% on the mouse press that opens or closes the me
 
 ### System tools menu shortcuts
 
-In the Start button's right-click menu and the Super+X menu, **System** opens Settings directly on **About** through `gnome-about-panel.desktop`. **Disk Usage** opens Disk Usage Analyzer through `org.gnome.baobab.desktop` and appears immediately before **Disk Management**, which opens GNOME Disks. The target installer includes Ubuntu's `baobab` package.
+In the Start button's right-click menu and the Super+X menu, BOS reads localized application names from the installed desktop entries. **Resources** uses the stock application name. **Disk Usage Analyzer** appears immediately before **Disks**. The target installer includes Ubuntu's `baobab` package.
+
+**System** uses the GNOME Shell translation and opens Settings directly on **About** via `gnome-about-panel.desktop`. Search, Run, and session power actions use GNOME Shell translations. **Desktop** uses the GTK 4 translation. Missing translations fall back to the source string.
 
 ## Status bar button highlights
 
