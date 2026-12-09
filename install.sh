@@ -28,7 +28,7 @@ while IFS= read -r -d '' source; do
 done < <(find "$script_dir/overlay" -type f -print0)
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --install-recommends \
-  winehq-stable desktop-file-utils baobab
+  winehq-stable desktop-file-utils baobab gnome-shell-extension-manager resources
 # A local dpkg diversion retains the upstream file and survives base-files updates.
 diversion=$(chroot "$target" dpkg-divert --truename /etc/os-release)
 case $diversion in

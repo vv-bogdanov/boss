@@ -1,5 +1,72 @@
 # Bogdanov OS system defaults (unlocked: users can override).
 # Compiled by `dconf update` during installation (scripts/ui.sh).
+# Values follow COOKBOOK.md steps 7, 14, 17, 20-22, 24-26.
+
 [org/gnome/desktop/interface]
 cursor-theme='yaru-white'
 cursor-size=32
+clock-show-date=false
+clock-show-weekday=false
+gtk-theme='Yaru-blue'
+icon-theme='Yaru-blue'
+accent-color='blue'
+
+[org/gnome/desktop/wm/keybindings]
+panel-run-dialog=['<Alt>F2', '<Super>r']
+switch-applications=@as []
+switch-applications-backward=@as []
+
+[org/gnome/shell/keybindings]
+show-screenshot-ui=['Print', '<Super><Shift>s']
+toggle-message-tray=['<Super>m']
+toggle-overview=['<Super>Tab']
+
+[org/gnome/settings-daemon/plugins/media-keys]
+home=['<Super>e']
+control-center=['<Super>i']
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/bogdanov-task-manager/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/bogdanov-task-manager]
+name='Task Manager'
+binding='<Control><Shift>Escape'
+command='/usr/bin/resources'
+
+[org/freedesktop/ibus/panel/emoji]
+hotkey=['<Super>semicolon']
+
+[org/gnome/shell]
+enabled-extensions=['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'just-perfection-desktop@just-perfection', 'arcmenu@arcmenu.com', 'all-in-one-clipboard@NiffirgkcaJ.github.com', 'snapd-search-provider@canonical.com', 'web-search-provider@ubuntu.com']
+
+[org/gnome/shell/extensions/ding]
+show-trash=true
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dash-max-icon-size=24
+show-mounts=false
+
+[org/gnome/shell/extensions/just-perfection]
+activities-button=true
+clock-menu-position=1
+clock-menu-position-offset=20
+dash=true
+panel=true
+show-apps-button=false
+top-panel-position=1
+
+[org/gnome/shell/extensions/arcmenu]
+menu-layout='11'
+eleven-show-frequent-apps=true
+eleven-layout-extra-shortcuts=[{'id': 'org.gnome.Nautilus.desktop', 'icon': 'folder-symbolic'}, {'id': 'org.gnome.Settings.desktop', 'icon': 'org.gnome.Settings-symbolic'}]
+icon-style-buttons='Symbolic'
+icon-style-categories='Full_Color'
+icon-style-shortcuts='Full_Color'
+pinned-apps=[{'id': 'org.gnome.Nautilus.desktop'}, {'id': 'firefox_firefox.desktop'}, {'id': 'org.gnome.Calculator.desktop'}, {'id': 'org.gnome.TextEditor.desktop'}, {'id': 'org.gnome.Settings.desktop'}, {'id': 'snap-store_snap-store.desktop'}]
+hide-overview-on-arcmenu-open=true
+show-activities-button=true
+
+[org/gnome/shell/extensions/all-in-one-clipboard]
+enable-recents-tab=true
+shortcut-open-clipboard=['<Super>v']
+shortcut-open-emoji=['<Super>period']
