@@ -22,6 +22,21 @@ GNOME retains imported modules for the lifetime of the Shell process. Revisions 
 
 The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
 
+## Color icons for Files locations and empty pages
+
+In `~/.config/gtk-4.0/gtk.css`, ask GTK for the regular icon variant in the Nautilus breadcrumb buttons and empty-page artwork. This uses the Win11 icon variants selected by the active light or dark theme. The selectors are scoped to the breadcrumb icons and the empty-page illustration. [Nautilus breadcrumb implementation](https://sources.debian.org/src/nautilus/51.0.1-3/src/nautilus-pathbar.c), [Nautilus empty-page implementation](https://sources.debian.org/src/nautilus/51.0.1-3/src/nautilus-files-view.c)
+
+```css
+/* BEGIN Bogdanov Nautilus location icons */
+.nautilus-window .nautilus-pathbar button.nautilus-path-button image,
+.nautilus-window statuspage image.icon {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Nautilus location icons */
+```
+
+Reopen Files on `trash:///` to check both icons. To roll back, remove the marked block and reopen Files. The previous GTK stylesheet is in `~/.local/state/bogdanov-gnome/nautilus-location-icons.zIBhbB/gtk.css.before`.
+
 ## Step 1. Window control backgrounds
 
 Make standard GTK 4 window controls transparent at rest. The Close button turns red with a white glyph on hover and uses a darker red while pressed. Check apps with custom title bars separately.
