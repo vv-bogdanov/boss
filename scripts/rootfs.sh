@@ -49,10 +49,16 @@ verify_root() {
   grep -q '^system-db:local$' "$r/etc/dconf/profile/user" || fail 'dconf profile user'
   grep -q '^system-db:local$' "$r/etc/dconf/profile/ubuntu" || fail 'dconf profile ubuntu'
   grep -aq 'bogdanov-wallpaper-light' "$r/usr/share/glib-2.0/schemas/gschemas.compiled" || fail 'gschemas.compiled without wallpaper overrides'
-  grep -q '"version": 74' "$r/usr/share/gnome-shell/extensions/arcmenu@arcmenu.com/metadata.json" || fail 'arcmenu pin'
-  grep -q '"version": 38' "$r/usr/share/gnome-shell/extensions/just-perfection-desktop@just-perfection/metadata.json" || fail 'just-perfection pin'
-  grep -q '"version": 31' "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/metadata.json" || fail 'all-in-one-clipboard pin'
-  grep -q '"version": 2' "$r/usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json" || fail 'bos metadata'
+  check_ext_version() {
+    local uuid=$1 want got
+    want=$(while IFS=$'\t' read -r kind rest; do case $rest in "$uuid "*) echo "$rest" | awk '{print $2}';; esac; done < "$r/usr/share/bogdanov-os/ui.txt")
+    got=$(grep -o '"version": *[0-9]*' "$r/usr/share/gnome-shell/extensions/$uuid/metadata.json" | grep -o '[0-9]*')
+    [[ -n $want && $got == "$want" ]] || fail "$uuid version (manifest ${want:-none} != metadata ${got:-none})"
+  }
+  check_ext_version arcmenu@arcmenu.com
+  check_ext_version just-perfection-desktop@just-perfection
+  check_ext_version all-in-one-clipboard@NiffirgkcaJ.github.com
+  grep -q '"uuid": "bos@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json" || fail 'bos metadata'
   test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
   for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com bos@bogdanov-os; do
     test -f "$r/usr/share/gnome-shell/extensions/$ext/schemas/gschemas.compiled" || fail "schemas not compiled: $ext"

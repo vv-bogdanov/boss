@@ -50,6 +50,18 @@ export async function json(file: string, data: unknown): Promise<void> {
   await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
   await rename(tmp, file);
 }
+export function pngDims(buffer: Buffer): [number, number] | null {
+  if (buffer.length < 24 || buffer.toString('latin1', 1, 4) !== 'PNG') return null;
+  return [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
+}
+export function parseKeyValues(text: string): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const line of text.split('\n')) {
+    const match = line.match(/^([A-Z_]+)=(.*)$/);
+    if (match) values[match[1] as string] = (match[2] as string).replace(/^"|"$/g, '');
+  }
+  return values;
+}
 export async function sha256(file: string): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file)) hash.update(chunk);

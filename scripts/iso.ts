@@ -135,7 +135,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   await mkdir(at('output'), { recursive: true });
   await mkdir(at('work'), { recursive: true });
   const marker = at('work', 'poc.json');
-  await json(marker, { name: 'Bogdanov OS PoC', source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'WineHQ Stable (new WoW64), EXE/MSI associations, system name and GRUB; stock GNOME design', roots: await readJson(path.join(customized, 'sources.json')) });
+  await json(marker, { name: 'Bogdanov OS PoC', source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'WineHQ Stable (new WoW64), EXE/MSI associations, COOKBOOK UI (CSS/dconf/extensions/BOS/icons/cursors/wallpapers), BOSS system name and GRUB', roots: await readJson(path.join(customized, 'sources.json')) });
   const temporary = `${builtIso}.part`;
   await rm(temporary, { force: true });
   const mappings = [[path.join(customized, 'casper'), '/casper'], [path.join(customized, 'grub'), '/boot/grub'], [path.join(customized, 'disk-info'), '/.disk/info'], [marker, '/bogdanov-poc.json']];
@@ -192,7 +192,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
     gitCommit = (await run('git', ['rev-parse', 'HEAD'], { capture: true })).trim();
     gitDirty = (await run('git', ['status', '--porcelain'], { capture: true })).trim().length > 0;
   } catch { /* provenance is best-effort outside a git checkout */ }
-  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, gitCommit, gitDirty, rootsSha256: Object.fromEntries(Object.entries(rootsStamp.roots ?? {}).map(([name, meta]) => [name, meta.sha256])), scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
+  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, gitCommit, gitDirty, rootsSha256: Object.fromEntries(Object.entries(rootsStamp.roots ?? {}).map(([name, meta]) => [name, meta.sha256])), scope: 'Bogdanov OS PoC (BOSS): Ubuntu Desktop 26.04.1 LTS + WineHQ + assembled COOKBOOK UI; full MVP acceptance pending' });
   phase('sha256+report');
   const builtStat = await stat(builtIso);
   await writeFile(isoStampFile, JSON.stringify({ key: isoKey, sha256: digest, size: builtStat.size, mtimeMs: builtStat.mtimeMs }));

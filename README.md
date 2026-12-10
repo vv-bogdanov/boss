@@ -2,7 +2,7 @@
 
 Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workflows to GNOME and aims to run compatible Windows apps through Wine.
 
-**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, and minimal Bogdanov OS branding. Desktop design and full MVP acceptance remain later work. Bottles is not used.
+**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. Live and installed-VM prototype acceptance passed (see STEP.md); full MVP acceptance per SPEC §12 remains. Bottles is not used.
 
 ## Quick start
 

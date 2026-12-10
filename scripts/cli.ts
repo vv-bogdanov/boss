@@ -87,6 +87,7 @@ try {
     default: throw new Error(`Unknown command: ${command}`);
   }
 } catch (error) {
-  console.error(`ERROR: ${(error as Error).message}`);
+  if (process.env.DEBUG) console.error(error);
+  else console.error(`ERROR: ${(error as Error).message}`);
   process.exitCode = 1;
 }

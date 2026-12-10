@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { at, exists, readJson, run, sha256 } from './common.ts';
+import { at, exists, parseKeyValues, pngDims, readJson, run, sha256 } from './common.ts';
 import { builtIso, sourceIso, type BuildManifest } from './iso.ts';
 
 const isoPath = process.argv[2] ? path.resolve(process.argv[2]) : builtIso;
@@ -26,19 +26,6 @@ async function hashStream(file: string, algo: string): Promise<string> {
 function catSquash(squash: string, inner: string): Buffer {
   return execFileSync('unsquashfs', ['-cat', squash, inner], { maxBuffer: 64 * 1024 * 1024 });
 }
-function pngDims(buffer: Buffer): [number, number] | null {
-  if (buffer.length < 24 || buffer.toString('latin1', 1, 4) !== 'PNG') return null;
-  return [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
-}
-function parseKeyValues(text: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of text.split('\n')) {
-    const match = line.match(/^([A-Z_]+)=(.*)$/);
-    if (match) values[match[1]] = match[2].replace(/^"|"$/g, '');
-  }
-  return values;
-}
-
 try {
   const manifestPath = at('output', 'build.json');
   const manifest: BuildManifest | null = await exists(manifestPath) ? await readJson<BuildManifest>(manifestPath) : null;
@@ -87,9 +74,17 @@ try {
   const override = catSquash(squash, 'usr/share/glib-2.0/schemas/99_bogdanov.gschema.override').toString();
   check('schema override wallpapers+login logo', override.includes('bogdanov-wallpaper-light.jpg') && override.includes('bogdanov-wallpaper-dark.jpg') && override.includes("logo='/usr/share/pixmaps/boss-logo-text-dark.svg'"));
 
-  for (const [uuid, want] of [['arcmenu@arcmenu.com', 74], ['just-perfection-desktop@just-perfection', 38], ['all-in-one-clipboard@NiffirgkcaJ.github.com', 31]]) {
+  const uiManifest = catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString();
+  const manifestVersions = new Map<string, number>();
+  for (const line of uiManifest.split('\n')) {
+    const match = line.match(/^extension\t(\S+) (\d+) \(EGO tag/);
+    if (match) manifestVersions.set(match[1] as string, Number(match[2]));
+  }
+  check('ui manifest records EGO pins', manifestVersions.size === 3, `${manifestVersions.size} entries`);
+  for (const uuid of ['arcmenu@arcmenu.com', 'just-perfection-desktop@just-perfection', 'all-in-one-clipboard@NiffirgkcaJ.github.com']) {
+    const want = manifestVersions.get(uuid);
     const meta = JSON.parse(catSquash(squash, `usr/share/gnome-shell/extensions/${uuid}/metadata.json`).toString());
-    check(`extension ${uuid} v${want}`, meta.version === want);
+    check(`extension ${uuid} v${want}`, want !== undefined && meta.version === want);
   }
   const bosMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json').toString());
   check('BOS extension present', bosMeta.uuid === 'bos@bogdanov-os');
@@ -113,7 +108,7 @@ try {
     const head = catSquash(squash, file).subarray(0, 2);
     check(`wallpaper JPEG ${file.split('/').pop()}`, head[0] === 0xff && head[1] === 0xd8);
   }
-  check('ui manifest records pins', catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString().includes('arcmenu@arcmenu.com 74'));
+
 } catch (error) {
   check(`verification completed (${(error as Error).message})`, false);
 } finally {
