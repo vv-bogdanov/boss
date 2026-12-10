@@ -51,6 +51,7 @@ try {
     '-extract', '/.disk/info', path.join(tmp, 'disk-info'),
     '-extract', '/boot/grub/grub.cfg', path.join(tmp, 'grub.cfg'),
     '-extract', '/casper/bogdanov-live.squashfs', path.join(tmp, 'bogdanov-live.squashfs'),
+    '-extract', '/casper/initrd', path.join(tmp, 'initrd.img'),
     '-extract', '/md5sum.txt', path.join(tmp, 'md5sum.txt')]);
   await run('xorriso', ['-osirrox', 'on', '-indev', sourceIso,
     '-extract', '/.disk/info', path.join(tmp, 'disk-info-stock')]);
@@ -66,6 +67,16 @@ try {
   const md5sums = await readFile(path.join(tmp, 'md5sum.txt'), 'utf8');
   const md5line = md5sums.split('\n').find(line => line.includes('./casper/bogdanov-live.squashfs'));
   check('md5sum.txt entry for bogdanov-live', !!md5line && await hashStream(squash, 'md5') === md5line.slice(0, 32));
+
+  const initrdOut = path.join(tmp, 'initrd-out');
+  await mkdir(initrdOut, { recursive: true });
+  await run('unmkinitramfs', [path.join(tmp, 'initrd.img'), initrdOut]);
+  const bossPngHash = createHash('sha256').update(catSquash(squash, 'usr/share/pixmaps/boss-logo-text-dark.png')).digest('hex');
+  const initrdWatermark = await readFile(path.join(initrdOut, 'usr/share/pixmaps/ubuntu-logo-text-dark.png'));
+  check('initrd Plymouth watermark is BOSS', createHash('sha256').update(initrdWatermark).digest('hex') === bossPngHash);
+  const fallbackHash = createHash('sha256').update(catSquash(squash, 'usr/share/plymouth/themes/spinner/bgrt-fallback.png')).digest('hex');
+  const initrdFallback = await readFile(path.join(initrdOut, 'usr/share/plymouth/themes/spinner/bgrt-fallback.png'));
+  check('initrd Plymouth fallback is BOSS', createHash('sha256').update(initrdFallback).digest('hex') === fallbackHash);
 
   const osRelease = parseKeyValues(catSquash(squash, 'etc/os-release').toString());
   check('os-release NAME/PRETTY/VERSION', osRelease.NAME === 'Bogdanov OS' && osRelease.PRETTY_NAME === 'Bogdanov OS Suite (BOSS)' && osRelease.VERSION === '26.04.1 LTS (BOSS)');

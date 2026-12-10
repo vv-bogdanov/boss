@@ -90,6 +90,21 @@ while read -r kind leaf; do
   bash /project/scripts/components.sh /work/root
   echo "[timing] root $kind install: $(( $(date +%s) - root_t0 ))s"
   verify_root "$kind"
+  if [[ $kind == bogdanov-live ]]; then
+    # Regenerate the Live initrd so Plymouth picks up the BOSS watermark
+    # and fallback image; the stock casper/initrd has the Ubuntu ones
+    # baked in at image build time. media.py swaps this file in for
+    # casper/initrd during finish.
+    kver=$(ls root/lib/modules | head -1)
+    mount -t proc proc root/proc
+    mount --rbind /dev root/dev
+    mount --rbind /sys root/sys
+    chroot root update-initramfs -c -k "$kver"
+    cp "root/boot/initrd.img-$kver" /work/initrd-boss.img
+    umount -R root/sys
+    umount root/proc
+    umount -R root/dev
+  fi
   umount root/var/lib/apt/lists
   umount root/var/cache/apt/archives
   chroot root apt-get clean

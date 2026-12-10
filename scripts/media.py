@@ -45,6 +45,9 @@ elif sys.argv[1] == 'finish':
     for item in (source / 'casper').iterdir():
         if item.is_dir(): shutil.copytree(item, work / 'casper' / item.name)
         else: shutil.copy2(item, work / 'casper' / item.name)
+    regenerated_initrd = work / 'initrd-boss.img'
+    if regenerated_initrd.is_file():
+        shutil.copy2(regenerated_initrd, work / 'casper' / 'initrd')
     for entry in sources:
         kind = 'bogdanov-' + entry['id']
         original = entry['path']

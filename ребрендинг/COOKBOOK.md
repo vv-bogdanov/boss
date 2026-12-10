@@ -102,7 +102,7 @@ logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
 
 ## Шаг 5. Plymouth: своя тема загрузки
 
-Сейчас на хосте: `default.plymouth` → `bgrt` (приоритет 110), тема bgrt использует `ImageDir=/usr/share/plymouth/themes//spinner`, `UseFirmwareBackground=true` — виден прошивочный логотип железа, а `watermark.png` спиннера — симлинк на Ubuntu-логотип. Пока тема bgrt, наш логотип не показать в принципе.
+Сейчас на хосте: `default.plymouth` → `bgrt` (приоритет 110), тема bgrt использует `ImageDir=/usr/share/plymouth/themes//spinner`, `UseFirmwareBackground=true` — виден прошивочный логотип железа, а `watermark.png` спиннера — симлинк на Ubuntu-логотип. Пока тема bgrt, наш логотип не показать в принципе. Статус 2026-12-10: `watermark.png` (через диверсию `ubuntu-logo-text-dark.png`) и `bgrt-fallback.png` уже BOSS в установленной системе; Live-initrd перегенерируется при билде (`rootfs.sh` для bogdanov-live + подмена в `media.py finish`), чтобы и Live-загрузка показывала BOSS. Полная своя тема с `UseFirmwareBackground=false` — позже.
 
 Своя тема `overlay/usr/share/plymouth/themes/bogdanov/`:
 
@@ -184,13 +184,14 @@ chroot "$target" update-initramfs -u
 
 ## Шаг 8. Иконка дистрибутива (distributor-logo)
 
-Сток: Yaru `places/distributor-logo.png` (все размеры) + `distributor-logo-symbolic.svg`. Файлы Yaru оверрайдом не перезаписать (существуют). Нормальный путь: тема Bogdanov Default наследует Yaru и переопределяет `places/distributor-logo*` у себя — это задача этапа 4 (Interface, PLAN Milestones), вместе с остальной темой. До неё «О системе» закрываем шагом 1–2 (`LOGO=` в pixmaps); если About в VM всё равно покажет Yaru-логотип — зафиксировать как известное ограничение MVP (`ADR-047`) и вернуться на этапе темы.
+Сток: Yaru `places/distributor-logo.png` (все размеры) + `distributor-logo-symbolic.svg`. Файлы Yaru оверрайдом не перезаписать (существуют). Нормальный путь: тема Bogdanov Default наследует Yaru и переопределяет `places/distributor-logo*` у себя — это задача этапа 4 (Interface, PLAN Milestones), вместе с остальной темой. До неё «О системе» закрываем шагом 1–2 (`LOGO=` в pixmaps). Статус 2026-12-10: distributor в Yaru уже заменён прямым overwrite в `ui.sh` (PNG всех размеров генерируются из `distributor-logo.svg`, symbolic — из файла пользователя).
 
 ## Шаг 9. Установщик (Bootstrap/Subiquity)
 
 - Имя: проверить в VM, что установщик показывает «Bogdanov OS» (основание: `NAME` из os-release уже заменён в rootfs). Не проверено — только визуальная приёмка `vm:installer`.
-- `.disk/info` уже наш (шаг 6).
+- `.disk/info` — стоковый байт-в-байт (шаг 6): кастомная первая строка ломает парсер bootstrap, доказано бисекцией 2026-12-10.
 - Картинки и тексты внутри снапа установщика оверрайдом не заменить (read-only squashfs). Форка снапа нет (`ADR-004`). Если вид установщика останется ubuntu-ым — документированное ограничение MVP по `ADR-047`, доработка — отдельной темой после MVP.
+- Эксперимент 2026-12-10: Welcome-логотип живёт в Flutter-ассетах снапа (`assets/welcome/logo-{light,dark}.svg`). Bind-mount поверх них снаружи снапа не виден (snap-confine монтирует squashfs поверх), внутри snap-shell — виден только запущенному оттуда клиенту; сервер и клиент живут в разных mount namespaces. Продуктивно закрепить проверку нельзя без перепаковки снапа (seed-asserts), поэтому вид установщика остаётся стоковым Ubuntu осознанно (документированное ограничение), а имя на десктопе — «Install Bogdanov OS» от os-release.
 - Применение темы после установки — автоматически (`ADR-038`): установленные обои/GDM/Plymouth берутся из той же корневой ФС.
 
 ## Шаг 10. Превью на живом хосте (не продукт!)
