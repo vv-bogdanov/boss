@@ -26,9 +26,13 @@ while IFS= read -r -d '' source; do
     cp -- "$source" "$destination"
   fi
 done < <(find "$script_dir/overlay" -type f -print0)
+phase_t0=$(date +%s)
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
+echo "[timing] apt-get update: $(( $(date +%s) - phase_t0 ))s"
+phase_t0=$(date +%s)
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --install-recommends \
   winehq-stable desktop-file-utils baobab gnome-shell-extension-manager resources librsvg2-bin
+echo "[timing] apt-get install: $(( $(date +%s) - phase_t0 ))s"
 # A local dpkg diversion retains the upstream file and survives base-files updates.
 diversion=$(chroot "$target" dpkg-divert --truename /etc/os-release)
 case $diversion in
@@ -61,7 +65,9 @@ for kind in ('application/vnd.microsoft.portable-executable', 'application/x-ms-
 mime.parent.mkdir(parents=True, exist_ok=True)
 with mime.open('w') as stream: defaults.write(stream)
 PY
+phase_t0=$(date +%s)
 bash "$script_dir/scripts/ui.sh" "$target"
+echo "[timing] ui.sh: $(( $(date +%s) - phase_t0 ))s"
 chroot "$target" update-desktop-database /usr/share/applications
 chroot "$target" dpkg-query -W winehq-stable wine-stable gnome-shell-extension-manager resources baobab > "$target/usr/share/bogdanov-os/packages.txt"
 echo "Bogdanov OS PoC installed in $target; user profiles preserved."

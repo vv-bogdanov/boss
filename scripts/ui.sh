@@ -81,6 +81,7 @@ install_extension() {
   fi
 }
 
+ui_t0=$(date +%s)
 install_extension 'arcmenu@arcmenu.com' 75483 'ef414c90dcb5f2b0c6ccb5f8e59fd9963c584789d3d8d26740ddb731100c4b40'
 install_extension 'just-perfection-desktop@just-perfection' 79677 'ed221318cc0b652d7aabad9dbdebe9f2c4e6e13003b37b601b8c6556fb8294c3'
 install_extension 'all-in-one-clipboard@NiffirgkcaJ.github.com' 75818 '0ea9ce32f02320fc70ac40342b7b361d78dca608b90fa485e0e15f50b928ab23'
@@ -88,6 +89,7 @@ install_extension 'all-in-one-clipboard@NiffirgkcaJ.github.com' 75818 '0ea9ce32f
 fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/LICENSE' \
   "$target/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" \
   '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
+echo "[timing] ui extensions vendoring: $(( $(date +%s) - ui_t0 ))s"
 
 # BOS itself, copied from the single source of truth in extensions/
 # (the dev loader/watcher in scripts/bos-watch.mjs is host-only).
@@ -127,6 +129,7 @@ PY
 # Win11 icon theme (GPL-3, pinned upstream commit; STEP Phase 1).
 # The upstream installer creates Win11 + Win11-dark under
 # /usr/share/icons; COOKBOOK fixups are then applied on top.
+ui_t0=$(date +%s)
 win11_archive="$stage_root/Win11-a5b460a.tar.gz"
 fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371' \
   "$win11_archive" '358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
@@ -243,7 +246,9 @@ for spec in 'Yaru-blue Win11,Yaru Win11 for Ubuntu Blue (light)' \
 done
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11-dark
+echo "[timing] ui icons: $(( $(date +%s) - ui_t0 ))s"
 
+ui_t0=$(date +%s)
 # Text-logo PNGs at build time (187x72, the stock ubuntu-logo-text size;
 # the dark PNG is the Plymouth watermark size for the deferred boot-screen
 # phase). SVG sources arrive via overlay/usr/share/pixmaps/.
@@ -292,6 +297,7 @@ chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
 chroot "$target" rsvg-convert -w 128 -h 128 \
   /usr/share/pixmaps/boss-logo.svg \
   -o /usr/share/plymouth/themes/spinner/bgrt-fallback.png
+echo "[timing] ui logos+distributor+fallback: $(( $(date +%s) - ui_t0 ))s"
 
 # Schema defaults: greeter cursor + Bogdanov wallpapers for the desktop,
 # lock screen and greeter (replacing the stock Ubuntu pictures for new

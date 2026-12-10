@@ -38,7 +38,9 @@ export async function customize(tree, { fresh = false } = {}) {
     return work;
   }
   await rm(stamp, { force: true });
+  const imageStart = Date.now();
   await prepareBuilder();
+  console.log(`[timing] builder image: ${((Date.now() - imageStart) / 1000).toFixed(1)}s`);
   await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
     '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
     'bash', '/project/scripts/rootfs.sh', String(process.getuid()), String(process.getgid())]);

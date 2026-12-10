@@ -82,8 +82,16 @@ export async function build(options = {}) {
 }
 
 async function buildLocked(options) {
+  let phaseStart = Date.now();
+  const phase = label => {
+    const now = Date.now();
+    console.log(`[timing] ${label}: ${((now - phaseStart) / 1000).toFixed(1)}s`);
+    phaseStart = now;
+  };
   const tree = await extract();
+  phase('extract (incl. preload verify)');
   const customized = await customize(tree, options);
+  phase('customize roots');
   await mkdir(at('output'), { recursive: true });
   await mkdir(at('work'), { recursive: true });
   const marker = at('work', 'poc.json');
@@ -112,15 +120,18 @@ async function buildLocked(options) {
   }
   const checksumFile = at('work/md5sum.txt');
   await writeFile(checksumFile, sums.join('\n') + '\n');
+  phase('md5sum refresh');
   mappings.push([checksumFile, '/md5sum.txt']);
   // xorriso's native replay preserves the source's BIOS/UEFI boot equipment.
   await run('xorriso', ['-indev', sourceIso, '-outdev', temporary, '-boot_image', 'any', 'replay', '-compliance', 'iso_9660_level=3', '-volid', 'BOGDANOV_OS_POC', '-rm_r', '/casper', '--', ...mappings.flatMap(([file, dest]) => ['-map', file, dest]), '-commit', '-end']);
+  phase('xorriso write');
   const digest = await sha256(temporary);
   await rename(temporary, builtIso);
   await writeFile(`${builtIso}.sha256`, `${digest}  ${path.basename(builtIso)}\n`);
   const boot = await run('xorriso', ['-indev', builtIso, '-report_el_torito', 'plain', '-report_system_area', 'plain'], { capture: true });
   await writeFile(at('output', 'boot-layout.txt'), boot);
   await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
+  phase('sha256+report');
   console.log(`Built: ${builtIso}\nSHA256 ${digest}`);
   return builtIso;
 }
