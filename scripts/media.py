@@ -69,7 +69,10 @@ elif sys.argv[1] == 'finish':
         # branding text cannot change the live user/hostname.
         if 'hostname=ubuntu' not in text:
             text = text.replace('layerfs-path=bogdanov-live.squashfs', 'layerfs-path=bogdanov-live.squashfs hostname=ubuntu username=ubuntu')
-        text = text.replace('Try or Install Ubuntu', 'Try or Install Bogdanov OS')
+        # Menu entries use the short codename BOSS (user decision
+        # 2026-12-10), like stock entries use the short name Ubuntu.
+        text = text.replace('Try or Install Ubuntu', 'Try or Install BOSS')
+        text = text.replace('Ubuntu (safe graphics)', 'BOSS (safe graphics)')
         cfg.write_text(text)
     # Keep the stock .disk/info verbatim: ubuntu-desktop-bootstrap parses
     # it (flavour/disk-info format) and a custom first line makes the
