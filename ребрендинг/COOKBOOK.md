@@ -42,7 +42,7 @@
 - [ ] Мастер-логотип: SVG (знак отдельно и версия «знак + текст Bogdanov OS» горизонтально), оригинальный арт (`ADR-020`).
 - [ ] `bogdanov-logo.svg` — квадратный знак для `LOGO=` в os-release.
 - [ ] `bogdanov-logo-text.svg` (тёмные глифы для светлого фона) и `bogdanov-logo-text-dark.svg` (белые глифы для тёмного фона) — аналоги пары ubuntu-logo-text/-dark.
-- [ ] Обои 3840×2160 PNG: `bogdanov-wallpaper-light.png`, `bogdanov-wallpaper-dark.png` (стоковые warty — того же размера).
+- [x] Обои: `bogdanov-wallpaper-light.jpg`, `bogdanov-wallpaper-dark.jpg` — 1672×941 JPEG q95, конвертированы из пользовательских PNG (2026-12-10) и уже стоят по умолчанию через schema-override в `ui.sh` (шаг 3).
 - [ ] `watermark.png` для Plymouth: прозрачный PNG белого логотипа с текстом, ориентир — стоковый 187×72 (для hi-dpi лучше в 2–4 раза больше, Plymouth сам масштабирует).
 - [ ] Опционально: кадры спиннера свои (простые точки/дуга), если не переиспользуем стоковые (см. шаг 5, лицензия).
 
@@ -74,15 +74,15 @@ overlay/usr/share/pixmaps/bogdanov-logo-text-dark.svg
 
 ```ini
 [org.gnome.desktop.background:ubuntu]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.png'
-picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.png'
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 
 [org.gnome.desktop.screensaver:ubuntu]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.png'
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
 
 [org.gnome.desktop.background:GNOME-Greeter]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.png'
-picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.png'
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 
 [org.gnome.login-screen]
 logo='/usr/share/pixmaps/bogdanov-logo-text-dark.svg'
@@ -198,9 +198,9 @@ chroot "$target" update-initramfs -u
 Системные поверхности хоста (os-release diversion, Plymouth, GRUB-меню) на рабочем хосте не трогаем: Plymouth/GRUB видны только после ребута, а diversion os-release влияет на инструменты самого хоста. Для «посмотреть, как будет выглядеть» достаточно пользовательского уровня:
 
 ```bash
-gsettings set org.gnome.desktop.background picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.png"
-gsettings set org.gnome.desktop.background picture-uri-dark "file://$PWD/assets/branding/bogdanov-wallpaper-dark.png"
-gsettings set org.gnome.desktop.screensaver picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.png"
+gsettings set org.gnome.desktop.background picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.jpg"
+gsettings set org.gnome.desktop.background picture-uri-dark "file://$PWD/assets/branding/bogdanov-wallpaper-dark.jpg"
+gsettings set org.gnome.desktop.screensaver picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.jpg"
 ```
 
 Откат: `gsettings reset org.gnome.desktop.background picture-uri` (и т.д.). Остальной вид хоста — по корневому [COOKBOOK.md](../COOKBOOK.md) (тема, иконки, BOS через `npm run bos:watch`).

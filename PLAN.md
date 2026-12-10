@@ -166,6 +166,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-10 · Default wallpapers are now the user-provided pair converted to JPEG q95 (`overlay/usr/share/backgrounds/bogdanov-wallpaper-{light,dark}.jpg`, 1672×941) via the `99_bogdanov.gschema.override` schema defaults for desktop, lock screen and greeter, replacing the stock Ubuntu pictures for new users.
 - 2026-12-10 · About presentation is `Bogdanov OS Suite (BOSS)` (PRETTY_NAME); codename decision recorded as ADR-066.
 - 2026-12-10 · OS codename is BOSS (user decision): Live GRUB entries read `Try or Install BOSS` / `BOSS (safe graphics)`, installed-system GRUB_DISTRIBUTOR is `BOSS`, and the os-release display VERSION reads `26.04.1 LTS (BOSS)`; technical identifiers (`VERSION_CODENAME=resolute`, `ID=ubuntu`, stock `.disk/info`) remain unchanged per ADR-021 and the installer parser constraint above.
 - 2026-12-10 · Installer autostart crash root-caused to `.disk/info`: preserve the stock file verbatim in `scripts/media.py` (custom branding text breaks ubuntu-desktop-bootstrap); installer name branding stays with the deferred rebranding work. Panel height (JP `panel-size=48`) and centered ArcMenu (`position-in-panel='Center'`) added to the dconf defaults from the development host.

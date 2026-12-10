@@ -244,14 +244,26 @@ done
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11-dark
 
-# Greeter cursor only for now; wallpaper/GDM-logo keys arrive with the
-# deferred rebranding phase (see ребрендинг/COOKBOOK.md).
+# Schema defaults: greeter cursor + Bogdanov wallpapers for the desktop,
+# lock screen and greeter (replacing the stock Ubuntu pictures for new
+# users). GDM logo key arrives with the deferred rebranding phase.
 schemas="$target/usr/share/glib-2.0/schemas"
 mkdir -p -- "$schemas"
 cat > "$schemas/99_bogdanov.gschema.override" <<'EOF'
 # Bogdanov schema overrides (higher number wins over Ubuntu 10_* defaults).
 [org.gnome.desktop.interface:GNOME-Greeter]
 cursor-theme='yaru-white'
+
+[org.gnome.desktop.background:ubuntu]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
+
+[org.gnome.desktop.screensaver:ubuntu]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+
+[org.gnome.desktop.background:GNOME-Greeter]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 EOF
 chroot "$target" glib-compile-schemas /usr/share/glib-2.0/schemas
 chroot "$target" dconf update
@@ -264,5 +276,6 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
   printf 'extension\tbos@bogdanov-os (repo extensions/bos@bogdanov-os)\n'
   printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
+  printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."
