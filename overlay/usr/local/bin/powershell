@@ -1,0 +1,8 @@
+#!/bin/sh
+# PowerShell wrapper (SPEC §8). PowerShell itself is not preinstalled
+# yet (post-MVP decision 2026-12-10); use pwsh if the user adds it.
+if command -v pwsh >/dev/null 2>&1; then
+    exec pwsh "$@"
+fi
+echo "PowerShell is not installed in this build yet (post-MVP)." >&2
+exit 127

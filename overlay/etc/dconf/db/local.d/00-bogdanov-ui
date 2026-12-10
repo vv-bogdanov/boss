@@ -12,7 +12,8 @@ icon-theme='Yaru-blue'
 accent-color='blue'
 
 [org/gnome/desktop/wm/keybindings]
-panel-run-dialog=['<Alt>F2', '<Super>r']
+# Stock run prompt is replaced by the BOS Run dialog (Super+R / Alt+F2).
+panel-run-dialog=@as []
 switch-applications=@as []
 switch-applications-backward=@as []
 
@@ -32,10 +33,13 @@ binding='<Control><Shift>Escape'
 command='/usr/bin/resources'
 
 [org/freedesktop/ibus/panel/emoji]
-hotkey=['<Super>semicolon']
+# Disabled: Super+. is the single emoji shortcut (All-in-One Clipboard).
+hotkey=@as []
 
 [org/gnome/shell]
 enabled-extensions=['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'just-perfection-desktop@just-perfection', 'arcmenu@arcmenu.com', 'all-in-one-clipboard@NiffirgkcaJ.github.com', 'snapd-search-provider@canonical.com', 'web-search-provider@ubuntu.com', 'bos@bogdanov-os']
+# Dock pins (research/topapps/pinned-apps.md); Help/installer unpinned.
+favorite-apps=['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'org.gnome.Calculator.desktop']
 
 [org/gnome/shell/extensions/ding]
 show-trash=true
@@ -65,11 +69,13 @@ eleven-layout-extra-shortcuts=[{'id': 'org.gnome.Nautilus.desktop', 'icon': 'fol
 icon-style-buttons='Symbolic'
 icon-style-categories='Full_Color'
 icon-style-shortcuts='Full_Color'
-pinned-apps=[{'id': 'org.gnome.Nautilus.desktop'}, {'id': 'firefox_firefox.desktop'}, {'id': 'org.gnome.Calculator.desktop'}, {'id': 'org.gnome.TextEditor.desktop'}, {'id': 'org.gnome.Settings.desktop'}, {'id': 'snap-store_snap-store.desktop'}]
+pinned-apps=[{'id': 'firefox_firefox.desktop'}, {'id': 'org.gnome.Nautilus.desktop'}, {'id': 'libreoffice-writer.desktop'}, {'id': 'libreoffice-calc.desktop'}, {'id': 'libreoffice-impress.desktop'}, {'id': 'org.gnome.TextEditor.desktop'}, {'id': 'org.gnome.Calculator.desktop'}, {'id': 'org.gnome.Ptyxis.desktop'}, {'id': 'net.nokyan.Resources.desktop'}, {'id': 'org.gnome.Loupe.desktop'}, {'id': 'snap-store_snap-store.desktop'}, {'id': 'org.gnome.Settings.desktop'}]
 hide-overview-on-arcmenu-open=true
 show-activities-button=true
 
 [org/gnome/shell/extensions/all-in-one-clipboard]
 enable-recents-tab=true
+default-tab='Emoji'
+remember-last-tab=true
 shortcut-open-clipboard=['<Super>v']
 shortcut-open-emoji=['<Super>period']

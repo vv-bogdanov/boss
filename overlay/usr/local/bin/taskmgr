@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Task Manager equivalent (SPEC §8).
+exec resources "$@"

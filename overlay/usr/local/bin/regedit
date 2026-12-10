@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Registry Editor under Wine (SPEC §8).
+exec wine regedit "$@"

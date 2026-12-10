@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""BOS Run dialog: a standalone Gtk4 window (Windows Run equivalent).
+
+Spawned by the BOS GNOME Shell extension on Super+R / Alt+F2. Runs in
+its own process so the window is modeless and draggable and cannot
+take the shell down. Resolution logic is shared with --self-test:
+
+    bos-run-dialog --self-test "ping 127.0.0.1"
+    -> {"kind": "terminal", "inner": "ping 127.0.0.1; exec \\"$SHELL\\""}
+"""
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+
+RESOURCES_DESKTOP = "net.nokyan.Resources.desktop"
+# Windows console names typed in Run that execute in a terminal;
+# values are the Linux command names.
+TERMINAL_COMMANDS = {
+    "ping": "ping",
+    "tracert": "traceroute",
+    "hostname": "hostname",
+    "whoami": "whoami",
+    "nslookup": "nslookup",
+}
+HISTORY_LIMIT = 26
+
+
+def history_path():
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(data_home, "bos", "run-history")
+
+
+def load_history():
+    try:
+        with open(history_path(), encoding="utf-8") as handle:
+            return [line.rstrip("\n") for line in handle if line.strip()]
+    except OSError:
+        return []
+
+
+def save_history(entries):
+    path = history_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("".join(entry + "\n" for entry in entries[:HISTORY_LIMIT]))
+    except OSError:
+        pass
+
+
+def resolve(text):
+    """Turn Run-dialog input into an execution plan (see module docstring)."""
+    try:
+        argv = shlex.split(text)
+    except ValueError as error:
+        return {"kind": "error", "message": f"Invalid command line: {error}"}
+    if not argv:
+        return {"kind": "error", "message": "Enter a command."}
+    command = argv[0].lower()
+    rest = argv[1:]
+
+    if command == "taskmgr":
+        return {"kind": "app_id", "id": RESOURCES_DESKTOP}
+    if command == "cmd":
+        if rest and rest[0].lower() == "/c":
+            inner = "wine cmd /c"
+            if len(rest) > 1:
+                inner += " " + shlex.join(rest[1:])
+        else:
+            inner = "wine cmd"
+        return {"kind": "terminal", "inner": inner + '; exec "$SHELL"'}
+    if command in ("powershell", "pwsh"):
+        if not shutil.which("pwsh"):
+            return {"kind": "error", "message": "PowerShell is not installed in this build yet."}
+        return {"kind": "terminal", "inner": "pwsh" + (" " + shlex.join(rest) if rest else "") + '; exec "$SHELL"'}
+    if command == "ipconfig":
+        return {"kind": "terminal", "inner": 'ip address; ip route; exec "$SHELL"'}
+    if command in TERMINAL_COMMANDS:
+        inner = shlex.join([TERMINAL_COMMANDS[command]] + rest)
+        return {"kind": "terminal", "inner": inner + '; exec "$SHELL"'}
+
+    expanded = os.path.expanduser(argv[0])
+    if os.path.exists(expanded):
+        if len(argv) == 1:
+            return {"kind": "path", "path": expanded}
+        return {"kind": "commandline", "commandline": text}
+
+    wanted = text.lower()
+    for app in Gio.AppInfo.get_all():
+        app_id = app.get_id() or ""
+        if app_id.lower() == wanted or (app.get_display_name() or "").lower() == wanted \
+                or (app.get_executable() or "").lower() == command:
+            if not rest:
+                return {"kind": "app", "id": app_id, "_app": app}
+            template = (app.get_string("Exec") or "").strip() if hasattr(app, "get_string") else ""
+            import re
+            template = re.sub(r"%[fFuUickds%]", "", template).strip()
+            if template:
+                return {"kind": "commandline", "commandline": template + " " + shlex.join(rest)}
+            return {"kind": "app", "id": app_id, "_app": app}
+
+    if shutil.which(argv[0]):
+        return {"kind": "commandline", "commandline": text}
+    return {"kind": "error", "message": f"Cannot find '{text}'. Check the spelling and try again."}
+
+
+def execute(plan):
+    """Run a resolution plan; return (ok, error_message)."""
+    kind = plan["kind"]
+    try:
+        if kind == "app_id":
+            import gi
+            gi.require_version("GioUnix", "2.0")
+            from gi.repository import GioUnix
+            app = GioUnix.DesktopAppInfo.new(plan["id"])
+            if app is not None:
+                app.launch([], None)
+            else:
+                execute({"kind": "commandline", "commandline": "resources"})
+        elif kind == "app":
+            plan["_app"].launch([], None)
+        elif kind == "path":
+            uri = Gio.File.new_for_path(plan["path"]).get_uri()
+            if not Gio.AppInfo.launch_default_for_uri(uri, None):
+                return False, f"Cannot open '{plan['path']}'."
+        elif kind == "commandline":
+            info = Gio.AppInfo.create_from_commandline(plan["commandline"], None, Gio.AppInfoCreateFlags.NONE)
+            if info is None:
+                return False, f"Cannot run '{plan['commandline']}'."
+            info.launch([], None)
+        elif kind == "terminal":
+            subprocess.Popen(["ptyxis", "--", "bash", "-c", plan["inner"]], start_new_session=True)
+        else:
+            return False, plan.get("message", "Unknown command.")
+    except GLib.Error as error:
+        return False, error.message
+    except OSError as error:
+        return False, str(error)
+    return True, ""
+
+
+# ---------------------------------------------------------------------------
+# GUI (only used without --self-test)
+
+class RunDialog(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Run a Command", modal=False,
+                         resizable=False, default_width=520, default_height=178)
+        self._history = load_history()
+        self._history_index = -1
+        self._draft = ""
+        self._finished = False
+
+        header = Adw.HeaderBar()
+        header.set_show_end_title_buttons(True)
+        header.set_title_widget(Gtk.Label(label="<b>Run a Command</b>", use_markup=True, hexpand=True))
+
+        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                         margin_top=18, margin_bottom=2, margin_start=18, margin_end=18)
+        header.pack_start(Gtk.Image(icon_name="com.devolutions.remotedesktopmanager", pixel_size=24, margin_start=11))
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.append(Gtk.Label(label="Open:", valign=Gtk.Align.CENTER))
+        self._entry = Gtk.Entry(hexpand=True, valign=Gtk.Align.CENTER)
+        self._entry.connect("activate", lambda _entry: self._run())
+        self._entry.connect("notify::text", self._on_entry_text)
+        entry_keys = Gtk.EventControllerKey()
+        entry_keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        entry_keys.connect("key-pressed", self._on_entry_key)
+        self._entry.add_controller(entry_keys)
+        combo = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, hexpand=True)
+        combo.add_css_class("linked")
+        combo.append(self._entry)
+        self._history_button = Gtk.MenuButton(icon_name="pan-down-symbolic", valign=Gtk.Align.CENTER,
+                                              sensitive=bool(self._history))
+        self._history_button.set_popover(self._make_history_popover())
+        combo.append(self._history_button)
+        row.append(combo)
+        layout.append(row)
+
+        self._error = Gtk.Label(label="", visible=False, xalign=0)
+        self._error.add_css_class("error")
+        layout.append(self._error)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, halign=Gtk.Align.END)
+        buttons.set_margin_top(17)
+        buttons.add_css_class("bos-run-actions")
+        # Bottom layout margin is 2px: with the theme's 6px action-area
+        # margin and the window's bottom shadow, the visual inset
+        # below the buttons equals the 34px entry-to-buttons gap
+        # (layout spacing 12px + top margin 22px).
+        ok = Gtk.Button(label=GLib.dgettext("gtk40", "OK"), sensitive=False)
+        ok.add_css_class("suggested-action")
+        self._ok_button = ok
+        ok.connect("clicked", lambda _button: self._run())
+        cancel = Gtk.Button(label=GLib.dgettext("gtk40", "Cancel"))
+        cancel.connect("clicked", lambda _button: self.close())
+        browse = Gtk.Button(label=GLib.dgettext("gtk40", "Browse…"))
+        browse.connect("clicked", lambda _button: self._browse())
+        size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        for button in (ok, cancel, browse):
+            button.set_size_request(-1, 44)
+            size_group.add_widget(button)
+            buttons.append(button)
+        layout.append(buttons)
+
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(header)
+        toolbar.set_content(layout)
+        self.set_content(toolbar)
+        if self._history:
+            self._entry.set_text(self._history[0])
+            self._history_index = 0
+            self._draft = self._history[0]
+        window_keys = Gtk.EventControllerKey()
+        window_keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        window_keys.connect("key-pressed", self._on_window_key)
+        self.add_controller(window_keys)
+
+    def _on_entry_text(self, _entry, *_args):
+        self._error.set_visible(False)
+        self._ok_button.set_sensitive(bool(self._entry.get_text().strip()))
+
+    def _on_window_key(self, _controller, keyval, _keycode, _state):
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return Gdk.EVENT_STOP
+        return Gdk.EVENT_PROPAGATE
+
+    def _on_entry_key(self, _controller, keyval, _keycode, _state):
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return Gdk.EVENT_STOP
+        if keyval == Gdk.KEY_Up:
+            self._history_step(-1)
+            return Gdk.EVENT_STOP
+        if keyval == Gdk.KEY_Down:
+            self._history_step(1)
+            return Gdk.EVENT_STOP
+        return Gdk.EVENT_PROPAGATE
+
+    def _make_history_popover(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for entry in self._history:
+            item_label = Gtk.Label(label=entry, ellipsize=Pango.EllipsizeMode.END, max_width_chars=42, xalign=0, hexpand=True)
+            item = Gtk.Button(child=item_label, hexpand=True, halign=Gtk.Align.FILL)
+            item.add_css_class("flat")
+            item.set_tooltip_text(entry)
+            item.connect("clicked", lambda _button, text=entry: self._pick_history(text))
+            box.append(item)
+        return Gtk.Popover(child=box)
+
+    def _pick_history(self, text):
+        self._entry.set_text(text)
+        self._entry.grab_focus()
+        self._history_button.popdown()
+
+    def _history_step(self, direction):
+        if self._history_index < 0:
+            self._draft = self._entry.get_text()
+        if direction > 0:
+            nxt = min(self._history_index + 1, len(self._history) - 1)
+        else:
+            nxt = self._history_index - 1
+        if nxt < -1 or nxt >= len(self._history):
+            return
+        self._history_index = nxt
+        self._entry.set_text(self._draft if nxt < 0 else self._history[nxt])
+        self._entry.grab_focus()
+
+    def _fail(self, message):
+        self._error.set_text(message)
+        self._error.set_visible(True)
+
+    def _browse(self):
+        chooser = Gtk.FileChooserNative(
+            title=GLib.dgettext("gtk40", "Open"),
+            action=Gtk.FileChooserAction.OPEN,
+            accept_label=GLib.dgettext("gtk40", "_Open"),
+            cancel_label=GLib.dgettext("gtk40", "_Cancel"),
+            transient_for=self,
+            modal=False,
+        )
+
+        def on_response(_dialog, response):
+            if response == Gtk.ResponseType.ACCEPT:
+                chosen = chooser.get_file()
+                if chosen is not None:
+                    self._entry.set_text(chosen.get_path() or chosen.get_uri())
+                    self._entry.grab_focus()
+            chooser.destroy()
+
+        chooser.connect("response", on_response)
+        chooser.show()
+
+    def _run(self):
+        if self._finished:
+            return
+        text = self._entry.get_text().strip()
+        if not text:
+            return
+        plan = resolve(text)
+        if plan["kind"] == "error":
+            self._fail(plan["message"])
+            return
+        ok, message = execute(plan)
+        if not ok:
+            self._fail(message or "Could not run the command.")
+            return
+        self._finished = True
+        save_history([text] + [entry for entry in self._history if entry != text])
+        self.close()
+
+
+class RunApplication(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="org.bogdanov.RunDialog")
+        self._dialog = None
+        provider = Gtk.CssProvider()
+        provider.load_from_string(".bos-run-actions button { border-radius: 999px; }")
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        if self._dialog is None:
+            self._dialog = RunDialog(self)
+            self._dialog.connect("close-request", lambda *_args: setattr(self, "_dialog", None))
+        self._dialog.present()
+        self._dialog._entry.grab_focus()
+        self._dialog._entry.select_region(0, -1)
+
+def main(argv):
+    if len(argv) > 2 and argv[1] == "--self-test":
+        plan = resolve(" ".join(argv[2:]))
+        public = {key: value for key, value in plan.items() if not key.startswith("_")}
+        print(json.dumps(public, ensure_ascii=False))
+        return 0
+    app = RunApplication()
+    return app.run(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

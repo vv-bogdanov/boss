@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Notepad equivalent (SPEC §8).
+exec gnome-text-editor "$@"

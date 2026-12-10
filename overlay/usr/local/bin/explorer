@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows File Explorer equivalent (SPEC §8).
+exec nautilus "$@"

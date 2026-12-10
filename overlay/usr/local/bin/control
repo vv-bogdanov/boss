@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Control Panel equivalent (SPEC §8).
+exec gnome-control-center "$@"

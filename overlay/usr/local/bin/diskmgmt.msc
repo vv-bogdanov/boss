@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Disk Management equivalent (SPEC §8).
+exec gnome-disks "$@"

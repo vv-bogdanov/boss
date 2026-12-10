@@ -1,0 +1,7 @@
+#!/bin/sh
+# Wine CMD in a terminal window (Windows cmd equivalent, SPEC §8).
+if [ "${1:-}" = "/c" ] || [ "${1:-}" = "/C" ]; then
+    shift
+    exec ptyxis -- bash -c 'wine cmd /c "$@"; exec "$SHELL"' _ "$@"
+fi
+exec ptyxis -- bash -c 'wine cmd; exec "$SHELL"'

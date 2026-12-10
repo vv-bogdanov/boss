@@ -1,6 +1,6 @@
 {
   "uuid": "bos@bogdanov-os",
-  "name": "BOS",
+  "name": "BOSS UI",
   "description": "Bogdanov OS Start, system tools, clock, and lock-screen panel integration.",
   "shell-version": [
     "50"

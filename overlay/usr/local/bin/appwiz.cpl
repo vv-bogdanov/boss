@@ -1,0 +1,3 @@
+#!/bin/sh
+# Windows Programs and Features equivalent (SPEC §8).
+exec gnome-control-center applications

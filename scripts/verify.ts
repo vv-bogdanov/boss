@@ -104,6 +104,7 @@ try {
   }
   const bosMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json').toString());
   check('BOS extension present', bosMeta.uuid === 'bos@bogdanov-os');
+  check('BOS run dialog helper present', catSquash(squash, 'usr/libexec/bos-run-dialog').toString().includes('--self-test'));
   check('AIO GPL LICENSE installed', catSquash(squash, 'usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE').toString().includes('GNU GENERAL PUBLIC LICENSE'));
 
   const diverted = catSquash(squash, 'usr/share/pixmaps/ubuntu-logo-text-dark.svg');

@@ -41,6 +41,23 @@ const SYSTEM_TOOLS = [
     'org.gnome.Nautilus.desktop',
 ];
 
+const RUN_KEY = 'run-dialog';
+const RESOURCES_DESKTOP = 'net.nokyan.Resources.desktop';
+// Windows console names typed in Run that run in a terminal window
+// instead of opening a GUI app; values are the Linux command names.
+const TERMINAL_COMMANDS = {
+    'ping': 'ping',
+    'tracert': 'traceroute',
+    'hostname': 'hostname',
+    'whoami': 'whoami',
+    'nslookup': 'nslookup',
+};
+
+// Windows-style Run dialog (BOS replacement for the stock prompt):
+// known wrappers and app names launch GUI apps, console commands open
+// a terminal with the command already running, paths open with the
+// default handler. History dropdown, Browse (portal file chooser),
+// Enter to run, Escape to close.
 export default class BosExtension extends Extension {
     enable({strictDock = false} = {}) {
         this._settings = this.getSettings();
@@ -74,6 +91,17 @@ export default class BosExtension extends Extension {
         Main.wm.addKeybinding(TOOLS_KEY, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
             () => this._toggleTools());
+        Main.wm.addKeybinding(RUN_KEY, this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+            () => this._toggleRunDialog());
+
+        // Raise windows that demand attention instead of showing the
+        // "is ready" notification. Adapted from Grand Theft Focus by
+        // zalckos (AGPL-3; see LICENSE.grand-theft-focus).
+        this._attentionId = global.display.connect('window-demands-attention', (_display, window) => {
+            if (!Main.overview._shown)
+                Main.activateWindow(window);
+        });
 
         this._syncLockPanel();
         this._queueClock();
@@ -81,7 +109,18 @@ export default class BosExtension extends Extension {
     }
 
     disable() {
+        global.display.disconnect(this._attentionId);
+        this._attentionId = null;
+        Main.wm.removeKeybinding(RUN_KEY);
         Main.wm.removeKeybinding(TOOLS_KEY);
+        if (this._runDialogProcess) {
+            try {
+                this._runDialogProcess.force_exit();
+            } catch {
+                // Already exited.
+            }
+            this._runDialogProcess = null;
+        }
         Main.extensionManager.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
@@ -339,6 +378,33 @@ export default class BosExtension extends Extension {
             });
     }
 
+    _toggleRunDialog() {
+        if (this._locked())
+            return;
+        // The dialog is a separate Gtk process (like extension prefs):
+        // a real modeless, draggable window that cannot take the
+        // shell down. See overlay/usr/libexec/bos-run-dialog.
+        // If the dialog is already open, activate its window first:
+        // present() from the helper alone cannot switch workspaces.
+        for (const actor of global.get_window_actors()) {
+            const metaWindow = actor.meta_window;
+            if (metaWindow.get_gtk_application_id() === 'org.bogdanov.RunDialog')
+                Main.activateWindow(metaWindow);
+        }
+        const helper = GLib.find_program_in_path('bos-run-dialog') || '/usr/libexec/bos-run-dialog';
+        try {
+            const process = Gio.Subprocess.new([helper], Gio.SubprocessFlags.NONE);
+            this._runDialogProcess = process;
+            process.wait_async(null, () => {
+                if (this._runDialogProcess === process)
+                    this._runDialogProcess = null;
+            });
+        } catch (error) {
+            this._runDialogProcess = null;
+            console.error('BOS could not start the Run dialog', error);
+        }
+    }
+
     _toggleTools() {
         const menu = this._toolsMenu;
         if (this._locked() || !menu)
@@ -355,7 +421,7 @@ export default class BosExtension extends Extension {
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._addApps(menu, SYSTEM_TOOLS);
         menu.addAction(shellText('Search'), () => Main.overview.show());
-        menu.addAction(shellText('Run a Command'), () => Main.openRunDialog());
+        menu.addAction(shellText('Run a Command'), () => this._toggleRunDialog());
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         const actions = SystemActions.getDefault();

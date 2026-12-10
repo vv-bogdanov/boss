@@ -5,5 +5,9 @@
       <default>['&lt;Super&gt;x']</default>
       <summary>Open the Start system tools menu</summary>
     </key>
+    <key name="run-dialog" type="as">
+      <default>['&lt;Super&gt;r', '&lt;Alt&gt;F2']</default>
+      <summary>Open the BOS Run dialog</summary>
+    </key>
   </schema>
 </schemalist>

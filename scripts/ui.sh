@@ -162,7 +162,7 @@ ui_t0=$(date +%s)
 win11_sha='358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
 # Bump when the fixup/alias logic below changes: the shared tree cache
 # is keyed by tarball SHA plus this version.
-icons_cache_version=1
+icons_cache_version=2
 icons_cache_dir=""
 if [[ -d /work ]]; then
   icons_cache_dir="/work/ui-cache/icons-$win11_sha-v$icons_cache_version"
@@ -187,6 +187,16 @@ chroot "$target" bash -c "cd '${win11_src#$target}' && bash ./install.sh --dest 
 apply_icon_fixups() {
   local theme_dir="$target/usr/share/icons/$1"
   local size
+  # Win11 pan-*.svg files use absolute canvas coordinates without a
+  # viewBox and render blank in GTK's symbolic pipeline (the Nautilus
+  # View Options chevron vanished; verified on the host and in a VM).
+  # Replace the directional arrows with the Yaru versions.
+  local icon
+  for icon in pan-down-symbolic pan-up-symbolic pan-end-symbolic pan-start-symbolic pan-end-symbolic-rtl pan-start-symbolic-rtl; do
+    if [[ -f $target/usr/share/icons/Yaru/scalable/ui/$icon.svg ]]; then
+      cp -- "$target/usr/share/icons/Yaru/scalable/ui/$icon.svg" "$theme_dir/actions/symbolic/$icon.svg"
+    fi
+  done
   for size in 16 22 24; do
     rm -f -- "$theme_dir/places/$size/folder-remote.svg"
     ln -s '../16/network-workgroup.svg' "$theme_dir/places/$size/folder-remote.svg"
@@ -399,5 +409,7 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'
   printf 'distributor\tYaru places/distributor-logo.png generated from distributor-logo.svg (16..256 + @2x), symbolic replaced; Plymouth bgrt-fallback.png from boss-logo.svg (128x128)\n'
   printf 'terminal-palette\tgnome (Ptyxis Profile schema default via 99_bogdanov.gschema.override, overrides Ubuntu 10_* default)\n'
+  printf 'run-dialog\tBOS Super+R/Alt+F2 Windows-style dialog + /usr/local/bin SPEC section 8 wrappers (taskmgr/cmd/explorer/notepad/regedit/control/diskmgmt.msc/appwiz.cpl/powershell stub)\n'
+  printf 'pins\tdock Firefox/Files/Ptyxis/Writer/AppCenter/Calculator; Start 12 per research/topapps/pinned-apps.md; Help unpinned\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."
