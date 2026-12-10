@@ -1,23 +1,23 @@
-import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { at, exists, json, readJson, run, waitFor } from './common.mjs';
-import { checkedBuild } from './iso.mjs';
-import { launch, profileDirectory, running, sameImage } from './vm.mjs';
-import { Qmp } from './qmp.mjs';
+import { at, exists, json, readJson, run, waitFor, type CliOptions } from './common.ts';
+import { checkedBuild } from './iso.ts';
+import { launch, profileDirectory, running, sameImage, type VmState } from './vm.ts';
+import { Qmp } from './qmp.ts';
 
 // Development-only credentials and cloud-init data never enter the product ISO.
 const password = '$6$bogdanov-poc$VVyYxgj4kmcI9SXFTIvNhJHLstYZcOA2y7feLeTlnPRRf1YRElzh/EZH1.umlqnYZ6mdGAbq/aGh54BhK1tTB.';
-export async function desktopVm(options = {}) {
+export async function desktopVm(options: Partial<CliOptions> = {}) {
   const directory = profileDirectory('desktop');
   await mkdir(directory, { recursive: true });
   const lockFile = at('vm/desktop.install.lock');
-  let lock;
+  let lock: FileHandle;
   try { lock = await open(lockFile, 'wx'); }
-  catch (error) { if (error.code === 'EEXIST') throw new Error('Automatic installation is already running (vm/desktop.install.lock).'); throw error; }
+  catch (error) { if ((error as { code?: string }).code === 'EEXIST') throw new Error('Automatic installation is already running (vm/desktop.install.lock).'); throw error; }
   try {
     const image = await checkedBuild();
     const stateFile = path.join(directory, 'state.json');
-    let state = !options.fresh && await exists(stateFile) ? await readJson(stateFile) : null;
+    let state: VmState | null = !options.fresh && await exists(stateFile) ? await readJson<VmState>(stateFile) : null;
     if (options.fresh && await running(directory)) throw new Error('Stop the desktop VM before using --fresh.');
     if (state && !sameImage(state, image)) throw new Error('Saved desktop VM uses another ISO/configuration. Use --fresh to preserve it and start a new installation.');
     if (state?.stage === 'ready') return await launch('desktop');

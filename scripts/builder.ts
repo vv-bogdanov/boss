@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, realpath, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, readJson, root, run, sha256 } from './common.mjs';
+import { at, config, exists, json, readJson, root, run, sha256 } from './common.ts';
+
+export interface RootMeta { sha256: string; size: number; mtimeMs: number }
+export interface RootsStamp { key: string; completedAt?: string; roots?: Record<string, RootMeta> }
 
 export async function prepareBuilder() {
   try { await run('docker', ['info', '--format', '{{.ServerVersion}}'], { capture: true }); }
@@ -12,7 +15,7 @@ export function containerArgs() {
   return ['run', '--rm', '--init', '--cap-add', 'SYS_ADMIN', '--security-opt', 'apparmor=unconfined',
     '--mount', `type=bind,source=${root},target=/project,readonly`];
 }
-export async function customize(tree, { fresh = false } = {}) {
+export async function customize(tree: string, { fresh = false }: { fresh?: boolean } = {}): Promise<string> {
   const work = at('work/rootfs');
   await mkdir(work, { recursive: true });
   const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/components.sh', 'scripts/ui.sh'];
@@ -34,10 +37,11 @@ export async function customize(tree, { fresh = false } = {}) {
   const key = hash.digest('hex');
   const stamp = path.join(work, 'completed.json');
   if (!fresh && await exists(stamp) && await exists(path.join(work, 'casper/install-sources.yaml'))) {
-    const prev = await readJson(stamp).catch(() => null);
-    let rootsOk = prev?.key === key && prev.roots;
-    if (rootsOk) {
-      for (const [name, meta] of Object.entries(prev.roots)) {
+    const prev = await readJson<RootsStamp>(stamp).catch(() => null);
+    const prevRoots = prev?.key === key ? prev.roots : undefined;
+    let rootsOk = Boolean(prevRoots);
+    if (prevRoots) {
+      for (const [name, meta] of Object.entries(prevRoots)) {
         try {
           const st = await stat(path.join(work, 'casper', name));
           if (st.size !== meta.size || st.mtimeMs !== meta.mtimeMs) rootsOk = false;
@@ -56,8 +60,8 @@ export async function customize(tree, { fresh = false } = {}) {
   console.log(`[timing] builder image: ${((Date.now() - imageStart) / 1000).toFixed(1)}s`);
   await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
     '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
-    'bash', '/project/scripts/rootfs.sh', String(process.getuid()), String(process.getgid())]);
-  const roots = {};
+    'bash', '/project/scripts/rootfs.sh', String(process.getuid!()), String(process.getgid!())]);
+  const roots: Record<string, RootMeta> = {};
   for (const entry of await readdir(path.join(work, 'casper'))) {
     if (!/^bogdanov-.*\.squashfs$/.test(entry)) continue;
     const file = path.join(work, 'casper', entry);
@@ -67,7 +71,7 @@ export async function customize(tree, { fresh = false } = {}) {
   await json(stamp, { key, completedAt: new Date().toISOString(), roots });
   return work;
 }
-export async function installComponents(directory) {
+export async function installComponents(directory: string): Promise<void> {
   const target = await realpath(directory);
   if (target === '/' || target === root) throw new Error('Select a separate Ubuntu root filesystem.');
   await prepareBuilder();

@@ -1,25 +1,35 @@
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
-import { waitFor } from './common.mjs';
+import { waitFor } from './common.ts';
+
+interface PendingEntry {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 export class Qmp {
-  constructor(socket) {
+  socket: net.Socket;
+  pending: Map<number, PendingEntry> = new Map();
+  sequence = 0;
+  buffer = '';
+  greeting: unknown;
+  disconnected = false;
+
+  constructor(socket: net.Socket) {
     this.socket = socket;
-    this.pending = new Map();
-    this.sequence = 0;
-    this.buffer = '';
-    socket.on('data', data => this.receive(data));
-    socket.on('error', error => this.fail(error));
+    socket.on('data', (data: Buffer) => this.receive(data));
+    socket.on('error', (error: Error) => this.fail(error));
     socket.on('close', () => this.fail(new Error('QMP disconnected')));
   }
-  receive(data) {
-    this.buffer += data;
+  receive(data: Buffer) {
+    this.buffer += data.toString();
     let end;
     while ((end = this.buffer.indexOf('\n')) >= 0) {
       const line = this.buffer.slice(0, end).trim();
       this.buffer = this.buffer.slice(end + 1);
       if (!line) continue;
-      let msg;
+      let msg: any;
       try { msg = JSON.parse(line); } catch { this.fail(new Error('Invalid QMP JSON')); continue; }
       if (msg.QMP) this.greeting = msg.QMP;
       const entry = this.pending.get(msg.id);
@@ -31,12 +41,12 @@ export class Qmp {
       }
     }
   }
-  fail(error) {
+  fail(error: Error) {
     for (const entry of this.pending.values()) { clearTimeout(entry.timer); entry.reject(error); }
     this.pending.clear();
     this.disconnected = true;
   }
-  static async connect(filename) {
+  static async connect(filename: string): Promise<Qmp> {
     const socket = net.createConnection(filename);
     const qmp = new Qmp(socket);
     try {
@@ -48,22 +58,22 @@ export class Qmp {
       return qmp;
     } catch (error) { socket.destroy(); throw error; }
   }
-  command(execute, args = {}) {
+  command<T = unknown>(execute: string, args: Record<string, unknown> = {}): Promise<T> {
     if (this.disconnected) return Promise.reject(new Error('QMP is not connected'));
     const id = ++this.sequence;
-    return new Promise((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`QMP ${execute} timed out`)); }, 15_000);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
       this.socket.write(JSON.stringify({ execute, arguments: args, id }) + '\r\n');
     });
   }
   close() { this.socket.destroy(); }
-  async screenshot(filename) {
+  async screenshot(filename: string): Promise<{ filename: string; width: number; height: number }> {
     await this.command('screendump', { filename, format: 'png' });
     const bytes = await readFile(filename);
     return { filename, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   }
-  async click(x, y, width, height) {
+  async click(x: number, y: number, width: number, height: number): Promise<void> {
     await this.command('input-send-event', { events: [
       { type: 'abs', data: { axis: 'x', value: Math.round(x * 32767 / width) } },
       { type: 'abs', data: { axis: 'y', value: Math.round(y * 32767 / height) } },
@@ -72,19 +82,19 @@ export class Qmp {
     await new Promise(resolve => setTimeout(resolve, 60));
     await this.command('input-send-event', { events: [{ type: 'btn', data: { button: 'left', down: false } }] });
   }
-  async key(keys) {
+  async key(keys: string): Promise<void> {
     await this.command('human-monitor-command', { 'command-line': `sendkey ${keys} 20` });
     await new Promise(resolve => setTimeout(resolve, 35));
   }
-  async type(text) {
+  async type(text: string): Promise<void> {
     for (const char of text) await this.key(keyFor(char));
   }
 }
 
-export function keyFor(char) {
+export function keyFor(char: string): string {
   if (/^[a-z0-9]$/.test(char)) return char;
   if (/^[A-Z]$/.test(char)) return `shift-${char.toLowerCase()}`;
-  const keys = { ' ': 'spc', '\n': 'ret', '\t': 'tab', '.': 'dot', ',': 'comma', '/': 'slash', '-': 'minus', '_': 'shift-minus', '=': 'equal', '+': 'shift-equal', ':': 'shift-semicolon', ';': 'semicolon', "'": 'apostrophe', '"': 'shift-apostrophe', '\\': 'backslash', '|': 'shift-backslash', '(': 'shift-9', ')': 'shift-0', '[': 'bracket_left', ']': 'bracket_right', '{': 'shift-bracket_left', '}': 'shift-bracket_right', '<': 'shift-comma', '>': 'shift-dot', '!': 'shift-1', '@': 'shift-2', '#': 'shift-3', '$': 'shift-4', '%': 'shift-5', '^': 'shift-6', '&': 'shift-7', '*': 'shift-8', '?': 'shift-slash', '~': 'shift-grave_accent' };
+  const keys: Record<string, string> = { ' ': 'spc', '\n': 'ret', '\t': 'tab', '.': 'dot', ',': 'comma', '/': 'slash', '-': 'minus', '_': 'shift-minus', '=': 'equal', '+': 'shift-equal', ':': 'shift-semicolon', ';': 'semicolon', "'": 'apostrophe', '"': 'shift-apostrophe', '\\': 'backslash', '|': 'shift-backslash', '(': 'shift-9', ')': 'shift-0', '[': 'bracket_left', ']': 'bracket_right', '{': 'shift-bracket_left', '}': 'shift-bracket_right', '<': 'shift-comma', '>': 'shift-dot', '!': 'shift-1', '@': 'shift-2', '#': 'shift-3', '$': 'shift-4', '%': 'shift-5', '^': 'shift-6', '&': 'shift-7', '*': 'shift-8', '?': 'shift-slash', '~': 'shift-grave_accent' };
   if (!keys[char]) throw new Error(`Unsupported test keyboard character: ${JSON.stringify(char)}`);
-  return keys[char];
+  return keys[char] as string;
 }

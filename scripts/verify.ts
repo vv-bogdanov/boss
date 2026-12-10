@@ -6,32 +6,32 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { at, exists, readJson, run, sha256 } from './common.mjs';
-import { builtIso, sourceIso } from './iso.mjs';
+import { at, exists, readJson, run, sha256 } from './common.ts';
+import { builtIso, sourceIso, type BuildManifest } from './iso.ts';
 
 const isoPath = process.argv[2] ? path.resolve(process.argv[2]) : builtIso;
 const tmp = at('work', 'verify-tmp');
 let total = 0;
 let failures = 0;
-function check(name, ok, detail = '') {
+function check(name: string, ok: boolean, detail = ''): void {
   total++;
   if (!ok) failures++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 }
-async function hashStream(file, algo) {
+async function hashStream(file: string, algo: string): Promise<string> {
   const hash = createHash(algo);
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
 }
-function catSquash(squash, inner) {
+function catSquash(squash: string, inner: string): Buffer {
   return execFileSync('unsquashfs', ['-cat', squash, inner], { maxBuffer: 64 * 1024 * 1024 });
 }
-function pngDims(buffer) {
+function pngDims(buffer: Buffer): [number, number] | null {
   if (buffer.length < 24 || buffer.toString('latin1', 1, 4) !== 'PNG') return null;
   return [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
 }
-function parseKeyValues(text) {
-  const values = {};
+function parseKeyValues(text: string): Record<string, string> {
+  const values: Record<string, string> = {};
   for (const line of text.split('\n')) {
     const match = line.match(/^([A-Z_]+)=(.*)$/);
     if (match) values[match[1]] = match[2].replace(/^"|"$/g, '');
@@ -41,7 +41,7 @@ function parseKeyValues(text) {
 
 try {
   const manifestPath = at('output', 'build.json');
-  const manifest = await exists(manifestPath) ? await readJson(manifestPath) : null;
+  const manifest: BuildManifest | null = await exists(manifestPath) ? await readJson<BuildManifest>(manifestPath) : null;
   check('build.json manifest exists', !!manifest);
   if (manifest) {
     const actual = await sha256(isoPath);
@@ -105,7 +105,7 @@ try {
     ['usr/share/pixmaps/boss-logo-text.png', [187, 72]],
     ['usr/share/pixmaps/boss-logo-text-dark.png', [187, 72]],
     ['usr/share/plymouth/themes/spinner/bgrt-fallback.png', [128, 128]],
-  ]) {
+  ] as Array<[string, [number, number]]>) {
     const dims = pngDims(catSquash(squash, file));
     check(`PNG ${file} ${want[0]}x${want[1]}`, dims?.[0] === want[0] && dims?.[1] === want[1], dims ? dims.join('x') : 'bad png');
   }
@@ -115,7 +115,7 @@ try {
   }
   check('ui manifest records pins', catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString().includes('arcmenu@arcmenu.com 74'));
 } catch (error) {
-  check(`verification completed (${error.message})`, false);
+  check(`verification completed (${(error as Error).message})`, false);
 } finally {
   await rm(tmp, { recursive: true, force: true });
 }

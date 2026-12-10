@@ -1,20 +1,34 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, readJson, run, sha256 } from './common.mjs';
-import { customize } from './builder.mjs';
+import { at, config, exists, json, readJson, run, sha256, type CliOptions } from './common.ts';
+import { customize, type RootsStamp } from './builder.ts';
+
+export interface BuildManifest {
+  iso: string;
+  sha256: string;
+  source: string;
+  sourceSha256: string;
+  createdAt: string;
+  size: number;
+  gitCommit?: string;
+  gitDirty?: boolean;
+  rootsSha256?: Record<string, string>;
+  scope?: string;
+  [key: string]: unknown;
+}
 
 export const sourceIso = at('original', config.iso.filename);
 export const builtIso = at('output', 'bogdanov-os-poc-amd64.iso');
 
-export async function download(url, file, expected) {
+export async function download(url: string, file: string, expected?: string): Promise<string> {
   await mkdir(path.dirname(file), { recursive: true });
   const lockFile = `${file}.lock`;
-  let lock;
+  let lock: FileHandle;
   try { lock = await open(lockFile, 'wx'); }
   catch (error) {
-    if (error.code === 'EEXIST') throw new Error(`Download is locked: ${file}; do not run concurrent downloads. Remove ${lockFile} only after confirming no download is running.`);
+    if ((error as { code?: string }).code === 'EEXIST') throw new Error(`Download is locked: ${file}; do not run concurrent downloads. Remove ${lockFile} only after confirming no download is running.`);
     throw error;
   }
   try {
@@ -71,19 +85,19 @@ export async function extract() {
   return tree;
 }
 
-export async function build(options = {}) {
+export async function build(options: Partial<CliOptions> = {}): Promise<string> {
   await mkdir(at('work'), { recursive: true });
   const lockFile = at('work/build.lock');
-  let lock;
+  let lock: FileHandle;
   try { lock = await open(lockFile, 'wx'); }
-  catch (error) { if (error.code === 'EEXIST') throw new Error('A build is already running (work/build.lock).'); throw error; }
+  catch (error) { if ((error as { code?: string }).code === 'EEXIST') throw new Error('A build is already running (work/build.lock).'); throw error; }
   try { return await buildLocked(options); }
   finally { await lock.close(); await rm(lockFile, { force: true }); }
 }
 
-async function buildLocked(options) {
+async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   let phaseStart = Date.now();
-  const phase = label => {
+  const phase = (label: string): void => {
     const now = Date.now();
     console.log(`[timing] ${label}: ${((now - phaseStart) / 1000).toFixed(1)}s`);
     phaseStart = now;
@@ -99,12 +113,12 @@ async function buildLocked(options) {
   // or touched ISO file never matches.
   const isoStampFile = at('work', 'iso-stamp.json');
   const isoKeyHash = createHash('sha256');
-  const rootsStamp = await readJson(path.join(customized, 'completed.json'));
+  const rootsStamp = await readJson<RootsStamp>(path.join(customized, 'completed.json'));
   // completedAt changes on every roots rebuild (incl. --fresh), so a
   // rebuilt-but-equivalent roots set still invalidates the ISO stamp.
   isoKeyHash.update(JSON.stringify(rootsStamp.key));
   isoKeyHash.update(JSON.stringify(rootsStamp.completedAt));
-  for (const tracked of ['scripts/iso.mjs', 'scripts/media.py', 'config.json']) {
+  for (const tracked of ['scripts/iso.ts', 'scripts/media.py', 'config.json']) {
     isoKeyHash.update(tracked);
     isoKeyHash.update(await readFile(at(tracked)));
   }
@@ -135,9 +149,9 @@ async function buildLocked(options) {
   // Rehashing ~20 GB of mapped files every build is wasteful when the
   // customized roots are reused; cache hashes by (path, size, mtimeMs).
   const md5CacheFile = at('work', 'md5cache.json');
-  let md5Cache = {};
-  try { md5Cache = JSON.parse(await readFile(md5CacheFile, 'utf8')); } catch { /* cold cache */ }
-  const refreshedCache = {};
+  let md5Cache: Record<string, { size: number; mtimeMs: number; md5: string }> = {};
+  try { md5Cache = JSON.parse(await readFile(md5CacheFile, 'utf8')) as Record<string, { size: number; mtimeMs: number; md5: string }>; } catch { /* cold cache */ }
+  const refreshedCache: Record<string, { size: number; mtimeMs: number; md5: string }> = {};
   for (const [file, dest] of mappings) {
     const files = (await stat(file)).isDirectory()
       ? (await readdir(file, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)) : [file];

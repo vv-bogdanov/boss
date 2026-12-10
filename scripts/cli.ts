@@ -1,11 +1,11 @@
 import { constants } from 'node:fs';
 import { access, statfs } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, parseArgs, root, run } from './common.mjs';
-import { build, extract, preload } from './iso.mjs';
-import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.mjs';
-import { installComponents } from './builder.mjs';
-import { desktopVm } from './autoinstall.mjs';
+import { at, config, exists, json, parseArgs, root, run } from './common.ts';
+import { build, extract, preload } from './iso.ts';
+import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.ts';
+import { installComponents } from './builder.ts';
+import { desktopVm } from './autoinstall.ts';
 
 const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io'];
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker'];
@@ -17,10 +17,14 @@ async function preflight() {
   const needed = ['docker', 'xorriso', 'mksquashfs', 'unsquashfs', 'python3', 'curl', 'gpgv'];
   const missing = [];
   for (const binary of needed) {
-    const found = (await Promise.all(process.env.PATH.split(path.delimiter).map(dir => access(path.join(dir, binary), constants.X_OK).then(() => true, () => false)))).some(Boolean);
+    const found = (await Promise.all((process.env.PATH ?? '').split(path.delimiter).map(dir => access(path.join(dir, binary), constants.X_OK).then(() => true, () => false)))).some(Boolean);
     if (!found) missing.push(binary);
   }
   if (missing.length) throw new Error(`Missing build tools: ${missing.join(', ')}. Run npm run setup.`);
+  const tscBin = path.join(root, 'node_modules', '.bin', 'tsc');
+  if (!await exists(tscBin)) throw new Error('TypeScript not installed. Run npm ci first (typecheck is part of build preflight).');
+  await run(tscBin, ['--noEmit']);
+  console.log('[preflight] typecheck ok');
   if (!await exists(config.iso.keyring)) throw new Error('Ubuntu signing keyring not found. Run npm run setup.');
   const stats = await statfs(root);
   const free = Number(stats.bavail) * Number(stats.bsize);
@@ -31,7 +35,7 @@ async function doctor() {
   checkNode();
   const missing = [];
   for (const binary of binaries) {
-    const found = (await Promise.all(process.env.PATH.split(path.delimiter).map(dir => access(path.join(dir, binary), constants.X_OK).then(() => true, () => false)))).some(Boolean);
+    const found = (await Promise.all((process.env.PATH ?? '').split(path.delimiter).map(dir => access(path.join(dir, binary), constants.X_OK).then(() => true, () => false)))).some(Boolean);
     if (!found) missing.push(binary);
   }
   if (missing.length) throw new Error(`Missing: ${missing.join(', ')}. Run npm run setup.`);
@@ -83,6 +87,6 @@ try {
     default: throw new Error(`Unknown command: ${command}`);
   }
 } catch (error) {
-  console.error(`ERROR: ${error.message}`);
+  console.error(`ERROR: ${(error as Error).message}`);
   process.exitCode = 1;
 }

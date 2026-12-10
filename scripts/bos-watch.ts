@@ -13,7 +13,7 @@ const installed = join(process.env.XDG_DATA_HOME || join(homedir(), '.local/shar
 const revisions = join(installed, 'bos-revisions');
 const once = process.argv.includes('--once');
 
-function collectFiles() {
+function collectFiles(): Map<string, Buffer> {
     const files = readdirSync(source, {recursive: true, withFileTypes: true})
         .filter(entry => entry.isFile())
         .map(entry => relative(source, join(entry.parentPath, entry.name)))
@@ -23,21 +23,21 @@ function collectFiles() {
     return new Map(files.map(name => [name, readFileSync(join(source, name))]));
 }
 
-function startupFiles(files) {
+function startupFiles(files: Map<string, Buffer>): Map<string, Buffer> {
     return new Map([
         ['extension.js', readFileSync(loader)],
         ...[...files].filter(([name]) => name === 'metadata.json' || name.startsWith('schemas/')),
     ]);
 }
 
-function fingerprint(files) {
+function fingerprint(files: Map<string, Buffer>): string {
     const hash = createHash('sha256');
     for (const [name, bytes] of files)
         hash.update(JSON.stringify([name, bytes.length])).update(bytes);
     return hash.digest('hex');
 }
 
-function writeFiles(directory, files) {
+function writeFiles(directory: string, files: Map<string, Buffer>): void {
     for (const [name, bytes] of files) {
         const target = join(directory, name);
         mkdirSync(dirname(target), {recursive: true});
@@ -45,7 +45,7 @@ function writeFiles(directory, files) {
     }
 }
 
-function installLoader(files) {
+function installLoader(files: Map<string, Buffer>): void {
     const matches = [...files].every(([name, bytes]) => {
         const path = join(installed, name);
         return existsSync(path) && bytes.equals(readFileSync(path));
@@ -76,7 +76,7 @@ function installLoader(files) {
     console.log('Development loader installed. Sign out and back in to load the new entry point.');
 }
 
-function publish(files) {
+function publish(files: Map<string, Buffer>): void {
     const revision = randomUUID();
     const directory = join(revisions, revision);
     writeFiles(directory, files);
@@ -117,6 +117,6 @@ while (!once) {
         }
         observed = next;
     } catch (error) {
-        console.error(`BOS update deferred: ${error.message}`);
+        console.error(`BOS update deferred: ${(error as Error).message}`);
     }
 }

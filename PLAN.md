@@ -4,7 +4,7 @@ Ubuntu Desktop 26.04.1 LTS is pinned as the base. Building and installing it hav
 
 ## Development workflow
 
-A small Node CLI with no npm dependencies delegates system operations to Docker, xorriso, squashfs-tools, and QEMU. `install.sh` configures a target Ubuntu Desktop root filesystem. `build-iso.sh` is a thin entry point to the common build implementation. Node runs on the host only.
+A small TypeScript CLI (zero runtime dependencies; typescript/@types/node are dev-only for `npm run typecheck`, also run in build preflight) delegates system operations to Docker, xorriso, squashfs-tools, and QEMU. `install.sh` configures a target Ubuntu Desktop root filesystem. `build-iso.sh` is a thin entry point to the common build implementation. Node runs on the host only.
 
 | Command | Purpose |
 | --- | --- |
@@ -166,6 +166,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-10 · Node CLI migrated fully to TypeScript (ADR-067): dev-only typescript/@types/node, `npm run typecheck` in build preflight, unit tests for parseArgs/QMP key mapping plus bash syntax checks in `npm test`; builder/chroot shell scripts stay bash (no Node in those environments).
 - 2026-12-10 · Pixmaps logos are the new `boss-logo*.svg` files: os-release `LOGO=boss-logo` and the login-screen logo override point at them, and the 187×72 text PNGs are generated at build time with `rsvg-convert` in `ui.sh`. Because gnome-control-center and the Plymouth watermark hardcode the stock `ubuntu-logo*` paths, those base-files files are additionally dpkg-diverted in `ui.sh` and replaced with the same BOSS content (survives base-files updates); Plymouth theme proper remains deferred, but its `bgrt-fallback.png` (128×128) is already generated from `boss-logo.svg` at build time and the Yaru distributor icon PNGs are generated from `distributor-logo.svg` (symbolic variant replaces the stock file).
 - 2026-12-10 · Default wallpapers are now the user-provided pair converted to JPEG q95 (`overlay/usr/share/backgrounds/bogdanov-wallpaper-{light,dark}.jpg`, 1672×941) via the `99_bogdanov.gschema.override` schema defaults for desktop, lock screen and greeter, replacing the stock Ubuntu pictures for new users.
 - 2026-12-10 · About presentation is `Bogdanov OS Suite (BOSS)` (PRETTY_NAME); codename decision recorded as ADR-066.

@@ -1,15 +1,30 @@
 import { copyFile, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, readJson, run, waitFor } from './common.mjs';
-import { builtIso, checkedBuild, preload, sourceIso } from './iso.mjs';
-import { Qmp } from './qmp.mjs';
+import { at, config, exists, json, readJson, run, waitFor } from './common.ts';
+import { builtIso, checkedBuild, preload, sourceIso } from './iso.ts';
+import { Qmp } from './qmp.ts';
 
-export function profileDirectory(profile) {
+export interface VmState {
+  isoSha256: string;
+  machine: unknown;
+  stage?: string;
+  createdAt?: string;
+  [key: string]: unknown;
+}
+
+export interface LaunchOptions {
+  fresh?: boolean;
+  withIso?: boolean;
+  extraArgs?: string[];
+  [key: string]: unknown;
+}
+
+export function profileDirectory(profile: string): string {
   if (!/^(manual|desktop|theme|tests\/[a-zA-Z0-9_-]+)$/.test(profile)) throw new Error(`Invalid VM profile: ${profile}`);
   return at('vm', profile);
 }
-const socket = directory => path.join(directory, 'qmp.sock');
-export async function running(directory) {
+const socket = (directory: string): string => path.join(directory, 'qmp.sock');
+export async function running(directory: string): Promise<boolean> {
   try {
     const pid = Number((await readFile(path.join(directory, 'qemu.pid'), 'utf8')).trim());
     if (!Number.isSafeInteger(pid) || pid < 2) return false;
@@ -25,11 +40,11 @@ export async function firmware() {
   }
   throw new Error('OVMF UEFI firmware not found. Run npm run setup.');
 }
-export function sameImage(state, image) {
+export function sameImage(state: VmState, image: { sha256: string }): boolean {
   return state.isoSha256 === image.sha256 && JSON.stringify(state.machine) === JSON.stringify(config.vm);
 }
-function escapeQemu(value) { return value.replaceAll(',', ',,'); }
-export function qemuArguments(directory, fw, withIso, isoFile = builtIso) {
+function escapeQemu(value: string): string { return value.replaceAll(',', ',,'); }
+export function qemuArguments(directory: string, fw: { code: string; vars: string }, withIso: boolean, isoFile: string = builtIso): string[] {
   const args = ['-name', `bogdanov-${path.basename(directory)}`, '-machine', 'q35,accel=kvm', '-cpu', 'host', '-smp', String(config.vm.cpus), '-m', String(config.vm.memoryMiB),
     '-drive', `if=pflash,format=raw,readonly=on,file=${escapeQemu(fw.code)}`,
     '-drive', `if=pflash,format=raw,file=${escapeQemu(path.join(directory, 'uefi.fd'))}`,
@@ -48,17 +63,17 @@ export function qemuArguments(directory, fw, withIso, isoFile = builtIso) {
   else args.push('-boot', 'order=c');
   return args;
 }
-export async function launch(profile, { fresh = false, withIso = false, extraArgs = [] } = {}) {
+export async function launch(profile: string, { fresh = false, withIso = false, extraArgs = [] }: LaunchOptions = {}): Promise<{ directory: string; state: VmState; alreadyRunning: boolean }> {
   profileDirectory(profile);
   await mkdir(at('vm'), { recursive: true });
   const lockFile = at('vm', `${profile.replaceAll('/', '-')}.launch.lock`);
   let lock;
   try { lock = await open(lockFile, 'wx'); }
-  catch (error) { if (error.code === 'EEXIST') throw new Error(`VM start is locked: ${lockFile}. Check for another command before removing a stale lock.`); throw error; }
+  catch (error) { if ((error as { code?: string }).code === 'EEXIST') throw new Error(`VM start is locked: ${lockFile}. Check for another command before removing a stale lock.`); throw error; }
   try { return await launchLocked(profile, { fresh, withIso, extraArgs }); }
   finally { await lock.close(); await rm(lockFile, { force: true }); }
 }
-async function launchLocked(profile, { fresh, withIso, extraArgs }) {
+async function launchLocked(profile: string, { fresh, withIso, extraArgs }: Required<LaunchOptions>): Promise<{ directory: string; state: VmState; alreadyRunning: boolean }> {
   const theme = profile === 'theme';
   const image = theme ? config.iso : await checkedBuild();
   const directory = profileDirectory(profile);
@@ -70,8 +85,8 @@ async function launchLocked(profile, { fresh, withIso, extraArgs }) {
     return { directory, state, alreadyRunning: true };
   }
   const stateFile = path.join(directory, 'state.json');
-  let state = !fresh && await exists(stateFile) ? await readJson(stateFile) : null;
-  if (!withIso && (!state || (profile !== 'manual' && !theme && !['installed', 'ready'].includes(state.stage)))) {
+  let state: VmState | null = !fresh && await exists(stateFile) ? await readJson<VmState>(stateFile) : null;
+  if (!withIso && (!state || (profile !== 'manual' && !theme && state.stage !== 'installed' && state.stage !== 'ready'))) {
     throw new Error(`VM ${profile} has no installation to boot. Start it with its installation command.`);
   }
   if (state && !sameImage(state, image)) throw new Error('Saved VM uses a different ISO/configuration. Use --fresh; the old disk will be preserved.');
@@ -104,13 +119,13 @@ async function launchLocked(profile, { fresh, withIso, extraArgs }) {
   console.log(`VM ${profile}: ${image.sha256}\n${directory}`);
   return { directory, state, alreadyRunning: false };
 }
-export async function consoleVm(profile) {
+export async function consoleVm(profile: string): Promise<void> {
   const directory = profileDirectory(profile);
   if (!await running(directory)) throw new Error('VM is not running. Start it first.');
   // The display client is independent of the VM lifetime; reconnecting does not touch its disk.
   await run('remote-viewer', [`spice+unix://${path.join(directory, 'spice.sock')}`]);
 }
-export async function stopVm(profile) {
+export async function stopVm(profile: string): Promise<void> {
   const directory = profileDirectory(profile);
   if (!await running(directory)) return;
   const qmp = await Qmp.connect(socket(directory));
@@ -122,7 +137,7 @@ export async function stopVm(profile) {
     });
   } finally { qmp.close(); }
 }
-export async function shellVm(profile) {
+export async function shellVm(profile: string): Promise<void> {
   const directory = profileDirectory(profile);
   const qmp = await Qmp.connect(socket(directory));
   try { await qmp.key('ctrl-alt-t'); } finally { qmp.close(); }

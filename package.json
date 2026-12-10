@@ -7,20 +7,25 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "bos:watch": "node scripts/bos-watch.mjs",
-    "setup": "node scripts/cli.mjs setup",
-    "doctor": "node scripts/cli.mjs doctor",
-    "preload": "node scripts/cli.mjs preload",
-    "extract": "node scripts/cli.mjs extract",
-    "components:install": "node scripts/cli.mjs components:install",
-    "build": "node scripts/cli.mjs build",
-    "vm:installer": "node scripts/cli.mjs vm:installer",
-    "vm:desktop": "node scripts/cli.mjs vm:desktop",
-    "vm:start": "node scripts/cli.mjs vm:start",
-    "vm:console": "node scripts/cli.mjs vm:console",
-    "vm:shell": "node scripts/cli.mjs vm:shell",
-    "vm:stop": "node scripts/cli.mjs vm:stop",
-    "test": "node --test tests/*.test.mjs",
-    "verify": "node scripts/verify.mjs"
+    "bos:watch": "node scripts/bos-watch.ts",
+    "setup": "node scripts/cli.ts setup",
+    "doctor": "node scripts/cli.ts doctor",
+    "preload": "node scripts/cli.ts preload",
+    "extract": "node scripts/cli.ts extract",
+    "components:install": "node scripts/cli.ts components:install",
+    "build": "node scripts/cli.ts build",
+    "vm:installer": "node scripts/cli.ts vm:installer",
+    "vm:desktop": "node scripts/cli.ts vm:desktop",
+    "vm:start": "node scripts/cli.ts vm:start",
+    "vm:console": "node scripts/cli.ts vm:console",
+    "vm:shell": "node scripts/cli.ts vm:shell",
+    "vm:stop": "node scripts/cli.ts vm:stop",
+    "test": "node --test tests/*.test.ts",
+    "verify": "node scripts/verify.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
   }
 }

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const desktop = await readFile(new URL('../overlay/usr/share/applications/bogdanov-wine.desktop', import.meta.url), 'utf8');
-const command = desktop.match(/^Exec=(.+)$/m)[1].split(/\s+/);
+const command = desktop.match(/^Exec=(.+)$/m)![1].split(/\s+/);
 
 for (const extension of ['exe', 'msi']) {
   test(`${extension.toUpperCase()} is forwarded to Wine (probe)`, async t => {
