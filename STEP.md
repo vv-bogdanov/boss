@@ -2,6 +2,45 @@
 
 > **Статус: выполнен 2026-12-09/10** (фазы 0–7, все гейты пройдены в Live и установленной VM). Документ сохранён как история плана прототипа; дальнейшие доработки ведите через PLAN.md.
 
+## Активный backlog: приёмка MVP, шорткаты, Files, прибивка (2026-12-10)
+
+Ручная установка в VM пройдена пользователем. Ниже — обратная связь по физической проверке и план прибивки; тело документа после этого раздела — завершённая история PoC.
+
+### Files: пропал шеврон View Options
+
+- Симптом (хост и целевая система): у переключателя вида грид/список нет кнопки-шеврона View Options, хотя в шаблоне Nautilus 50.2.2 она есть (`AdwSplitButton` с dropdown-подсказкой «View Options», меню зума/сортировки).
+- Проверено: в `~/.config/gtk-4.0/gtk.css` (хост) и в skel-оверлее правила, скрывающего splitbutton, нет. Кандидаты: тема Yaru-blue, адаптивная ширина хедера, иконка стрелки.
+- Разбор 2026-12-10 (VM, хост не трогали тестовыми темами после первого запуска): шеврон виден только с иконками Adwaita; с цепочкой Yaru-blue→Win11 пропадает при любой GTK-теме. Lookup иконки файл находит, но сам Win11 SVG рендерится пустым. Фикс и подтверждение пользователем — в «Решениях пользователя» ниже.
+
+### Шорткаты: обратная связь пользователя
+
+Остальные сочетания работают. Открыто:
+
+1. **Свёрнутое приложение не поднимается, а показывает «"Home" is ready»** (клик по ссылке в другой программе, например Chrome). Это GNOME focus-stealing prevention: Mutter отклоняет активацию уже существующего окна без валидного XDG-activation токена и Shell показывает уведомление (блог shell-dev 2024-09-20). Новые окна в режиме `focus-new-windows='smart'` (дефолт) фокус получают, существующие — нет. Варианты: а) оставить сток; б) запинить расширение **Grand Theft Focus** (EGO 5410, v12 поддерживает Shell 50 — снимает уведомление и фокусирует окно; лицензия/пин проверяются по ADR-014 перед включением); в) свой фикс в BOS позже. `focus-new-windows='strict'` — наоборот, ухудшит.
+2. **Super+R: «Запуск» не находит taskmgr.** Причина: обёрток SPEC §8 в PATH нет, есть только прямой `custom-keybinding` на `/usr/bin/resources`. Обсуждается запуск оттуда же команд типа `ping` с терминалом (как Win+R → cmd): варианты — А) PATH-обёртки (`taskmgr`, `cmd`, `powershell`, `explorer`, `notepad`, `control`, `diskmgmt.msc`, `appwiz.cpl` + терминальные врапперы вида «открыть Ptyxis и выполнить команду», чтобы `ping 8.8.8.8` из Run работал); Б) собственный Run-диалог в BOS в стиле Windows; В) только починить taskmgr. Рекомендуется А (KISS, соответствует SPEC §8), Б — отдельным решением позже.
+3. **Super+. открывает AIO на вкладке Recently Used (пусто).** В расширении есть `default-tab` (дефолт `Recently Used`) и `remember-last-tab=true`. Варианты: а) `default-tab='Emoji'` + `remember-last-tab=false` (Super+V при этом по-прежнему открывает Clipboard своим шорткатом); б) полностью отключить вкладку Recents (`enable-recents-tab=false`) — ближе к Windows Win+V; в) оставить сток.
+4. **Super+; не работает.** Это второй эмодзи-путь (IBus, наш оверлейный биндинг), в Windows эквивалент — Win+. (символы). Предложение: убрать биндинг Super+; и оставить единственный эмодзи-путь Super+. (AIO).
+5. **Help закреплён в доке.** Источник — стоковые favorites Ubuntu (`10_ubuntu-settings.gschema.override` включает `org.gnome.Yelp.desktop`); на хосте пользователя Help в favorites нет (проверено). Исследование закреплений и предложение по док/Start-пинам: [research/topapps/pinned-apps.md](research/topapps/pinned-apps.md) — док: Firefox, Files, Ptyxis, LibreOffice Writer, App Center, Calculator; Start: + Calc/Impress/Text Editor/Resources/Loupe/Settings; Help, установщик, Evolution, Rhythmbox снять с пинов. Реализация после решения: системный `favorite-apps` в dconf-оверлее + ArcMenu `pinned-apps`.
+6. **PowerShell предустанавливать?** Замерено 2026-12-10: актуальный `powershell_7.7.1-1.deb` — 56 635 038 байт (~54 МиБ), Installed-Size 180 636 КиБ (~176 МиБ), зависимости базовые (libc6/libssl/libicu… из Ubuntu). Рост ISO по трём squashfs будет меньше суммы из-за сжатия. Варианты: а) Microsoft-репозиторий (обновления по apt; нужно исключение из ADR-006 по образцу WineHQ); б) запиненный .deb с GitHub релиза в билде (SHA-256; автообновлений нет); в) отложить после MVP, враппер `powershell` пока заглушка. Нужен для SPEC §8; без него враппер мёртв.
+
+### План прибивки структуры (предложение)
+
+- **P0 — корректность доков:** `PLAN.md:3` («building/installing yet to be verified» — неверно), `PLAN.md:92` («Wine is not yet part of the product ISO» — неверно, `install.sh:34`), `PLAN.md:24` ссылка на несуществующий `scripts/cli.mjs`, в `rebranding/COOKBOOK.md` ссылки на `scripts/iso.mjs` → `iso.ts` с актуальными строками. Один коммит.
+- **P1 — релизное переименование PoC:** `scripts/iso.ts` (имя ISO, volid `BOGDANOV_OS_POC`, маркер `/bogdanov-poc.json`), `overlay/usr/share/bogdanov-os/poc.txt`, эхо в `install.sh:73`, докстрока `scripts/media.py`, гейт volid в `scripts/verify.ts`, dev-hostname `bogdanov-poc` в `scripts/autoinstall.ts`. Нужна схема версий — отдельным решением перед правкой.
+- **P2 — документы:** два COOKBOOK не переезжать (перекрёстные ссылки в шапках), `STEP.md` не архивировать в отдельную папку до релизного переименования; `rebranding/COOKBOOK.md` перевести на английский при следующем содержательном заходе, `STEP.md` заморозить как историю.
+- **Локально (без коммитов):** удалить `output/iso-test.json` и `smoke-report.json` (7 дек), экспериментальные VM `vm/tests/flavor` и `vm/tests/gnomepalette*` после проверок.
+
+### Решения пользователя (2026-12-10) и статус
+
+- **Files шеврон — решено и починено.** В VM изоляцией установлено: при иконках Adwaita шеврон виден при любой GTK-теме, при цепочке Yaru-blue→Win11 пропадает. Причина — Win11 `pan-down-symbolic.svg` (абсолютные координаты без viewBox) пусто рендерится в символическом пайплайне GTK. Хост: файл заменён на Yaru-версию (бэкап `*.before-bogdanov`), кэш Win11/Win11-dark обновлён, Files перезапущен — пользователь подтвердил: шеврон появился. BOSS: тот же фикс в `apply_icon_fixups()` (`ui.sh`, все pan-стрелки, кэш иконок v2).
+- **Super+R:** диалог — отдельный Gtk-процесс `overlay/usr/libexec/bos-run-dialog` (python3+Gtk4/Adw, как prefs расширений; окно в процессе Shell дважды роняло сессию, а Gtk4/Wayland не даёт клиенту двигать окна — окно появляется по центру от композитора, это принято). BOS по Super+R/Alt+F2 только спавнит хелпер и активирует его окно (включая смену воркспейса), повторный Super+R фокусирует поле. Хелпер: открыть по Enter, Esc закрывает, taskmgr→Resources, cmd→Wine CMD в терминале, ping/tracert/hostname/whoami/nslookup/ipconfig→терминал с командой, поиск по приложениям и PATH, пути→дефолтный обработчик, Browse через FileChooserNative, история до 26 команд (как слоты a–z в Windows) в `~/.local/share/bos/run-history`, при открытии подставлена последняя команда с полным выделением, вниз — предыдущие, вверх — следующие, длинные записи в выпадашке обрезаются эллипсисом. PATH-обёртки SPEC §8 также добавлены в `/usr/local/bin` для шеллов. Проверен на хосте (прямой запуск и через BOS); ISO-гейты — пересборкой перед коммитом.
+- **AIO:** `default-tab='Emoji'`, `remember-last-tab=true` (первый раз — Emoji, дальше запоминает выбранную вкладку).
+- **Super+;:** убрать. IBus-эмодзи в BOSS отключён (`hotkey=@as []`), единственный путь — Super+. (AIO).
+- **PowerShell:** отложить после MVP. Враппер `powershell` в `/usr/local/bin` и ветка в Run-диалоге сообщают «not installed yet»; предустановка — отдельной темой (54 МиБ/176 МиБ, репозиторий Microsoft = исключение из ADR-006).
+- **«is ready»:** логика Grand Theft Focus (15 строк: `window-demands-attention` → `Main.activateWindow`) поглощена в BOS с атрибуцией и AGPL-текстом `LICENSE.grand-theft-focus` в каталоге расширения; внешний пин EGO в сборку не попал (откачен до первой поставки), лишней зависимости нет.
+- **Пины:** предложение из `research/topapps/pinned-apps.md` утверждено: dock 6 (Firefox/Files/Ptyxis/Writer/App Center/Calculator), Start 12, Help снят. Реализовано системными dconf-дефолтами `favorite-apps` + ArcMenu `pinned-apps`.
+- P1-схема версий/переименование PoC-артефактов — ещё не решено, в план прибивки выше.
+
 Цель: один `npm run build` собирает Live ISO, у которого рабочий стол сразу выглядит и ведёт себя как настроенный dev-хост по [COOKBOOK.md](COOKBOOK.md) (внешний вид GNOME, расширения, шорткаты, иконки, курсоры). Проверяем сначала в Live-VM (`vm:installer`), затем тот же набор у установленного пользователя (`vm:desktop`).
 
 Ребрендинг (названия сверх существующего PoC-минимума, логотипы, обои, Plymouth, GDM) **не** входит в этот план — он в [rebranding/COOKBOOK.md](rebranding/COOKBOOK.md), делаем позже.
