@@ -22,24 +22,53 @@ trap 'rm -rf -- "$stage_root"' EXIT
 
 # Download a pinned file and verify its SHA-256 (python3 stdlib only;
 # the builder container has python3 but no curl). Retries cover
-# transient mirror/network failures.
+# transient mirror/network failures. An optional fourth argument names
+# a shared cache file under work/ui-cache (same download reused across
+# the three customized roots and across builds; a hash mismatch always
+# falls back to a fresh download).
 fetch() {
-  python3 - "$1" "$2" "$3" <<'PY'
+  local cache_file=""
+  if [[ -n ${4:-} ]]; then
+    if [[ -d /work ]]; then
+      cache_file="/work/ui-cache/$4"
+    elif [[ -d $repo_dir/work/ui-cache ]]; then
+      cache_file="$repo_dir/work/ui-cache/$4"
+    fi
+  fi
+  python3 - "$1" "$2" "$3" "$cache_file" <<'PY'
 import hashlib, sys, time, urllib.request
-url, dest, want = sys.argv[1:4]
-for attempt in range(3):
-    try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'BogdanovOS-builder'})
-        with urllib.request.urlopen(req, timeout=180) as response:
-            data = response.read()
-        break
-    except Exception as error:
-        if attempt == 2:
-            raise SystemExit(f'fetch failed for {url}: {error}')
-        time.sleep(5 * (attempt + 1))
-got = hashlib.sha256(data).hexdigest()
-if got != want:
-    raise SystemExit(f'sha256 mismatch for {url}: {got} != {want}')
+from pathlib import Path
+url, dest, want, cache_file = sys.argv[1:5]
+data = None
+if cache_file and Path(cache_file).is_file():
+    cached = Path(cache_file).read_bytes()
+    if hashlib.sha256(cached).hexdigest() == want:
+        data = cached
+    else:
+        print(f'cache stale for {url}, re-downloading', file=sys.stderr)
+if data is None:
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'BogdanovOS-builder'})
+            with urllib.request.urlopen(req, timeout=180) as response:
+                data = response.read()
+            break
+        except Exception as error:
+            if attempt == 2:
+                raise SystemExit(f'fetch failed for {url}: {error}')
+            time.sleep(5 * (attempt + 1))
+    got = hashlib.sha256(data).hexdigest()
+    if got != want:
+        raise SystemExit(f'sha256 mismatch for {url}: {got} != {want}')
+    if cache_file:
+        try:
+            cache_path = Path(cache_file)
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_path.with_suffix(cache_path.suffix + '.part')
+            tmp.write_bytes(data)
+            tmp.replace(cache_path)
+        except OSError as error:
+            print(f'cache write skipped for {url}: {error}', file=sys.stderr)
 with open(dest, 'wb') as out:
     out.write(data)
 PY
@@ -72,7 +101,7 @@ install_extension() {
   local dest="$target/usr/share/gnome-shell/extensions/$uuid"
   local archive="$stage_root/$uuid.zip"
   mkdir -p -- "$(dirname -- "$archive")"
-  fetch "https://extensions.gnome.org/download-extension/$uuid.shell-extension.zip?version_tag=$tag" "$archive" "$sha"
+  fetch "https://extensions.gnome.org/download-extension/$uuid.shell-extension.zip?version_tag=$tag" "$archive" "$sha" "$uuid.zip"
   rm -rf -- "$dest"
   unpack_zip "$archive" "$dest"
   rm -f -- "$archive"
@@ -88,7 +117,7 @@ install_extension 'all-in-one-clipboard@NiffirgkcaJ.github.com' 75818 '0ea9ce32f
 # The AIO EGO zip ships no LICENSE; install the pinned upstream GPL-3 text.
 fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/LICENSE' \
   "$target/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" \
-  '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
+  '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986' 'all-in-one-clipboard-LICENSE.txt'
 echo "[timing] ui extensions vendoring: $(( $(date +%s) - ui_t0 ))s"
 
 # BOS itself, copied from the single source of truth in extensions/
@@ -132,7 +161,7 @@ PY
 ui_t0=$(date +%s)
 win11_archive="$stage_root/Win11-a5b460a.tar.gz"
 fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371' \
-  "$win11_archive" '358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
+  "$win11_archive" '358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a' 'Win11-a5b460a.tar.gz'
 unpack_tar "$win11_archive" "$stage_root/win11"
 rm -f -- "$win11_archive"
 win11_src=$(echo "$stage_root"/win11/Win11-icon-theme-*)

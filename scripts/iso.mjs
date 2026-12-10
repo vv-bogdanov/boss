@@ -106,6 +106,12 @@ async function buildLocked(options) {
     const name = line.slice(34).replace(/^\.\//, '/');
     return line && name !== '/md5sum.txt' && !mappings.some(([, dest]) => name === dest || name.startsWith(dest + '/'));
   });
+  // Rehashing ~20 GB of mapped files every build is wasteful when the
+  // customized roots are reused; cache hashes by (path, size, mtimeMs).
+  const md5CacheFile = at('work', 'md5cache.json');
+  let md5Cache = {};
+  try { md5Cache = JSON.parse(await readFile(md5CacheFile, 'utf8')); } catch { /* cold cache */ }
+  const refreshedCache = {};
   for (const [file, dest] of mappings) {
     const files = (await stat(file)).isDirectory()
       ? (await readdir(file, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)) : [file];
@@ -113,11 +119,21 @@ async function buildLocked(options) {
       const name = `${dest}${current === file ? '' : '/' + path.relative(file, current)}`;
       // Keep upstream omissions for boot images patched by xorriso replay.
       if (dest === '/boot/grub' && !checksummed.has(name)) continue;
-      const md5 = createHash('md5');
-      for await (const chunk of createReadStream(current)) md5.update(chunk);
-      sums.push(`${md5.digest('hex')}  .${name}`);
+      const st = await stat(current);
+      const cached = md5Cache[current];
+      let md5;
+      if (cached && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
+        md5 = cached.md5;
+      } else {
+        const hash = createHash('md5');
+        for await (const chunk of createReadStream(current)) hash.update(chunk);
+        md5 = hash.digest('hex');
+      }
+      refreshedCache[current] = { size: st.size, mtimeMs: st.mtimeMs, md5 };
+      sums.push(`${md5}  .${name}`);
     }
   }
+  await writeFile(md5CacheFile, JSON.stringify(refreshedCache));
   const checksumFile = at('work/md5sum.txt');
   await writeFile(checksumFile, sums.join('\n') + '\n');
   phase('md5sum refresh');
