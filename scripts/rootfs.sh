@@ -34,6 +34,40 @@ else
   echo "[timing] unsquash layers: $(( $(date +%s) - stage_t0 ))s"
 fi
 
+# Post-install gate: fail this root before it is compressed/packed
+# into the ISO if the customization did not land as intended.
+verify_root() {
+  local kind=$1 r=/work/root
+  fail() { echo "[verify] FAIL root $kind: $1" >&2; exit 1; }
+  grep -q '^NAME="Bogdanov OS"$' "$r/etc/os-release" || fail 'os-release NAME'
+  grep -q '^PRETTY_NAME="Bogdanov OS Suite (BOSS)"$' "$r/etc/os-release" || fail 'os-release PRETTY_NAME'
+  grep -q '^VERSION="26.04.1 LTS (BOSS)"$' "$r/etc/os-release" || fail 'os-release VERSION codename'
+  grep -q '^VERSION_CODENAME=resolute$' "$r/etc/os-release" || fail 'os-release VERSION_CODENAME'
+  grep -q '^ID=ubuntu$' "$r/etc/os-release" || fail 'os-release ID'
+  grep -q '^LOGO="boss-logo"$' "$r/etc/os-release" || fail 'os-release LOGO'
+  test -f "$r/etc/dconf/db/local" || fail 'dconf local db not compiled'
+  grep -q '^system-db:local$' "$r/etc/dconf/profile/user" || fail 'dconf profile user'
+  grep -q '^system-db:local$' "$r/etc/dconf/profile/ubuntu" || fail 'dconf profile ubuntu'
+  grep -aq 'bogdanov-wallpaper-light' "$r/usr/share/glib-2.0/schemas/gschemas.compiled" || fail 'gschemas.compiled without wallpaper overrides'
+  grep -q '"version": 74' "$r/usr/share/gnome-shell/extensions/arcmenu@arcmenu.com/metadata.json" || fail 'arcmenu pin'
+  grep -q '"version": 38' "$r/usr/share/gnome-shell/extensions/just-perfection-desktop@just-perfection/metadata.json" || fail 'just-perfection pin'
+  grep -q '"version": 31' "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/metadata.json" || fail 'all-in-one-clipboard pin'
+  grep -q '"version": 2' "$r/usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json" || fail 'bos metadata'
+  test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
+  for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com bos@bogdanov-os; do
+    test -f "$r/usr/share/gnome-shell/extensions/$ext/schemas/gschemas.compiled" || fail "schemas not compiled: $ext"
+  done
+  test -e "$r/usr/share/icons/yaru-white/cursors/default" || fail 'cursor symlink'
+  test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-light.jpg" || fail 'wallpaper light'
+  test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-dark.jpg" || fail 'wallpaper dark'
+  grep -q 'boss-logo-text-dark.svg' "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'login-screen logo override'
+  grep -q 'ubuntu-logo-text-dark.svg' "$r/var/lib/dpkg/diversions" || fail 'pixmaps diversion'
+  grep -q '^winehq-stable' "$r/usr/share/bogdanov-os/packages.txt" || fail 'packages manifest'
+  test ! -e "$r/usr/sbin/policy-rc.d" || fail 'policy-rc.d leftover'
+  test ! -e "$r/var/tmp/bogdanov-ui" || fail 'staging leftover'
+  echo "[verify] root $kind OK"
+}
+
 while read -r kind leaf; do
   mkdir -p upper overlay-work
   lower=''
@@ -49,6 +83,7 @@ while read -r kind leaf; do
   root_t0=$(date +%s)
   bash /project/scripts/components.sh /work/root
   echo "[timing] root $kind install: $(( $(date +%s) - root_t0 ))s"
+  verify_root "$kind"
   umount root/var/lib/apt/lists
   umount root/var/cache/apt/archives
   chroot root apt-get clean

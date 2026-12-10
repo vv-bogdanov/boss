@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
-import { access } from 'node:fs/promises';
+import { access, statfs } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, parseArgs, run } from './common.mjs';
+import { at, config, exists, json, parseArgs, root, run } from './common.mjs';
 import { build, extract, preload } from './iso.mjs';
 import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.mjs';
 import { installComponents } from './builder.mjs';
@@ -11,6 +11,21 @@ const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spi
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker'];
 function checkNode() {
   if (Number(process.versions.node.split('.')[0]) !== 24) throw new Error('Use the project Node version: nvm use');
+}
+async function preflight() {
+  checkNode();
+  const needed = ['docker', 'xorriso', 'mksquashfs', 'unsquashfs', 'python3', 'curl', 'gpgv'];
+  const missing = [];
+  for (const binary of needed) {
+    const found = (await Promise.all(process.env.PATH.split(path.delimiter).map(dir => access(path.join(dir, binary), constants.X_OK).then(() => true, () => false)))).some(Boolean);
+    if (!found) missing.push(binary);
+  }
+  if (missing.length) throw new Error(`Missing build tools: ${missing.join(', ')}. Run npm run setup.`);
+  if (!await exists(config.iso.keyring)) throw new Error('Ubuntu signing keyring not found. Run npm run setup.');
+  const stats = await statfs(root);
+  const free = Number(stats.bavail) * Number(stats.bsize);
+  if (free < 50e9) throw new Error(`Only ${(free / 1e9).toFixed(1)} GB free in the repository filesystem; the build needs ~50 GB for work/ and output/.`);
+  console.log(`[preflight] tools ok, ${Math.round(free / 1e9)} GB free`);
 }
 async function doctor() {
   checkNode();
@@ -42,7 +57,7 @@ try {
       break;
     case 'preload': await preload(); break;
     case 'extract': await extract(); break;
-    case 'build': await build(options); break;
+    case 'build': await preflight(); await build(options); break;
     case 'components:install':
       if (!options.root) throw new Error('Provide --root /path/to/target-rootfs; the host root is never the default.');
       await installComponents(options.root);

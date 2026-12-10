@@ -172,7 +172,13 @@ async function buildLocked(options) {
   await writeFile(`${builtIso}.sha256`, `${digest}  ${path.basename(builtIso)}\n`);
   const boot = await run('xorriso', ['-indev', builtIso, '-report_el_torito', 'plain', '-report_system_area', 'plain'], { capture: true });
   await writeFile(at('output', 'boot-layout.txt'), boot);
-  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
+  let gitCommit = 'unknown';
+  let gitDirty = true;
+  try {
+    gitCommit = (await run('git', ['rev-parse', 'HEAD'], { capture: true })).trim();
+    gitDirty = (await run('git', ['status', '--porcelain'], { capture: true })).trim().length > 0;
+  } catch { /* provenance is best-effort outside a git checkout */ }
+  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, gitCommit, gitDirty, rootsSha256: Object.fromEntries(Object.entries(rootsStamp.roots ?? {}).map(([name, meta]) => [name, meta.sha256])), scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
   phase('sha256+report');
   const builtStat = await stat(builtIso);
   await writeFile(isoStampFile, JSON.stringify({ key: isoKey, sha256: digest, size: builtStat.size, mtimeMs: builtStat.mtimeMs }));

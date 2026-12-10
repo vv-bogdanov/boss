@@ -20,6 +20,7 @@
     "vm:console": "node scripts/cli.mjs vm:console",
     "vm:shell": "node scripts/cli.mjs vm:shell",
     "vm:stop": "node scripts/cli.mjs vm:stop",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node scripts/verify.mjs"
   }
 }
