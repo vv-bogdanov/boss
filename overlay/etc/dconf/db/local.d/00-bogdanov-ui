@@ -52,10 +52,13 @@ clock-menu-position=1
 clock-menu-position-offset=20
 dash=true
 panel=true
+panel-icon-size=16
+panel-size=48
 show-apps-button=false
 top-panel-position=1
 
 [org/gnome/shell/extensions/arcmenu]
+position-in-panel='Center'
 menu-layout='11'
 eleven-show-frequent-apps=true
 eleven-layout-extra-shortcuts=[{'id': 'org.gnome.Nautilus.desktop', 'icon': 'folder-symbolic'}, {'id': 'org.gnome.Settings.desktop', 'icon': 'org.gnome.Settings-symbolic'}]

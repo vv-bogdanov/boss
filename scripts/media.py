@@ -71,6 +71,11 @@ elif sys.argv[1] == 'finish':
             text = text.replace('layerfs-path=bogdanov-live.squashfs', 'layerfs-path=bogdanov-live.squashfs hostname=ubuntu username=ubuntu')
         text = text.replace('Try or Install Ubuntu', 'Try or Install Bogdanov OS')
         cfg.write_text(text)
-    (work / 'disk-info').write_text('Bogdanov OS PoC — Ubuntu Desktop 26.04.1 LTS amd64\n')
+    # Keep the stock .disk/info verbatim: ubuntu-desktop-bootstrap parses
+    # it (flavour/disk-info format) and a custom first line makes the
+    # installer fail with a generic error page (verified 2026-12-10 by
+    # bind-mounting the stock text in a running guest). Branding the
+    # installer name is part of the deferred rebranding work.
+    (work / 'disk-info').write_bytes((source / '.disk' / 'info').read_bytes())
 else:
     raise RuntimeError('Expected prepare or finish')
