@@ -67,6 +67,7 @@ verify_root() {
   test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-light.jpg" || fail 'wallpaper light'
   test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-dark.jpg" || fail 'wallpaper dark'
   grep -q 'boss-logo-text-dark.svg' "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'login-screen logo override'
+  grep -q "palette='gnome'" "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'terminal palette override'
   grep -q 'ubuntu-logo-text-dark.svg' "$r/var/lib/dpkg/diversions" || fail 'pixmaps diversion'
   grep -q '^winehq-stable' "$r/usr/share/bogdanov-os/packages.txt" || fail 'packages manifest'
   test ! -e "$r/usr/sbin/policy-rc.d" || fail 'policy-rc.d leftover'
@@ -101,6 +102,15 @@ while read -r kind leaf; do
     mount --rbind /sys root/sys
     chroot root update-initramfs -c -k "$kver"
     cp "root/boot/initrd.img-$kver" /work/initrd-boss.img
+    # Casper matches conf/uuid.conf inside the initrd against
+    # .disk/casper-uuid-generic on the medium; the hook above generates
+    # a fresh UUID (CASPER_GENERATE_UUID=1 in the live root), so the
+    # stock ISO uuid would reject our medium ("Unable to find a medium
+    # containing a live file system"). Extract the generated UUID for
+    # media.py/iso.ts to place on the ISO.
+    chroot root unmkinitramfs "/boot/initrd.img-$kver" /tmp/boss-initrd
+    cp root/tmp/boss-initrd/conf/uuid.conf /work/casper-uuid-generic
+    rm -rf root/tmp/boss-initrd
     umount -R root/sys
     umount root/proc
     umount -R root/dev
@@ -120,4 +130,4 @@ while read -r kind leaf; do
   rm -rf upper overlay-work
 done < /work/roots.txt
 python3 /project/scripts/media.py finish
-chown -R "$1:$2" /work/casper /work/grub /work/disk-info /work/sources.json
+chown -R "$1:$2" /work/casper /work/grub /work/disk-info /work/sources.json /work/casper-uuid-generic

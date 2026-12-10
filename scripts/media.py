@@ -47,6 +47,12 @@ elif sys.argv[1] == 'finish':
         else: shutil.copy2(item, work / 'casper' / item.name)
     regenerated_initrd = work / 'initrd-boss.img'
     if regenerated_initrd.is_file():
+        # The regenerated initrd carries a fresh Casper UUID (see
+        # rootfs.sh); iso.ts maps casper-uuid-generic onto
+        # /.disk/casper-uuid-generic so Casper accepts this medium.
+        # Without the sync the stock UUID rejects our initrd.
+        if not (work / 'casper-uuid-generic').is_file():
+            raise RuntimeError('Regenerated initrd present but casper-uuid-generic missing (rootfs.sh extracts it from the initrd)')
         shutil.copy2(regenerated_initrd, work / 'casper' / 'initrd')
     for entry in sources:
         kind = 'bogdanov-' + entry['id']

@@ -355,8 +355,11 @@ echo "[timing] ui logos+distributor+fallback: $(( $(date +%s) - ui_t0 ))s"
 
 # Schema defaults: greeter cursor + Bogdanov wallpapers for the desktop,
 # lock screen and greeter (replacing the stock Ubuntu pictures for new
-# users) + login-screen BOSS logo. Plymouth watermark and distributor
-# icon arrive with the deferred boot-screen phase.
+# users) + login-screen BOSS logo + Ptyxis terminal palette (GNOME,
+# replacing Ubuntu's palette default; profiles created on first launch
+# read the palette from this schema default, explicit user choices in
+# dconf still win). Plymouth watermark and distributor icon arrive
+# with the deferred boot-screen phase.
 schemas="$target/usr/share/glib-2.0/schemas"
 mkdir -p -- "$schemas"
 cat > "$schemas/99_bogdanov.gschema.override" <<'EOF'
@@ -377,6 +380,9 @@ picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 
 [org.gnome.login-screen]
 logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
+
+[org.gnome.Ptyxis.Profile]
+palette='gnome'
 EOF
 chroot "$target" glib-compile-schemas /usr/share/glib-2.0/schemas
 chroot "$target" dconf update
@@ -392,5 +398,6 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'
   printf 'distributor\tYaru places/distributor-logo.png generated from distributor-logo.svg (16..256 + @2x), symbolic replaced; Plymouth bgrt-fallback.png from boss-logo.svg (128x128)\n'
+  printf 'terminal-palette\tgnome (Ptyxis Profile schema default via 99_bogdanov.gschema.override, overrides Ubuntu 10_* default)\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."

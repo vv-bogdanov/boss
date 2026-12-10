@@ -52,6 +52,7 @@ try {
     '-extract', '/boot/grub/grub.cfg', path.join(tmp, 'grub.cfg'),
     '-extract', '/casper/bogdanov-live.squashfs', path.join(tmp, 'bogdanov-live.squashfs'),
     '-extract', '/casper/initrd', path.join(tmp, 'initrd.img'),
+    '-extract', '/.disk/casper-uuid-generic', path.join(tmp, 'casper-uuid-generic'),
     '-extract', '/md5sum.txt', path.join(tmp, 'md5sum.txt')]);
   await run('xorriso', ['-osirrox', 'on', '-indev', sourceIso,
     '-extract', '/.disk/info', path.join(tmp, 'disk-info-stock')]);
@@ -77,6 +78,9 @@ try {
   const fallbackHash = createHash('sha256').update(catSquash(squash, 'usr/share/plymouth/themes/spinner/bgrt-fallback.png')).digest('hex');
   const initrdFallback = await readFile(path.join(initrdOut, 'usr/share/plymouth/themes/spinner/bgrt-fallback.png'));
   check('initrd Plymouth fallback is BOSS', createHash('sha256').update(initrdFallback).digest('hex') === fallbackHash);
+  const initrdUuid = (await readFile(path.join(initrdOut, 'conf/uuid.conf'))).toString().trim();
+  const mediumUuid = (await readFile(path.join(tmp, 'casper-uuid-generic'))).toString().trim();
+  check('casper uuid sync (initrd conf/uuid.conf == .disk/casper-uuid-generic)', initrdUuid === mediumUuid && initrdUuid.length > 0, initrdUuid.slice(0, 8));
 
   const osRelease = parseKeyValues(catSquash(squash, 'etc/os-release').toString());
   check('os-release NAME/PRETTY/VERSION', osRelease.NAME === 'Bogdanov OS' && osRelease.PRETTY_NAME === 'Bogdanov OS Suite (BOSS)' && osRelease.VERSION === '26.04.1 LTS (BOSS)');
@@ -84,6 +88,7 @@ try {
 
   const override = catSquash(squash, 'usr/share/glib-2.0/schemas/99_bogdanov.gschema.override').toString();
   check('schema override wallpapers+login logo', override.includes('bogdanov-wallpaper-light.jpg') && override.includes('bogdanov-wallpaper-dark.jpg') && override.includes("logo='/usr/share/pixmaps/boss-logo-text-dark.svg'"));
+  check('schema override terminal palette is gnome', override.includes('[org.gnome.Ptyxis.Profile]') && override.includes("palette='gnome'"));
 
   const uiManifest = catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString();
   const manifestVersions = new Map<string, number>();

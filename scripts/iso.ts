@@ -139,6 +139,12 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   const temporary = `${builtIso}.part`;
   await rm(temporary, { force: true });
   const mappings = [[path.join(customized, 'casper'), '/casper'], [path.join(customized, 'grub'), '/boot/grub'], [path.join(customized, 'disk-info'), '/.disk/info'], [marker, '/bogdanov-poc.json']];
+  // Regenerated Live initrd UUID (extracted by rootfs.sh, required by
+  // media.py finish): Casper accepts only a medium whose
+  // .disk/casper-uuid-generic matches the initrd's conf/uuid.conf.
+  if (await exists(path.join(customized, 'casper-uuid-generic'))) {
+    mappings.push([path.join(customized, 'casper-uuid-generic'), '/.disk/casper-uuid-generic']);
+  }
   // Refresh changed media checksums; every other source file remains untouched.
   const originalSums = (await readFile(path.join(tree, 'md5sum.txt'), 'utf8')).split('\n').filter(Boolean);
   const checksummed = new Set(originalSums.map(line => line.slice(34).replace(/^\.\//, '/')));
