@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="187"
+   height="72"
+   id="Layer_1"
+   data-name="Layer 1"
+   viewBox="0 0 1037.44678 400"
+   version="1.1"
+   sodipodi:docname="boss-logo-text-dark.svg"
+   xml:space="preserve"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"><sodipodi:namedview
+     id="namedview12"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="5.5831973"
+     inkscape:cx="87.673778"
+     inkscape:cy="44.508547"
+     inkscape:window-width="3440"
+     inkscape:window-height="1355"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="Layer_1" /><defs
+     id="defs1"><style
+       id="style1">
+      .cls-1 {
+        fill: none;
+      }
+
+      .cls-2 {
+        fill: #e95420;
+      }
+
+      .cls-3 {
+        fill: #fff;
+      }
+    </style><circle
+       id="single"
+       cy="-50"
+       r="50" /><path
+       id="double"
+       d="M 0 0 A 50 50 0 0 0 43.30127018922193 -75 A 50 50 0 0 0 0 0 Z" /><path
+       id="triple"
+       d="M 0 0 A 50 50 0 0 0 0 -50 A 50 50 0 0 0 0 0 Z" /></defs><rect
+     class="cls-2"
+     width="290.66785"
+     height="400"
+     id="rect6"
+     style="fill:#333333;stroke-width:1.11702"
+     x="0"
+     y="0" /><rect
+     class="cls-1"
+     width="232.95799"
+     height="400"
+     id="rect12" /><g
+     id="g13"
+     transform="matrix(1.2793424,0,0,1.2793424,-5.8834912,-155.00156)"><g
+       id="g12"><g
+         transform="matrix(-0.96177056,0,0,-0.96177056,118.19933,277.48753)"
+         id="g18"><use
+           xlink:href="#single"
+           fill="#f52e36"
+           id="use1" /><use
+           xlink:href="#single"
+           fill="#ff8b26"
+           transform="rotate(60)"
+           id="use2" /><use
+           xlink:href="#single"
+           fill="#ffd91c"
+           transform="rotate(120)"
+           id="use3" /><use
+           xlink:href="#single"
+           fill="#20be61"
+           transform="scale(-1)"
+           id="use4" /><use
+           xlink:href="#single"
+           fill="#305df2"
+           transform="rotate(-120)"
+           id="use5" /><use
+           xlink:href="#single"
+           fill="#a340df"
+           transform="rotate(-60)"
+           id="use6" /><use
+           xlink:href="#double"
+           fill="#be351d"
+           id="use7" /><use
+           xlink:href="#double"
+           fill="#b87b0f"
+           transform="rotate(60)"
+           id="use8" /><use
+           xlink:href="#double"
+           fill="#4eaa12"
+           transform="rotate(120)"
+           id="use9" /><use
+           xlink:href="#double"
+           fill="#079aab"
+           transform="scale(-1)"
+           id="use10" /><use
+           xlink:href="#double"
+           fill="#3922ab"
+           transform="rotate(-120)"
+           id="use11" /><use
+           xlink:href="#double"
+           fill="#b01980"
+           transform="rotate(-60)"
+           id="use12" /><use
+           xlink:href="#triple"
+           fill="#fff0f3"
+           id="use13" /><use
+           xlink:href="#triple"
+           fill="#fff3e7"
+           transform="rotate(60)"
+           id="use14" /><use
+           xlink:href="#triple"
+           fill="#fdffe8"
+           transform="rotate(120)"
+           id="use15" /><use
+           xlink:href="#triple"
+           fill="#e6fff0"
+           transform="scale(-1)"
+           id="use16" /><use
+           xlink:href="#triple"
+           fill="#e8efff"
+           transform="rotate(-120)"
+           id="use17" /><use
+           xlink:href="#triple"
+           fill="#f9eaff"
+           transform="rotate(-60)"
+           id="use18" /></g></g></g><text
+     xml:space="preserve"
+     style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:274.81px;font-family:Ubuntu;-inkscape-font-specification:Ubuntu;writing-mode:lr-tb;direction:ltr;fill:#ffffff;stroke-width:22.9008"
+     x="299.08923"
+     y="295.49643"
+     id="text13"><tspan
+       sodipodi:role="line"
+       id="tspan13"
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:Ubuntu;-inkscape-font-specification:'Ubuntu Bold';fill:#ffffff;stroke-width:22.9008"
+       x="299.08923"
+       y="295.49643">BOSS</tspan></text></svg>

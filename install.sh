@@ -28,7 +28,7 @@ while IFS= read -r -d '' source; do
 done < <(find "$script_dir/overlay" -type f -print0)
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --install-recommends \
-  winehq-stable desktop-file-utils baobab gnome-shell-extension-manager resources
+  winehq-stable desktop-file-utils baobab gnome-shell-extension-manager resources librsvg2-bin
 # A local dpkg diversion retains the upstream file and survives base-files updates.
 diversion=$(chroot "$target" dpkg-divert --truename /etc/os-release)
 case $diversion in
@@ -47,7 +47,7 @@ upstream = Path('/usr/lib/os-release').read_text().splitlines()
 # Codename BOSS (user decision 2026-12-10) goes into the display VERSION
 # field; technical identifiers (VERSION_CODENAME/UBUNTU_CODENAME=resolute,
 # ID=ubuntu) stay stock per ADR-021 so updates keep working.
-branding = {'NAME': '"Bogdanov OS"', 'PRETTY_NAME': '"Bogdanov OS Suite (BOSS)"', 'VERSION': '"26.04.1 LTS (BOSS)"'}
+branding = {'NAME': '"Bogdanov OS"', 'PRETTY_NAME': '"Bogdanov OS Suite (BOSS)"', 'VERSION': '"26.04.1 LTS (BOSS)"', 'LOGO': '"boss-logo"'}
 Path('/etc/os-release').write_text('\n'.join(
     f'{line.split("=", 1)[0]}={branding[line.split("=", 1)[0]]}'
     if line.split('=', 1)[0] in branding else line for line in upstream) + '\n')

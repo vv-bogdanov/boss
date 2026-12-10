@@ -244,9 +244,59 @@ done
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11-dark
 
+# Text-logo PNGs at build time (187x72, the stock ubuntu-logo-text size;
+# the dark PNG is the Plymouth watermark size for the deferred boot-screen
+# phase). SVG sources arrive via overlay/usr/share/pixmaps/.
+for variant in boss-logo-text boss-logo-text-dark; do
+  chroot "$target" rsvg-convert -w 187 -h 72 \
+    "/usr/share/pixmaps/$variant.svg" -o "/usr/share/pixmaps/$variant.png"
+done
+
+# Several consumers hardcode the stock pixmaps paths (gnome-control-center
+# About loads ubuntu-logo-text[-dark].svg directly; the Plymouth spinner
+# watermark symlinks to ubuntu-logo-text-dark.png), so replacing only by
+# reference is not enough there. Divert those base-files files (like
+# /etc/os-release in install.sh, so package updates keep ours) and put
+# the BOSS content at the stock paths as well.
+divert_pixmap() {
+  local stock_path=$1 source_file=$2
+  local truename
+  truename=$(chroot "$target" dpkg-divert --truename "$stock_path")
+  case "$truename" in
+    "$stock_path") chroot "$target" dpkg-divert --local --add --rename --divert "$stock_path.bogdanov-stock" "$stock_path" ;;
+    "$stock_path.bogdanov-stock") ;;
+    *) echo "Conflicting diversion for $stock_path: $truename" >&2; return 1 ;;
+  esac
+  cp -- "$source_file" "$target$stock_path"
+}
+divert_pixmap /usr/share/pixmaps/ubuntu-logo.svg "$target/usr/share/pixmaps/boss-logo.svg"
+divert_pixmap /usr/share/pixmaps/ubuntu-logo-text.svg "$target/usr/share/pixmaps/boss-logo-text.svg"
+divert_pixmap /usr/share/pixmaps/ubuntu-logo-text-dark.svg "$target/usr/share/pixmaps/boss-logo-text-dark.svg"
+divert_pixmap /usr/share/pixmaps/ubuntu-logo-text.png "$target/usr/share/pixmaps/boss-logo-text.png"
+divert_pixmap /usr/share/pixmaps/ubuntu-logo-text-dark.png "$target/usr/share/pixmaps/boss-logo-text-dark.png"
+
+# Distributor icon in the stock Yaru theme: PNG sizes generated from
+# distributor-logo.svg at build time, symbolic variant replaces the
+# stock file. (The full Plymouth theme is a later phase; only its
+# BGRT fallback image switches to the BOSS mark now.)
+for spec in '16x16 16' '22x22 22' '24x24 24' '32x32 32' '48x48 48' '256x256 256' \
+            '16x16@2x 32' '24x24@2x 48' '32x32@2x 64' '48x48@2x 96' '256x256@2x 512'; do
+  set -- $spec
+  chroot "$target" rsvg-convert -w "$2" -h "$2" \
+    /usr/share/pixmaps/distributor-logo.svg \
+    -o "/usr/share/icons/Yaru/$1/places/distributor-logo.png"
+done
+cp -- "$target/usr/share/pixmaps/distributor-logo-symbolic.svg" \
+  "$target/usr/share/icons/Yaru/scalable/places/distributor-logo-symbolic.svg"
+chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
+chroot "$target" rsvg-convert -w 128 -h 128 \
+  /usr/share/pixmaps/boss-logo.svg \
+  -o /usr/share/plymouth/themes/spinner/bgrt-fallback.png
+
 # Schema defaults: greeter cursor + Bogdanov wallpapers for the desktop,
 # lock screen and greeter (replacing the stock Ubuntu pictures for new
-# users). GDM logo key arrives with the deferred rebranding phase.
+# users) + login-screen BOSS logo. Plymouth watermark and distributor
+# icon arrive with the deferred boot-screen phase.
 schemas="$target/usr/share/glib-2.0/schemas"
 mkdir -p -- "$schemas"
 cat > "$schemas/99_bogdanov.gschema.override" <<'EOF'
@@ -264,6 +314,9 @@ picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
 [org.gnome.desktop.background:GNOME-Greeter]
 picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
+
+[org.gnome.login-screen]
+logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
 EOF
 chroot "$target" glib-compile-schemas /usr/share/glib-2.0/schemas
 chroot "$target" dconf update
@@ -277,5 +330,7 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tbos@bogdanov-os (repo extensions/bos@bogdanov-os)\n'
   printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
   printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
+  printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'
+  printf 'distributor\tYaru places/distributor-logo.png generated from distributor-logo.svg (16..256 + @2x), symbolic replaced; Plymouth bgrt-fallback.png from boss-logo.svg (128x128)\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."

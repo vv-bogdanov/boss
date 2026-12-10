@@ -40,8 +40,8 @@
 ## Нужные ассеты (создать до шагов 2–5)
 
 - [ ] Мастер-логотип: SVG (знак отдельно и версия «знак + текст Bogdanov OS» горизонтально), оригинальный арт (`ADR-020`).
-- [ ] `bogdanov-logo.svg` — квадратный знак для `LOGO=` в os-release.
-- [ ] `bogdanov-logo-text.svg` (тёмные глифы для светлого фона) и `bogdanov-logo-text-dark.svg` (белые глифы для тёмного фона) — аналоги пары ubuntu-logo-text/-dark.
+- [x] `boss-logo.svg` — квадратный знак для `LOGO=` в os-release (2026-12-10: новые имена `boss-*` для ссылок, которые мы контролируем — `LOGO=` и login-screen override; но gnome-control-center и Plymouth watermark жёстко зашиты на стоковые пути `ubuntu-logo-text*`, поэтому те base-files файлы диверсифицируются в `ui.sh` и заменяются тем же содержимым BOSS).
+- [x] `boss-logo-text.svg` (тёмные глифы для светлого фона) и `boss-logo-text-dark.svg` (белые глифы для тёмного фона) — аналоги пары ubuntu-logo-text/-dark. PNG 187×72 генерируются при билде (`rsvg-convert` в `ui.sh`), не лежат в репозитории.
 - [x] Обои: `bogdanov-wallpaper-light.jpg`, `bogdanov-wallpaper-dark.jpg` — 1672×941 JPEG q95, конвертированы из пользовательских PNG (2026-12-10) и уже стоят по умолчанию через schema-override в `ui.sh` (шаг 3).
 - [ ] `watermark.png` для Plymouth: прозрачный PNG белого логотипа с текстом, ориентир — стоковый 187×72 (для hi-dpi лучше в 2–4 раза больше, Plymouth сам масштабирует).
 - [ ] Опционально: кадры спиннера свои (простые точки/дуга), если не переиспользуем стоковые (см. шаг 5, лицензия).
@@ -52,7 +52,7 @@
 
 Уже работает (`install.sh:33-50`): dpkg-diversion `/etc/os-release` → `/etc/os-release.ubuntu`, генерируется из `/usr/lib/os-release` с заменой `NAME`/`PRETTY_NAME`, остальные ключи (`ID=ubuntu` и т.д.) сохраняются.
 
-Добавить в словарь `branding` в `install.sh:47`: `'LOGO': '"bogdanov-logo"'` — тогда «О системе» покажет наш знак из `/usr/share/pixmaps/` (шаг 2). Плашка «Bogdanov OS PoC (Ubuntu 26.04.1 LTS)» — финальное название без «PoC» определяется при релизе (`ADR-048`: версии открыты).
+Добавить в словарь `branding` в `install.sh:47`: `'LOGO': '"boss-logo"'` — тогда «О системе» покажет наш знак из `/usr/share/pixmaps/` (шаг 2). About-имя (PRETTY_NAME) — «Bogdanov OS Suite (BOSS)» по ADR-066.
 
 Проверка (в целевой VM, не на хосте): `grep -E '^(NAME|PRETTY_NAME|LOGO|ID)=' /etc/os-release`; открыть GNOME Settings → About; убедиться, что apt/обновления работают как обычно.
 
@@ -61,9 +61,9 @@
 Файлы в overlay (новые имена, апстримные не трогаем):
 
 ```
-overlay/usr/share/pixmaps/bogdanov-logo.svg
-overlay/usr/share/pixmaps/bogdanov-logo-text.svg
-overlay/usr/share/pixmaps/bogdanov-logo-text-dark.svg
+overlay/usr/share/pixmaps/boss-logo.svg
+overlay/usr/share/pixmaps/boss-logo-text.svg
+overlay/usr/share/pixmaps/boss-logo-text-dark.svg
 ```
 
 Проверка: шаг 1 (About). Откат: удалить файлы, вернуть `LOGO=ubuntu-logo`.
@@ -85,7 +85,7 @@ picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 
 [org.gnome.login-screen]
-logo='/usr/share/pixmaps/bogdanov-logo-text-dark.svg'
+logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
 ```
 
 Плюс в `install.sh`/`components.sh` после копирования overlay: `glib-compile-schemas /usr/share/glib-2.0/schemas` в chroot целевой системы. Сами обои: `overlay/usr/share/backgrounds/bogdanov-wallpaper-{light,dark}.png`.
