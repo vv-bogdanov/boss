@@ -166,6 +166,7 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 
 ## Decision history
 
+- 2026-12-10 · About presentation is `Bogdanov OS Suite (BOSS)` (PRETTY_NAME); codename decision recorded as ADR-066.
 - 2026-12-10 · OS codename is BOSS (user decision): Live GRUB entries read `Try or Install BOSS` / `BOSS (safe graphics)`, installed-system GRUB_DISTRIBUTOR is `BOSS`, and the os-release display VERSION reads `26.04.1 LTS (BOSS)`; technical identifiers (`VERSION_CODENAME=resolute`, `ID=ubuntu`, stock `.disk/info`) remain unchanged per ADR-021 and the installer parser constraint above.
 - 2026-12-10 · Installer autostart crash root-caused to `.disk/info`: preserve the stock file verbatim in `scripts/media.py` (custom branding text breaks ubuntu-desktop-bootstrap); installer name branding stays with the deferred rebranding work. Panel height (JP `panel-size=48`) and centered ArcMenu (`position-in-panel='Center'`) added to the dconf defaults from the development host.
 - 2026-12-09 · STEP.md PoC UI build completed phases 0–7: the built ISO boots Live and Autoinstalls to a desktop with the COOKBOOK UI (CSS, dconf defaults, extensions, BOS, icons, cursors) for Live and the installed user; GUI installer autostart in the built ISO remains a known baseline defect (stock ISO works in the same VM), Autoinstall is unaffected.

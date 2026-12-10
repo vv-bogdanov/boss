@@ -67,3 +67,4 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-063: Prefer a native Linux release when available. Use Wine as a fallback for Windows programs and defer installer interception until after MVP.
 - ADR-064: Use color icons for apps and content, and outline icons for the status bar, Start menu system buttons, and equivalent controls that use outlines in Windows.
 - ADR-065: Use the BOS GNOME Shell extension for the dock Start control, its system-tools menu, the rightmost clock, and the lock-screen panel position when stock configuration alone cannot provide them.
+- ADR-066: The OS codename is BOSS. GRUB menu entries and GRUB_DISTRIBUTOR use BOSS, the os-release VERSION display reads `26.04.1 LTS (BOSS)`, and the About presentation (PRETTY_NAME) is `Bogdanov OS Suite (BOSS)`; technical identifiers (`ID=ubuntu`, `VERSION_CODENAME=resolute`) and the stock `.disk/info` text stay unchanged (ADR-021; installer parser constraint).

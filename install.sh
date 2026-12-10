@@ -47,7 +47,7 @@ upstream = Path('/usr/lib/os-release').read_text().splitlines()
 # Codename BOSS (user decision 2026-12-10) goes into the display VERSION
 # field; technical identifiers (VERSION_CODENAME/UBUNTU_CODENAME=resolute,
 # ID=ubuntu) stay stock per ADR-021 so updates keep working.
-branding = {'NAME': '"Bogdanov OS"', 'PRETTY_NAME': '"Bogdanov OS PoC (Ubuntu 26.04.1 LTS)"', 'VERSION': '"26.04.1 LTS (BOSS)"'}
+branding = {'NAME': '"Bogdanov OS"', 'PRETTY_NAME': '"Bogdanov OS Suite (BOSS)"', 'VERSION': '"26.04.1 LTS (BOSS)"'}
 Path('/etc/os-release').write_text('\n'.join(
     f'{line.split("=", 1)[0]}={branding[line.split("=", 1)[0]]}'
     if line.split('=', 1)[0] in branding else line for line in upstream) + '\n')
