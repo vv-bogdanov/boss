@@ -159,9 +159,26 @@ PY
 # The upstream installer creates Win11 + Win11-dark under
 # /usr/share/icons; COOKBOOK fixups are then applied on top.
 ui_t0=$(date +%s)
+win11_sha='358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
+# Bump when the fixup/alias logic below changes: the shared tree cache
+# is keyed by tarball SHA plus this version.
+icons_cache_version=1
+icons_cache_dir=""
+if [[ -d /work ]]; then
+  icons_cache_dir="/work/ui-cache/icons-$win11_sha-v$icons_cache_version"
+elif [[ -d $repo_dir/work/ui-cache ]]; then
+  icons_cache_dir="$repo_dir/work/ui-cache/icons-$win11_sha-v$icons_cache_version"
+fi
+if [[ -n $icons_cache_dir && -f $icons_cache_dir/Win11/index.theme && -f $icons_cache_dir/Win11-dark/index.theme && -f $icons_cache_dir/Yaru-blue/index.theme ]]; then
+  for theme in Win11 Win11-dark Yaru-blue Yaru-blue-dark; do
+    rm -rf -- "$target/usr/share/icons/$theme"
+    mkdir -p -- "$target/usr/share/icons"
+    cp -a -- "$icons_cache_dir/$theme" "$target/usr/share/icons/$theme"
+  done
+else
 win11_archive="$stage_root/Win11-a5b460a.tar.gz"
 fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371' \
-  "$win11_archive" '358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a' 'Win11-a5b460a.tar.gz'
+  "$win11_archive" "$win11_sha" 'Win11-a5b460a.tar.gz'
 unpack_tar "$win11_archive" "$stage_root/win11"
 rm -f -- "$win11_archive"
 win11_src=$(echo "$stage_root"/win11/Win11-icon-theme-*)
@@ -275,6 +292,14 @@ for spec in 'Yaru-blue Win11,Yaru Win11 for Ubuntu Blue (light)' \
 done
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Win11-dark
+if [[ -n $icons_cache_dir && -d /work ]]; then
+  rm -rf -- "$icons_cache_dir"
+  mkdir -p -- "$icons_cache_dir"
+  for theme in Win11 Win11-dark Yaru-blue Yaru-blue-dark; do
+    cp -a -- "$target/usr/share/icons/$theme" "$icons_cache_dir/$theme"
+  done
+fi
+fi
 echo "[timing] ui icons: $(( $(date +%s) - ui_t0 ))s"
 
 ui_t0=$(date +%s)

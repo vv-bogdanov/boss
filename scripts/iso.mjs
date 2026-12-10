@@ -92,6 +92,32 @@ async function buildLocked(options) {
   phase('extract (incl. preload verify)');
   const customized = await customize(tree, options);
   phase('customize roots');
+  // Skip re-assembling the ISO when every input that shapes it is
+  // unchanged since the last successful build: the customized roots
+  // stamp (covers install/UI inputs) plus the assembly inputs here.
+  // The stamp pins the previous output by size+mtime, so a replaced
+  // or touched ISO file never matches.
+  const isoStampFile = at('work', 'iso-stamp.json');
+  const isoKeyHash = createHash('sha256');
+  const rootsStamp = await readJson(path.join(customized, 'completed.json'));
+  // completedAt changes on every roots rebuild (incl. --fresh), so a
+  // rebuilt-but-equivalent roots set still invalidates the ISO stamp.
+  isoKeyHash.update(JSON.stringify(rootsStamp.key));
+  isoKeyHash.update(JSON.stringify(rootsStamp.completedAt));
+  for (const tracked of ['scripts/iso.mjs', 'scripts/media.py', 'config.json']) {
+    isoKeyHash.update(tracked);
+    isoKeyHash.update(await readFile(at(tracked)));
+  }
+  const isoKey = isoKeyHash.digest('hex');
+  try {
+    const isoStamp = JSON.parse(await readFile(isoStampFile, 'utf8'));
+    const current = await stat(builtIso);
+    if (isoStamp.key === isoKey && isoStamp.size === current.size && isoStamp.mtimeMs === current.mtimeMs) {
+      console.log(`[timing] iso assembly skipped (inputs unchanged, output ${isoStamp.sha256})`);
+      return builtIso;
+    }
+    console.log('[timing] iso stamp mismatch, reassembling');
+  } catch { /* no stamp yet: assemble */ }
   await mkdir(at('output'), { recursive: true });
   await mkdir(at('work'), { recursive: true });
   const marker = at('work', 'poc.json');
@@ -148,6 +174,8 @@ async function buildLocked(options) {
   await writeFile(at('output', 'boot-layout.txt'), boot);
   await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, scope: 'Ubuntu GNOME PoC with Wine and minimal branding; design and full MVP pending' });
   phase('sha256+report');
+  const builtStat = await stat(builtIso);
+  await writeFile(isoStampFile, JSON.stringify({ key: isoKey, sha256: digest, size: builtStat.size, mtimeMs: builtStat.mtimeMs }));
   console.log(`Built: ${builtIso}\nSHA256 ${digest}`);
   return builtIso;
 }

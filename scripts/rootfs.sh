@@ -8,17 +8,31 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 cleanup
-rm -rf layers root upper overlay-work casper
+rm -rf root upper overlay-work casper
 mkdir -p layers root casper
 
 # Casper and Subiquity use dot-separated parent layers. Resolve them from the
 # authenticated image rather than assuming a monolithic filesystem.squashfs.
+# Extracted layers are cached across rebuilds: the stamp covers the layer
+# list and each source squashfs size (the source ISO itself is pinned by
+# SHA-256 in config.json and verified in preload).
 stage_t0=$(date +%s)
 python3 /project/scripts/media.py prepare
+layers_stamp=$({ cat layers.txt; while read -r layer; do stat -c '%n %s' "/source/casper/$layer.squashfs"; done < layers.txt; } | sha256sum | cut -d' ' -f1)
+layers_complete=1
 while read -r layer; do
-  unsquashfs -no-progress -processors "$(nproc)" -d "/work/layers/$layer" "/source/casper/$layer.squashfs"
-done < /work/layers.txt
-echo "[timing] unsquash layers: $(( $(date +%s) - stage_t0 ))s"
+  [[ -d /work/layers/$layer ]] || layers_complete=0
+done < layers.txt
+if [[ $layers_complete == 1 && -f /work/layers/.stamp && $(cat /work/layers/.stamp) == "$layers_stamp" ]]; then
+  echo "[timing] unsquash layers: 0s (cached)"
+else
+  find /work/layers -mindepth 1 -maxdepth 1 ! -name .stamp -exec rm -rf {} +
+  while read -r layer; do
+    unsquashfs -no-progress -processors "$(nproc)" -d "/work/layers/$layer" "/source/casper/$layer.squashfs"
+  done < layers.txt
+  printf '%s' "$layers_stamp" > layers/.stamp
+  echo "[timing] unsquash layers: $(( $(date +%s) - stage_t0 ))s"
+fi
 
 while read -r kind leaf; do
   mkdir -p upper overlay-work
