@@ -1,0 +1,4 @@
+#!/bin/sh
+# Windows Edit equivalent (SPEC §8).
+# boss-gui-alias
+exec gnome-text-editor "$@"

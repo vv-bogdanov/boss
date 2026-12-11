@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { at } from '../scripts/common.ts';
@@ -61,7 +61,7 @@ test('alias notice: wrappers print once per session and still run', () => {
   try {
     for (const [name, body] of [
       ['wine', '#!/bin/sh\nprintf "FAKEWINE:%s\\n" "$*"\n'],
-      ['traceroute', '#!/bin/sh\nprintf "FAKETRACEROUTE:%s\\n" "$*"\n'],
+      ['tracepath', '#!/bin/sh\nprintf "FAKETRACEPATH:%s\\n" "$*"\n'],
       ['ip', '#!/bin/sh\nprintf "FAKEIP:%s\\n" "$*"\n'],
     ] as const) {
       const file = path.join(fake, name);
@@ -76,12 +76,51 @@ test('alias notice: wrappers print once per session and still run', () => {
     const out = execFileSync('script', ['-qec', 'cmd /c dir; cmd /c dir; cmd.exe /c dir; tracert example.com; tracert example.com; ipconfig; ipconfig', '/dev/null'], { encoding: 'utf8', env });
     assert.equal(out.match(/is an alias for/g)?.length, 3, out);
     assert.match(out, /'cmd' is an alias for 'wine cmd'/);
-    assert.match(out, /'tracert' is an alias for 'traceroute'/);
+    assert.match(out, /'tracert' is an alias for 'tracepath'/);
     assert.match(out, /'ipconfig' is an alias for 'ip address and ip route'/);
     assert.equal(out.match(/FAKEWINE:cmd \/c dir/g)?.length, 3, out);
-    assert.equal(out.match(/FAKETRACEROUTE:example\.com/g)?.length, 2, out);
+    assert.equal(out.match(/FAKETRACEPATH:example\.com/g)?.length, 2, out);
     assert.equal(out.match(/FAKEIP:address/g)?.length, 2, out);
     assert.equal(out.match(/FAKEIP:route/g)?.length, 2, out);
+  } finally {
+    rmSync(fake, { recursive: true, force: true });
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test('windows aliases: notice once per session and native runs', () => {
+  const fake = mkdtempSync(path.join(tmpdir(), 'boss-win-fake-'));
+  const state = mkdtempSync(path.join(tmpdir(), 'boss-alias-state2-'));
+  try {
+    for (const [name, marker] of [
+      ['ls', 'FAKELS'], ['clear', 'FAKECLEAR'], ['cp', 'FAKECP'], ['mv', 'FAKEMV'],
+      ['mkdir', 'FAKEMKDIR'], ['rmdir', 'FAKERMDIR'], ['grep', 'FAKEGREP'],
+      ['which', 'FAKEWHICH'], ['uname', 'FAKEUNAME'], ['ps', 'FAKEPS'],
+    ] as const) {
+      const file = path.join(fake, name);
+      writeFileSync(file, `#!/bin/sh\nprintf "${marker}:%s\\n" "$*"\n`);
+      chmodSync(file, 0o755);
+    }
+    const env = {
+      ...process.env,
+      PATH: `${fake}:${at('overlay', 'usr', 'local', 'bin')}:${process.env.PATH ?? ''}`,
+      XDG_RUNTIME_DIR: state,
+    };
+    const out = execFileSync('script', ['-qec', 'dir; dir; cls; copy a b; move a b; ren a b; md d; rd d; findstr pat f; where ls; ver; path; tasklist; tasklist', '/dev/null'], { encoding: 'utf8', env });
+    assert.equal(out.match(/is an alias for/g)?.length, 12, out);
+    assert.match(out, /'dir' is an alias for 'ls'/);
+    assert.match(out, /'ver' is an alias for 'uname -a'/);
+    assert.match(out, /'path' is an alias for 'echo \$PATH'/);
+    assert.ok(out.includes('boss-win-fake-'), out);
+    assert.equal(out.match(/FAKELS:/g)?.length, 2, out);
+    assert.equal(out.match(/FAKECP:a b/g)?.length, 1, out);
+    assert.equal(out.match(/FAKEMV:a b/g)?.length, 2, out);
+    assert.equal(out.match(/FAKEUNAME:-a/g)?.length, 1, out);
+    assert.equal(out.match(/FAKEPS:aux/g)?.length, 2, out);
+    for (const name of ['calc', 'edit']) {
+      const body = readFileSync(at('overlay', 'usr', 'local', 'bin', name), 'utf8');
+      assert.match(body, /# boss-gui-alias/, name);
+    }
   } finally {
     rmSync(fake, { recursive: true, force: true });
     rmSync(state, { recursive: true, force: true });

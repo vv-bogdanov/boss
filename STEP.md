@@ -45,7 +45,7 @@ Run больше не показывает собственную ошибку �
 
 Run не хранит Windows-алиасы. Они остаются обычными исполняемыми файлами в `/usr/local/bin`, доступными из Bash через `PATH`; записи в `.bashrc` не нужны, потому что обычный `alias` неодинаково работает в интерактивных и неинтерактивных запусках.
 
-GUI-обёртки содержат маркер `# boss-gui-alias`: Run запускает такую команду detached, без окна Bash. Консольные обёртки (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) маркера не имеют и по-прежнему выполняются в Bash.
+GUI-обёртки содержат маркер `# boss-gui-alias`: Run запускает такую команду detached, без окна Bash. Консольные обёртки маркера не имеют и по-прежнему выполняются в Bash.
 
 Использовать существующие wrappers:
 
@@ -59,9 +59,11 @@ GUI-обёртки содержат маркер `# boss-gui-alias`: Run зап�
 
 Добавить или перенести wrappers для консольных Windows-имён:
 
-- `tracert` → `exec traceroute "$@"`;
+- `tracert` → `exec tracepath "$@"` (iproute2 есть в базе, пакета `traceroute` может не быть);
 - `ipconfig` → выполнить `ip address` и `ip route` в текущем терминале.
-- Консольные алиасы (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) перед выполнением зовут `boss-alias-notice <имя> <нативная команда>`: helper печатает универсальный английский текст «'<имя>' is an alias for '<native>' — recommend using the native command.» в stderr один раз на сессию терминала и только если stderr — tty.
+- Консольные алиасы (`cmd`, `cmd.exe`, `tracert`, `ipconfig`, `dir`, `cls`, `copy`, `move`, `ren`, `md`, `rd`, `findstr`, `where`, `ver`, `path`, `tasklist`) перед выполнением зовут `boss-alias-notice <имя> <нативная команда>`: helper печатает универсальный английский текст «'<имя>' is an alias for '<native>' — recommend using the native command.» в stderr один раз на сессию терминала и только если stderr — tty.
+- GUI-алиасы `calc` и `edit` содержат маркер `# boss-gui-alias` и запускаются detached без окна Bash.
+- `type` wrapper’ом не делается: в Bash это builtin, он перекрывает PATH-обёртку; нужен отдельный механизм (bashrc.d), решение отложено.
 
 Обычные Linux-команды `ping`, `hostname`, `whoami` и `nslookup` wrapper не требуют: после fallback в Bash они работают как прежде.
 

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Windows Calculator equivalent (SPEC §8).
+# boss-gui-alias
+exec gnome-calculator "$@"
