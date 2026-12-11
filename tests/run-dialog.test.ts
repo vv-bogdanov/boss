@@ -75,9 +75,9 @@ test('alias notice: wrappers print once per session and still run', () => {
     };
     const out = execFileSync('script', ['-qec', 'cmd /c dir; cmd /c dir; cmd.exe /c dir; tracert example.com; tracert example.com; ipconfig; ipconfig', '/dev/null'], { encoding: 'utf8', env });
     assert.equal(out.match(/is an alias for/g)?.length, 3, out);
-    assert.match(out, /cmd is an alias for wine cmd/);
-    assert.match(out, /tracert is an alias for traceroute/);
-    assert.match(out, /ipconfig is an alias for 'ip address' and 'ip route'/);
+    assert.match(out, /'cmd' is an alias for 'wine cmd'/);
+    assert.match(out, /'tracert' is an alias for 'traceroute'/);
+    assert.match(out, /'ipconfig' is an alias for 'ip address and ip route'/);
     assert.equal(out.match(/FAKEWINE:cmd \/c dir/g)?.length, 3, out);
     assert.equal(out.match(/FAKETRACEROUTE:example\.com/g)?.length, 2, out);
     assert.equal(out.match(/FAKEIP:address/g)?.length, 2, out);

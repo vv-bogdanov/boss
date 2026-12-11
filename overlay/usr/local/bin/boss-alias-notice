@@ -2,4 +2,4 @@
 # boss-alias-notice <invoked> <native>: print an English alias notice once per terminal session.
 d=${XDG_RUNTIME_DIR:-/tmp}/boss-alias-notices; mkdir -p "$d"
 f="$d/$(ps -o sess= -p $$ | tr -d ' ')-${1%.exe}"
-[ -e "$f" ] || [ ! -t 2 ] || { : > "$f"; printf '%s is an alias for %s — recommend using the native command.\n' "$1" "$2" >&2; }
+[ -e "$f" ] || [ ! -t 2 ] || { : > "$f"; printf "'%s' is an alias for '%s' — recommend using the native command.\n" "$1" "$2" >&2; }

@@ -61,7 +61,7 @@ GUI-обёртки содержат маркер `# boss-gui-alias`: Run зап�
 
 - `tracert` → `exec traceroute "$@"`;
 - `ipconfig` → выполнить `ip address` и `ip route` в текущем терминале.
-- Консольные алиасы (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) перед выполнением зовут `boss-alias-notice <имя> <нативная команда>`: helper печатает универсальный английский текст «<имя> is an alias for <native> — recommend using the native command.» в stderr один раз на сессию терминала и только если stderr — tty.
+- Консольные алиасы (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) перед выполнением зовут `boss-alias-notice <имя> <нативная команда>`: helper печатает универсальный английский текст «'<имя>' is an alias for '<native>' — recommend using the native command.» в stderr один раз на сессию терминала и только если stderr — tty.
 
 Обычные Linux-команды `ping`, `hostname`, `whoami` и `nslookup` wrapper не требуют: после fallback в Bash они работают как прежде.
 
