@@ -190,7 +190,10 @@ repository (outside MVP scope, ADR-006) and without new modules.
       testing by user decision (2026-12-11); hardware keys (YubiKey) are
       available, process TBD. Until then releases ship checksum-only.
 - [ ] Deferred-by-decision items (not v1 scope): Plymouth theme proper
-      and installer artwork stay stock (documented limitation); App
+      and installer artwork stay stock (documented limitation; the
+      first-run welcome raccoon is likewise a gnome-initial-setup
+      builtin resource that theme overrides cannot replace, verified
+      in a VM 2026-12-11); App
       Center sidebar stays stock; USB commands post-MVP; Zorin-style
       interception post-MVP; `tree`/`snippingtool` packages, `type`
       builtin workaround — no modules installed for these now (`del`/
