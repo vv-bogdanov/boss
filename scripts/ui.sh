@@ -5,15 +5,22 @@
 # and drops into the chroot only for glib-compile-schemas/dconf.
 # Safe to rerun: managed directories are replaced, defaults stay unlocked.
 set -euo pipefail
+# Optional --live: target is the running system (/) itself, only from
+# install.sh --live. Managed directories are replaced either way.
+live=0
+if [[ $# == 2 && $2 == --live ]]; then
+  live=1
+  set -- "$1"
+fi
 if [[ $# != 1 ]]; then
-  echo 'Usage: scripts/ui.sh /absolute/path/to/target-rootfs' >&2
+  echo 'Usage: scripts/ui.sh /absolute/path/to/target-rootfs [--live]' >&2
   exit 2
 fi
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(dirname -- "$script_dir")
 target=$(realpath -e -- "$1")
-if [[ $target == / || ! -f $target/usr/lib/os-release ]]; then
-  echo 'Refusing host root or a target without usr/lib/os-release.' >&2
+if [[ $live == 1 && $target != / ]] || [[ $live != 1 && ( $target == / || ! -f $target/usr/lib/os-release ) ]]; then
+  echo 'Refusing host root without --live, a --live target other than /, or a target without usr/lib/os-release.' >&2
   exit 2
 fi
 
@@ -346,13 +353,19 @@ divert_pixmap /usr/share/pixmaps/ubuntu-logo-text-dark.png "$target/usr/share/pi
 for spec in '16x16 16' '22x22 22' '24x24 24' '32x32 32' '48x48 48' '256x256 256' \
             '16x16@2x 32' '24x24@2x 48' '32x32@2x 64' '48x48@2x 96' '256x256@2x 512'; do
   set -- $spec
+  # A minimal target may lack the Yaru directories entirely; the
+  # installed Ubuntu Desktop always has them, live mode included.
+  mkdir -p -- "$target/usr/share/icons/Yaru/$1/places"
   chroot "$target" rsvg-convert -w "$2" -h "$2" \
     /usr/share/pixmaps/distributor-logo.svg \
     -o "/usr/share/icons/Yaru/$1/places/distributor-logo.png"
 done
+mkdir -p -- "$target/usr/share/icons/Yaru/scalable/places" "$target/usr/share/plymouth/themes/spinner"
 cp -- "$target/usr/share/pixmaps/distributor-logo-symbolic.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/distributor-logo-symbolic.svg"
-chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
+if [[ -f $target/usr/share/icons/Yaru/index.theme ]]; then
+  chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
+fi
 chroot "$target" rsvg-convert -w 128 -h 128 \
   /usr/share/pixmaps/boss-logo.svg \
   -o /usr/share/plymouth/themes/spinner/bgrt-fallback.png

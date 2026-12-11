@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { at, config, parseArgs, parseKeyValues, pngDims } from '../scripts/common.ts';
 import { keyFor } from '../scripts/qmp.ts';
 import { profileDirectory, qemuArguments, sameImage } from '../scripts/vm.ts';
@@ -63,6 +63,12 @@ test('parseKeyValues parses os-release style lines', () => {
     NAME: 'Bogdanov OS',
     VERSION_CODENAME: 'resolute',
   });
+});
+
+test('install.sh --live refuses an unprivileged run', { skip: process.getuid?.() === 0 }, () => {
+  const result = spawnSync('bash', [at('install.sh'), '--root', '/', '--live'], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /without root/);
 });
 
 test('shell scripts pass bash -n', () => {
