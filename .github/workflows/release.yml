@@ -3,7 +3,8 @@
 # 4 vCPU / 16 GB, ~90 GB actually free vs our ~55 GB peak — guarded
 # by the disk check below). The self-hosted runner (`bogdanov`
 # label on the dev host) is an opt-in alternative via manual
-# workflow_dispatch. Tag pushes never run on the self-hosted
+# workflow_dispatch (system labels only — no custom label needed
+# on the single-purpose dev host). Tag pushes never run on the self-hosted
 # machine, and nothing runs on pull requests, so untrusted code
 # never executes on the maintainer host. A self-hosted run assumes
 # the host was provisioned once by the maintainer (npm ci &&
@@ -34,7 +35,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux", "bogdanov"]') || 'ubuntu-26.04' }}
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux"]') || 'ubuntu-26.04' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4

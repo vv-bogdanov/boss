@@ -206,7 +206,7 @@ The tag workflow (`.github/workflows/release.yml`, ADR-070/071)
 runs by default on the free GitHub-hosted `ubuntu-26.04` runner
 (disk-checked ≥80 GB free before building; a hosted-only cleanup
 step removes preinstalled toolchains first). The self-hosted runner
-registered with the `bogdanov` label on the development host is an
+on the development host (system labels only) is an
 opt-in alternative via manual `workflow_dispatch`
 (`runner: self-hosted`, dispatched from the tag ref so the
 tag/version check passes). Registration is a one-time manual step
@@ -216,9 +216,13 @@ tag/version check passes). Registration is a one-time manual step
    itself needs no sudo and installs nothing system-wide).
 2. On GitHub: repo **Settings → Actions → Runners → New self-hosted
    runner** (Linux/x64). Run the shown commands on this host,
-   registering with `--labels bogdanov` and a fixed name; install
-   the runner as a service (`sudo ./svc.sh install` +
-   `sudo ./svc.sh start`) so it survives reboots.
+   (default labels are fine — the workflow selects
+   `[self-hosted, linux]`); install the runner as a service
+   (`sudo ./svc.sh install` + `sudo ./svc.sh start`) so it survives
+   reboots. Status done 2026-12-11: runner `SAT` configured on this
+   host, service not yet installed; repo made public and private
+   vulnerability reporting enabled via API (verified
+   `{"enabled": true}`).
 3. Release flow: bump the version (package.json; the check gate
    enforces consistency), run `npm run package:source`, copy the
    printed checksum into `install-online.sh` (`TARBALL_SHA256`),
