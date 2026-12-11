@@ -6,7 +6,7 @@ import { launch, profileDirectory, running, sameImage, type VmState } from './vm
 import { Qmp } from './qmp.ts';
 
 // Development-only credentials and cloud-init data never enter the product ISO.
-const password = '$6$bogdanov-poc$VVyYxgj4kmcI9SXFTIvNhJHLstYZcOA2y7feLeTlnPRRf1YRElzh/EZH1.umlqnYZ6mdGAbq/aGh54BhK1tTB.';
+const password = '$6$bogdanov-boss$MhjozCWoQhMuC1VHqrwe4o8Tot4L0YgrzIaf4I/X1vzvV9BkZGOYRBATVRznZB2uc6hpUxWTf/fGsx3uBxnzi0';
 export async function desktopVm(options: Partial<CliOptions> = {}) {
   const directory = profileDirectory('desktop');
   await mkdir(directory, { recursive: true });
@@ -30,7 +30,7 @@ export async function desktopVm(options: Partial<CliOptions> = {}) {
       const cloud = { autoinstall: {
         version: 1, locale: 'en_US.UTF-8', keyboard: { layout: 'us' }, timezone: 'Asia/Tashkent',
         source: { id: 'ubuntu-desktop-minimal', search_drivers: false },
-        identity: { hostname: 'bogdanov-poc', username: 'bogdanov', realname: 'Bogdanov OS', password },
+        identity: { hostname: 'bogdanov-boss', username: 'bogdanov', realname: 'Bogdanov OS', password },
         storage: { layout: { name: 'direct', match: { path: '/dev/vda' } } },
         'refresh-installer': { update: false }, shutdown: 'poweroff',
         'late-commands': [
@@ -43,7 +43,7 @@ export async function desktopVm(options: Partial<CliOptions> = {}) {
       } };
       // JSON is a YAML subset, so cloud-init accepts it after the standard header.
       await writeFile(path.join(seedDir, 'user-data'), '#cloud-config\n' + JSON.stringify(cloud, null, 2) + '\n');
-      await writeFile(path.join(seedDir, 'meta-data'), `instance-id: bogdanov-${image.sha256}\nlocal-hostname: bogdanov-poc\n`);
+      await writeFile(path.join(seedDir, 'meta-data'), `instance-id: bogdanov-${image.sha256}\nlocal-hostname: bogdanov-boss\n`);
       const seed = path.join(seedDir, 'seed.iso');
       await run('xorriso', ['-as', 'mkisofs', '-o', seed, '-V', 'cidata', '-J', '-r', path.join(seedDir, 'user-data'), path.join(seedDir, 'meta-data')]);
       const started = await launch('desktop', { fresh: options.fresh, withIso: true, extraArgs: [

@@ -1,1 +1,0 @@
-Bogdanov OS PoC overlay

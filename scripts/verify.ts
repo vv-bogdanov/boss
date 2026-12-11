@@ -41,7 +41,7 @@ try {
     check(`El Torito ${label} platforms`, boots.length === 2 && report.includes('BIOS') && report.includes('UEFI'), `${boots.length} images`);
     if (label === 'built') {
       const pvd = await run('xorriso', ['-indev', file, '-pvd_info'], { capture: true });
-      check('built volume id', /Volume Id\s*: BOGDANOV_OS_POC/.test(pvd));
+      check('built volume id', /Volume Id\s*: BOGDANOV_OS_26_04_BOSS_1/.test(pvd));
     }
   }
 

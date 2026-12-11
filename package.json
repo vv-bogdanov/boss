@@ -1,6 +1,6 @@
 {
   "name": "bogdanov-os",
-  "version": "0.0.1",
+  "version": "26.04.1-boss.1",
   "private": true,
   "type": "module",
   "engines": {

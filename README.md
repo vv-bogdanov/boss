@@ -2,15 +2,15 @@
 
 Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workflows to GNOME and aims to run compatible Windows apps through Wine.
 
-**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The 2026-12-11 ISO passed 33 post-build checks; final Live/installed-VM acceptance and real EXE/MSI trials are deferred until pre-release (see STEP.md). Bottles is not used.
+**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The 2026-12-11 ISO passed 33 post-build checks; final Live/installed-VM acceptance and real EXE/MSI trials are deferred until pre-release (see STEP.md). Bottles is not used.
 
 ## Install
 
 Public releases are not published yet. A local build produces
-`output/bogdanov-os-poc-amd64.iso` with a `.sha256` checksum file next
+`output/bogdanov-os-26.04.1-boss.1-amd64.iso` with a `.sha256` checksum file next
 to it.
 
-1. Verify the download: `sha256sum -c bogdanov-os-poc-amd64.iso.sha256`.
+1. Verify the download: `sha256sum -c bogdanov-os-26.04.1-boss.1-amd64.iso.sha256`.
 2. Write the ISO to a USB drive with a standard imaging tool. The drive
    will be erased.
 3. Boot from the USB drive, choose "Try or Install BOSS" in the GRUB
