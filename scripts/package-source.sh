@@ -16,9 +16,15 @@ fi
 
 name="bogdanov-os-${version}-source.tar.gz"
 mkdir -p output
-tar --exclude=.git --exclude=work --exclude=output --exclude=original --exclude=vm \
+# Reproducible archive: sorted entries, commit-time mtimes, fixed
+# ownership and a headerless gzip stream, so the SHA-256 pinned in
+# install-online.sh matches a tarball built anywhere (CI included)
+# from the same tree. Override the timestamp with SOURCE_DATE_EPOCH.
+epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
+tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \
+    --exclude=.git --exclude=work --exclude=output --exclude=original --exclude=vm \
     --exclude=node_modules --exclude='*/__pycache__' --exclude='*.pyc' \
-    -czf "output/$name" .
+    -cf - . | gzip -n > "output/$name"
 (cd output && sha256sum "$name" > "$name.sha256")
 echo "Wrote output/$name"
 cat "output/$name.sha256"
