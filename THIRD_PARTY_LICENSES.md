@@ -25,9 +25,9 @@ Focus logic (see below). License texts for installed packages ship in
 Notes:
 
 - Geist fonts are not included (ADR-069).
-- Project logos and wallpapers are project assets. The wallpapers were
-  provided by the project owner for redistribution inside Bogdanov OS;
-  confirm the exact redistribution rights before public release.
+- Project logos and wallpapers are original project assets drawn by the
+  project owner (AI-assisted) and cleared for redistribution inside
+  Bogdanov OS (owner confirmation 2026-12-11).
 - Pinned versions are recorded in the image at
   `/usr/share/bogdanov-os/packages.txt` and
   `/usr/share/bogdanov-os/ui.txt`.
