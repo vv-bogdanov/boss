@@ -1,64 +1,114 @@
-# Ребрендинг: Ubuntu → Bogdanov OS
+# Rebranding: Ubuntu → Bogdanov OS
 
-Что и где нужно заменить, чтобы стоковая Ubuntu Desktop 26.04.1 LTS выглядела как Bogdanov OS. Карта проверена на хосте с Ubuntu 26.04.1 LTS (совпадает с закреплённой базой в `config.json`) и по исходникам в `original/iso/` (извлечённый ISO).
+What needs to change, and where, so that stock Ubuntu Desktop 26.04.1 LTS
+looks like Bogdanov OS. The map was verified on a host running Ubuntu
+26.04.1 LTS (matching the pinned base in `config.json`) and against the
+sources in `original/iso/` (the extracted ISO).
 
-Связанные документы: [SPEC §4 «Брендинг»](../SPEC.md#4-branding), `ADR-009/010` (один репозиторий, поддерживаемые оверрайды, малые оверрайды вместо копий), `ADR-013` (идемпотентность, сохранение пользовательских настроек), `ADR-020` (оригинальные логотипы и обои, без арта Microsoft/Apple), `ADR-021` (брендинг через поддерживаемые оверрайды, технические идентификаторы Ubuntu сохраняются), `ADR-047` (стоковая замена дорогого несущественного изменения + документированное ограничение).
+Related documents: [SPEC §4 "Branding"](../SPEC.md#4-branding),
+`ADR-009/010` (one repository, supported overrides, small overrides
+instead of copies), `ADR-013` (idempotence, preserving user settings),
+`ADR-020` (original logos and wallpapers, no Microsoft/Apple artwork),
+`ADR-021` (branding through supported overrides, Ubuntu technical
+identifiers preserved), `ADR-047` (stock replacement for an expensive
+nonessential change plus a documented limitation).
 
-## Границы переименования
+## Rename boundaries
 
-- Меняются только отображаемые имя и картинки: `NAME`, `PRETTY_NAME`, `LOGO` в os-release и визуальные ассеты ниже.
-- Не меняются: `ID=ubuntu`, `ID_LIKE=debian`, `VERSION_ID`, кодовые имена, репозитории и механизм обновлений. Иначе сломаются apt, unattended-upgrades и совместимость пакетов (`ADR-021`).
-- Подписанные EFI-бинарники ISO (`EFI/boot/shimx64.efi`, `grubx64.efi`) не заменяются: прошивочный логотип UEFI и Secure Boot остаются как есть, это не уровень ОС.
-- Ассеты внутри снапов (установщик Ubuntu Desktop Bootstrap, App Center) read-only и оверрайдом не заменить — см. шаг 9.
+- Only displayed names and artwork change: `NAME`, `PRETTY_NAME`, `LOGO`
+  in os-release and the visual assets below.
+- Never change: `ID=ubuntu`, `ID_LIKE=debian`, `VERSION_ID`, codenames,
+  repositories, or the update mechanism. Otherwise apt,
+  unattended-upgrades, and package compatibility break (`ADR-021`).
+- Signed ISO EFI binaries (`EFI/boot/shimx64.efi`, `grubx64.efi`) are not
+  replaced: the firmware UEFI logo and Secure Boot stay as they are;
+  that is not the OS level.
+- Assets inside snaps (the Ubuntu Desktop Bootstrap installer, App
+  Center) are read-only and cannot be replaced by an override — see
+  step 9.
 
-## Как файлы попадают в систему (важно для всех шагов)
+## How files reach the system (important for every step)
 
-`install.sh:16-28` копирует из `overlay/` только обычные файлы и только если файл назначения ещё не существует (исключения: `bogdanov-wine.desktop` и `usr/share/bogdanov-os/*`). Последствия:
+`install.sh:16-28` copies only regular files from `overlay/`, and only
+if the destination file does not exist yet (exceptions:
+`bogdanov-wine.desktop` and `usr/share/bogdanov-os/*`). Consequences:
 
-- Симлинки в overlay не копируются (`find -type f`) — класть только обычные файлы.
-- Существующие апстримные файлы оверрайдом не перезаписываются. Поэтому везде ниже схема одна: **новый файл со своим именем + ссылка на него из нового конфига** (os-release LOGO, gsettings-override `99_...`, alternatives Plymouth, drop-in `grub.d/20-bogdanov.cfg`). Единственное исключение — `/etc/os-release`: dpkg-diversion, уже реализован в `install.sh:33-50`.
-- После добавления gsettings-override нужно пересобрать схемы в целевой системе: `glib-compile-schemas /usr/share/glib-2.0/schemas` (добавить в `install.sh`/`components.sh`).
+- Symlinks in overlay are not copied (`find -type f`) — ship regular
+  files only.
+- Existing upstream files are never overwritten by an override. The
+  pattern everywhere below is therefore: **a new file with our own name
+  plus a reference to it from a new config** (os-release `LOGO`,
+  gsettings override `99_...`, Plymouth alternatives, drop-in
+  `grub.d/20-bogdanov.cfg`). The single exception is `/etc/os-release`:
+  a dpkg diversion, already implemented in `install.sh:33-50`.
+- After adding a gsettings override, rebuild the schemas in the target
+  system: `glib-compile-schemas /usr/share/glib-2.0/schemas` (add to
+  `install.sh`/`components.sh`).
 
-## Инвентарь: где что лежит
+## Inventory: where everything lives
 
-| Поверхность | Файл на Ubuntu 26.04 | Что сейчас | Статус в репо |
+| Surface | File on Ubuntu 26.04 | Current state | Repo status |
 |---|---|---|---|
-| Имя ОС / «О системе» | `/usr/lib/os-release` → `/etc/os-release` | `NAME="Ubuntu"`, `LOGO=ubuntu-logo` | ✅ PoC: NAME/PRETTY в `install.sh:47` |
-| Логотипы | `/usr/share/pixmaps/ubuntu-logo.svg`, `ubuntu-logo-text[-dark].svg/png` | Логотип Ubuntu (белый текст на тёмном, `#fff` + оранжевый) | ❌ нет файлов Bogdanov |
-| GRUB установленной системы | `/etc/default/grub` (`GRUB_DISTRIBUTOR`), drop-in'ы `/etc/default/grub.d/*.cfg` | Динамически из os-release; графической темы нет | ✅ PoC: `overlay/etc/default/grub.d/20-bogdanov.cfg` |
-| GRUB Live-ISO | Внутри ISO: `boot/grub/grub.cfg`, `boot/grub/loopback.cfg` | «Try or Install Ubuntu», «Ubuntu (safe graphics)» | ❌ не переименовано (пробел, шаг 6) |
-| ISO-носитель | `.disk/info`, volume label ISO | `Ubuntu 26.04.1 LTS "Resolute Raccoon" ...` | ✅ PoC: `scripts/media.py:69`, `-volid BOGDANOV_OS_POC` в `scripts/iso.mjs:117` |
-| Plymouth (загрузка) | Alternatives `default.plymouth` → тема `bgrt`; картинки `/usr/share/plymouth/themes/spinner/` (`watermark.png` = симлинк на `ubuntu-logo-text-dark.png`, 187×72) | Прошивочный логотип железа (BGRT) + Ubuntu-watermark + стоковый спиннер | ❌ своей темы нет (шаг 5) |
-| Вход GDM: логотип | `[org.gnome.login-screen] logo=...` в `/usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override` | `/usr/share/pixmaps/ubuntu-logo-text-dark.svg` | ❌ (шаг 3) |
-| Вход GDM: фон греетера | `[org.gnome.desktop.background:GNOME-Greeter]` в том же файле | `warty-final-ubuntu.png` / `ubuntu-wallpaper-d.png` | ❌ (шаг 3) |
-| Обои рабочего стола | `[org.gnome.desktop.background:ubuntu]` в том же файле; файлы `/usr/share/backgrounds/` | `warty-final-ubuntu.png` (светлая) / `ubuntu-wallpaper-d.png` (тёмная) | ❌ (шаг 3) |
-| Экран блокировки | `[org.gnome.desktop.screensaver:ubuntu] picture-uri` | `warty-final-ubuntu.png` | ❌ (шаг 3) |
-| Иконка дистрибутива | `/usr/share/icons/Yaru/{16..256}/places/distributor-logo.png`, `scalable/places/distributor-logo-symbolic.svg` | Ubuntu в Yaru | ❌ придёт с темой Bogdanov Default (шаг 8) |
-| Установщик | Bootstrap/Subiquity в squashfs ISO; дефолты — `20_ubuntu-desktop-installer-*.gschema.override` | Ubuntu | ⚠️ имя — проверить в VM; ассеты snap не заменить (шаг 9) |
-| Прочее (по желанию) | `/etc/lsb-release`, `/etc/issue`, звуки `/usr/share/sounds/Yaru` | Ubuntu | В SPEC §4 не требуются |
+| OS name / "About" | `/usr/lib/os-release` → `/etc/os-release` | `NAME="Ubuntu"`, `LOGO=ubuntu-logo` | ✅ PoC: NAME/PRETTY in `install.sh` |
+| Logos | `/usr/share/pixmaps/ubuntu-logo.svg`, `ubuntu-logo-text[-dark].svg/png` | Ubuntu logo (white text on dark, `#fff` + orange) | ✅ files added (step 2) |
+| Installed-system GRUB | `/etc/default/grub` (`GRUB_DISTRIBUTOR`), drop-ins `/etc/default/grub.d/*.cfg` | Derived dynamically from os-release; no graphical theme | ✅ PoC: `overlay/etc/default/grub.d/20-bogdanov.cfg` |
+| Live-ISO GRUB | Inside the ISO: `boot/grub/grub.cfg`, `boot/grub/loopback.cfg` | "Try or Install Ubuntu", "Ubuntu (safe graphics)" | ✅ renamed (step 6) |
+| ISO medium | `.disk/info`, ISO volume label | `Ubuntu 26.04.1 LTS "Resolute Raccoon" ...` | ✅ PoC: `scripts/media.py`, `-volid BOGDANOV_OS_POC` in `scripts/iso.ts` |
+| Plymouth (boot) | Alternatives `default.plymouth` → `bgrt` theme; images in `/usr/share/plymouth/themes/spinner/` (`watermark.png` = symlink to `ubuntu-logo-text-dark.png`, 187×72) | Firmware logo (BGRT) + Ubuntu watermark + stock spinner | ⚠️ watermark/fallback are BOSS; own theme not yet (step 5) |
+| GDM sign-in: logo | `[org.gnome.login-screen] logo=...` in `/usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override` | `/usr/share/pixmaps/ubuntu-logo-text-dark.svg` | ✅ (step 3) |
+| GDM sign-in: greeter background | `[org.gnome.desktop.background:GNOME-Greeter]` in the same file | `warty-final-ubuntu.png` / `ubuntu-wallpaper-d.png` | ✅ (step 3) |
+| Desktop wallpapers | `[org.gnome.desktop.background:ubuntu]` in the same file; files in `/usr/share/backgrounds/` | `warty-final-ubuntu.png` (light) / `ubuntu-wallpaper-d.png` (dark) | ✅ (step 3) |
+| Lock screen | `[org.gnome.desktop.screensaver:ubuntu] picture-uri` | `warty-final-ubuntu.png` | ✅ (step 3) |
+| Distributor icon | `/usr/share/icons/Yaru/{16..256}/places/distributor-logo.png`, `scalable/places/distributor-logo-symbolic.svg` | Ubuntu in Yaru | ✅ replaced in `ui.sh` (step 8) |
+| Installer | Bootstrap/Subiquity in the ISO squashfs; defaults in `20_ubuntu-desktop-installer-*.gschema.override` | Ubuntu | ⚠️ snap assets cannot be replaced (step 9) |
+| Other (optional) | `/etc/lsb-release`, `/etc/issue`, sounds in `/usr/share/sounds/Yaru` | Ubuntu | Not required by SPEC §4 |
 
-## Нужные ассеты (создать до шагов 2–5)
+## Assets needed (create before steps 2–5)
 
-- [ ] Мастер-логотип: SVG (знак отдельно и версия «знак + текст Bogdanov OS» горизонтально), оригинальный арт (`ADR-020`).
-- [x] `boss-logo.svg` — квадратный знак для `LOGO=` в os-release (2026-12-10: новые имена `boss-*` для ссылок, которые мы контролируем — `LOGO=` и login-screen override; но gnome-control-center и Plymouth watermark жёстко зашиты на стоковые пути `ubuntu-logo-text*`, поэтому те base-files файлы диверсифицируются в `ui.sh` и заменяются тем же содержимым BOSS).
-- [x] `boss-logo-text.svg` (тёмные глифы для светлого фона) и `boss-logo-text-dark.svg` (белые глифы для тёмного фона) — аналоги пары ubuntu-logo-text/-dark. PNG 187×72 генерируются при билде (`rsvg-convert` в `ui.sh`), не лежат в репозитории.
-- [x] Обои: `bogdanov-wallpaper-light.jpg`, `bogdanov-wallpaper-dark.jpg` — 1672×941 JPEG q95, конвертированы из пользовательских PNG (2026-12-10) и уже стоят по умолчанию через schema-override в `ui.sh` (шаг 3).
-- [ ] `watermark.png` для Plymouth: прозрачный PNG белого логотипа с текстом, ориентир — стоковый 187×72 (для hi-dpi лучше в 2–4 раза больше, Plymouth сам масштабирует).
-- [ ] Опционально: кадры спиннера свои (простые точки/дуга), если не переиспользуем стоковые (см. шаг 5, лицензия).
+- [ ] Master logo: SVG (mark on its own, plus a horizontal "mark +
+  Bogdanov OS text" version), original artwork (`ADR-020`).
+- [x] `boss-logo.svg` — square mark for `LOGO=` in os-release (2026-12-10:
+  new `boss-*` names for references we control — `LOGO=` and the
+  login-screen override; but gnome-control-center and the Plymouth
+  watermark hardcode the stock `ubuntu-logo-text*` paths, so those
+  base-files are diverted in `ui.sh` and replaced with the same BOSS
+  content).
+- [x] `boss-logo-text.svg` (dark glyphs for light backgrounds) and
+  `boss-logo-text-dark.svg` (white glyphs for dark backgrounds) —
+  analogues of the ubuntu-logo-text/-dark pair. 187×72 PNGs are
+  generated at build time (`rsvg-convert` in `ui.sh`), not committed.
+- [x] Wallpapers: `bogdanov-wallpaper-light.jpg`,
+  `bogdanov-wallpaper-dark.jpg` — 1672×941 JPEG q95, converted from
+  user PNGs (2026-12-10), already the defaults via the schema override
+  in `ui.sh` (step 3).
+- [ ] Plymouth `watermark.png`: transparent PNG of the white logo with
+  text, stock 187×72 as a reference (2–4× larger is better for hi-dpi;
+  Plymouth scales it itself).
+- [ ] Optional: own spinner frames (simple dots/arc) if we do not reuse
+  the stock ones (see step 5, license).
 
-Исходники-мастера держать в `assets/branding/src/` (SPEC §3: `assets/` — общий арт), экспорты класть в `overlay/...` по путям из шагов ниже. Сейчас каталога `assets/` в репозитории нет.
+Keep master sources in `assets/branding/src/` (SPEC §3: `assets/` is
+shared artwork) and put exports into `overlay/...` at the paths from the
+steps below. That directory does not exist in the repository yet.
 
-## Шаг 1. Имя ОС в os-release — сделано в PoC, добавить LOGO
+## Step 1. OS name in os-release — done in PoC, add LOGO
 
-Уже работает (`install.sh:33-50`): dpkg-diversion `/etc/os-release` → `/etc/os-release.ubuntu`, генерируется из `/usr/lib/os-release` с заменой `NAME`/`PRETTY_NAME`, остальные ключи (`ID=ubuntu` и т.д.) сохраняются.
+Already working (`install.sh`): a dpkg diversion
+`/etc/os-release` → `/etc/os-release.ubuntu`, generated from
+`/usr/lib/os-release` with `NAME`/`PRETTY_NAME` replaced; all other keys
+(`ID=ubuntu` etc.) are preserved.
 
-Добавить в словарь `branding` в `install.sh:47`: `'LOGO': '"boss-logo"'` — тогда «О системе» покажет наш знак из `/usr/share/pixmaps/` (шаг 2). About-имя (PRETTY_NAME) — «Bogdanov OS Suite (BOSS)» по ADR-066.
+Add `'LOGO': '"boss-logo"'` to the `branding` dict in `install.sh` —
+then "About" shows our mark from `/usr/share/pixmaps/` (step 2). The
+About name (PRETTY_NAME) is "Bogdanov OS Suite (BOSS)" per ADR-066.
 
-Проверка (в целевой VM, не на хосте): `grep -E '^(NAME|PRETTY_NAME|LOGO|ID)=' /etc/os-release`; открыть GNOME Settings → About; убедиться, что apt/обновления работают как обычно.
+Check (in the target VM, not on the host):
+`grep -E '^(NAME|PRETTY_NAME|LOGO|ID)=' /etc/os-release`; open GNOME
+Settings → About; make sure apt/updates work as usual.
 
-## Шаг 2. Логотипы в pixmaps
+## Step 2. Logos in pixmaps
 
-Файлы в overlay (новые имена, апстримные не трогаем):
+Files in overlay (new names; upstream files untouched):
 
 ```
 overlay/usr/share/pixmaps/boss-logo.svg
@@ -66,11 +116,14 @@ overlay/usr/share/pixmaps/boss-logo-text.svg
 overlay/usr/share/pixmaps/boss-logo-text-dark.svg
 ```
 
-Проверка: шаг 1 (About). Откат: удалить файлы, вернуть `LOGO=ubuntu-logo`.
+Check: step 1 (About). Rollback: delete the files, restore
+`LOGO=ubuntu-logo`.
 
-## Шаг 3. Один gsettings-override на обои, блокировку и GDM
+## Step 3. One gsettings override for wallpapers, lock screen, and GDM
 
-Файл `overlay/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override` (номер `99_` — по конвенции glib-compile-schemas файлы с большим номером имеют высший приоритет над `10_ubuntu-settings`):
+File `overlay/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override`
+(the `99_` number — per glib-compile-schemas convention, files with a
+larger number win over `10_ubuntu-settings`):
 
 ```ini
 [org.gnome.desktop.background:ubuntu]
@@ -88,32 +141,60 @@ picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
 logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
 ```
 
-Плюс в `install.sh`/`components.sh` после копирования overlay: `glib-compile-schemas /usr/share/glib-2.0/schemas` в chroot целевой системы. Сами обои: `overlay/usr/share/backgrounds/bogdanov-wallpaper-{light,dark}.png`.
+Plus, in `install.sh`/`components.sh` after copying overlay:
+`glib-compile-schemas /usr/share/glib-2.0/schemas` in a chroot of the
+target system. The wallpapers themselves:
+`overlay/usr/share/backgrounds/bogdanov-wallpaper-{light,dark}.png`.
 
-Альтернатива для GDM — `[org/gnome/login-screen] logo=...` в `/etc/gdm3/greeter.dconf-defaults` (файл документирует ровно этот ключ). Не используем: три поверхности греетера уже задаются одним schema-override рядом с обоями рабочего стола, второй механизм только добавит рассинхрон.
+Alternative for GDM — `[org/gnome/login-screen] logo=...` in
+`/etc/gdm3/greeter.dconf-defaults` (that file documents exactly this
+key). We do not use it: the three greeter surfaces are already set by
+one schema override next to the desktop wallpapers; a second mechanism
+would only drift apart.
 
-Проверка (новый пользователь в VM — существующие пользователи schema-override не перекрашивает, это правильно по `ADR-013`): рабочий стол в светлой и тёмной теме, `Super+L` (блокировка), экран входа после логаута/ребута — логотип под списком пользователей и фон; `gsettings get org.gnome.desktop.background picture-uri` в сессии `ubuntu`.
+Check (a new user in the VM — a schema override does not repaint
+existing users, which is correct per `ADR-013`): desktop in light and
+dark themes, `Super+L` (lock), the sign-in screen after logout/reboot —
+logo under the user list and background;
+`gsettings get org.gnome.desktop.background picture-uri` in the
+`ubuntu` session.
 
-## Шаг 4. GRUB установленной системы — сделано в PoC
+## Step 4. Installed-system GRUB — done in PoC
 
-`overlay/etc/default/grub.d/20-bogdanov.cfg` задаёт `GRUB_DISTRIBUTOR="Bogdanov OS"`; после установки в целевой системе выполнить `update-grub`, заголовок меню станет «Bogdanov OS». Графической темы GRUB в Ubuntu нет — текстовое меню для MVP достаточно (`ADR-047`); если позже захотим картинку: `GRUB_THEME=/usr/share/grub/themes/bogdanov/theme.txt` в тот же drop-in и тема в `overlay/usr/share/grub/themes/bogdanov/`.
+`overlay/etc/default/grub.d/20-bogdanov.cfg` sets
+`GRUB_DISTRIBUTOR="Bogdanov OS"`; after installation, run `update-grub`
+in the target system and the menu title becomes "Bogdanov OS". Ubuntu
+has no graphical GRUB theme — a text menu is enough for the MVP
+(`ADR-047`); if we want artwork later: `GRUB_THEME=/usr/share/grub/themes/bogdanov/theme.txt`
+in the same drop-in plus a theme in `overlay/usr/share/grub/themes/bogdanov/`.
 
-Проверка: ребут VM, заголовок пункта загрузки; Live-меню — шаг 6.
+Check: reboot the VM, boot entry title; Live menu — step 6.
 
-## Шаг 5. Plymouth: своя тема загрузки
+## Step 5. Plymouth: our own boot theme
 
-Сейчас на хосте: `default.plymouth` → `bgrt` (приоритет 110), тема bgrt использует `ImageDir=/usr/share/plymouth/themes//spinner`, `UseFirmwareBackground=true` — виден прошивочный логотип железа, а `watermark.png` спиннера — симлинк на Ubuntu-логотип. Пока тема bgrt, наш логотип не показать в принципе. Статус 2026-12-10: `watermark.png` (через диверсию `ubuntu-logo-text-dark.png`) и `bgrt-fallback.png` уже BOSS в установленной системе; Live-initrd перегенерируется при билде (`rootfs.sh` для bogdanov-live + подмена в `media.py finish`), чтобы и Live-загрузка показывала BOSS. Полная своя тема с `UseFirmwareBackground=false` — позже.
+Current host state: `default.plymouth` → `bgrt` (priority 110), the
+bgrt theme uses `ImageDir=/usr/share/plymouth/themes//spinner`,
+`UseFirmwareBackground=true` — the firmware hardware logo is visible,
+and the spinner `watermark.png` is a symlink to the Ubuntu logo. While
+the bgrt theme is active, our logo cannot be shown at all. Status
+2026-12-10: `watermark.png` (via the diverted
+`ubuntu-logo-text-dark.png`) and `bgrt-fallback.png` are already BOSS
+in the installed system; the Live initrd is regenerated at build time
+(`rootfs.sh` for bogdanov-live plus the swap in `media.py finish`), so
+the Live boot also shows BOSS. A full own theme with
+`UseFirmwareBackground=false` — later.
 
-Своя тема `overlay/usr/share/plymouth/themes/bogdanov/`:
+Own theme `overlay/usr/share/plymouth/themes/bogdanov/`:
 
 ```
 bogdanov.plymouth
-watermark.png      (наш белый логотип с текстом)
-throbber-*.png     (свои кадры, либо опция B ниже)
-animation-*.png    (если нужны для two-step)
+watermark.png      (our white logo with text)
+throbber-*.png     (own frames, or option B below)
+animation-*.png    (if needed for two-step)
 ```
 
-Скелет `bogdanov.plymouth` (ключи сверены со стоковыми `bgrt.plymouth`/`spinner.plymouth` на хосте):
+Skeleton `bogdanov.plymouth` (keys verified against the stock
+`bgrt.plymouth`/`spinner.plymouth` on the host):
 
 ```ini
 [Plymouth Theme]
@@ -148,14 +229,23 @@ UseEndAnimation=false
 UseFirmwareBackground=false
 ```
 
-Кадры спиннера — два варианта, выбрать и проверить в VM:
+Spinner frames — two options, pick one and verify in a VM:
 
-- **A. Свои кадры** в `ImageDir` темы (оригинальные простые точки). Полностью свой арт, без вопросов лицензий.
-- **B. Script-тема** (`ModuleName=script`, `bogdanov.script`): кадры грузить по абсолютным путям из стокового `/usr/share/plymouth/themes/spinner/`, свой только watermark. Так устроены темы у Ubuntu Core (документация «Add a splash screen», documentation.ubuntu.com). Синтаксис скрипта сверить с примерами Plymouth и проверить в VM — не проверен в проекте.
+- **A. Own frames** in the theme `ImageDir` (original simple dots).
+  Fully own artwork, no license questions.
+- **B. Script theme** (`ModuleName=script`, `bogdanov.script`): load
+  frames by absolute paths from the stock
+  `/usr/share/plymouth/themes/spinner/`, only the watermark is ours.
+  This is how Ubuntu Core themes work (see "Add a splash screen",
+  documentation.ubuntu.com). Verify the script syntax against Plymouth
+  examples and in a VM — not yet verified in this project.
 
-Копировать стоковые кадры файлами в overlay не рекомендуется: это полная копия апстрима (`ADR-010` против) и нужен разбор лицензии/происхождения (`ADR-014/046`).
+Copying stock frames as files into overlay is not recommended: it is a
+full upstream copy (`ADR-010` argues against it) and needs a
+license/provenance review (`ADR-014/046`).
 
-Активация в целевой системе (в `install.sh`/`components.sh`, после overlay):
+Activation in the target system (in `install.sh`/`components.sh`,
+after overlay):
 
 ```bash
 chroot "$target" update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/bogdanov/bogdanov.plymouth 120
@@ -163,40 +253,80 @@ chroot "$target" update-alternatives --set default.plymouth /usr/share/plymouth/
 chroot "$target" update-initramfs -u
 ```
 
-(`plymouthd.conf` не трогаем: файл существует в целевой системе, оверрайд его не перезапишет — см. «Как файлы попадают в систему». Приоритет 120 > стокового bgrt 110.)
+(We do not touch `plymouthd.conf`: the file exists in the target
+system, an override will not overwrite it — see "How files reach the
+system". Priority 120 > stock bgrt 110.)
 
-Проверка — только ребут VM: загрузка, завершение работы, перезагрузка; заодно режим без `splash` (текст) не должен ломаться. На живом хосте Plymouth виден только после ребута — не тестировать на хосте.
+Check — VM reboot only: boot, shutdown, reboot; make sure the
+no-`splash` (text) mode still works. On a live host Plymouth is visible
+only after a reboot — do not test it on the host.
 
-## Шаг 6. Live-ISO: меню GRUB и носитель
+## Step 6. Live ISO: GRUB menu and medium
 
-Сделано: `.disk/info` (`scripts/media.py:69`), volume label и `bogdanov-poc.json` (`scripts/iso.mjs:90,117`), пересчёт контрольных сумм изменённых файлов (`scripts/iso.mjs:95-115`).
+Done: `.disk/info` (`scripts/media.py`), volume label and
+`bogdanov-poc.json` (`scripts/iso.ts`), checksum recomputation for
+changed files (`scripts/iso.ts`).
 
-Осталось в `scripts/media.py` (функция, которая копирует `boot/grub` и правит `layerfs-path`): переименовать пункты меню в `grub.cfg` и `loopback.cfg`:
+Still to do in `scripts/media.py` (the function that copies
+`boot/grub` and fixes `layerfs-path`): rename the menu entries in
+`grub.cfg` and `loopback.cfg`:
 
 - `Try or Install Ubuntu` → `Try or Install Bogdanov OS`
 - `Ubuntu (safe graphics)` → `Bogdanov OS (safe graphics)`
 
-Проверка: извлечь `boot/grub/grub.cfg` из собранного ISO и `grep -i ubuntu` (допустимы только технические пути); ребут VM с ISO — меню загрузки.
+Check: extract `boot/grub/grub.cfg` from the built ISO and
+`grep -i ubuntu` (only technical paths may remain); reboot the VM from
+the ISO — boot menu.
 
-## Шаг 7. GRUB_DISTRIBUTOR и имя после установки
+## Step 7. GRUB_DISTRIBUTOR and the name after installation
 
-См. шаг 4. Дополнительно убедиться в VM, что установщик не затирает имя своим: после установки `/target/etc/os-release` в установленной системе — наш вариант (diversion применяется в rootfs до упаковки, `install.sh` вызывается и для Live, и для install-корней, PLAN §Development workflow).
+See step 4. Additionally, verify in the VM that the installer does not
+overwrite the name with its own: after installation,
+`/target/etc/os-release` in the installed system is ours (the diversion
+is applied in the rootfs before packing; `install.sh` runs for both
+Live and install roots, PLAN §Development workflow).
 
-## Шаг 8. Иконка дистрибутива (distributor-logo)
+## Step 8. Distributor icon (distributor-logo)
 
-Сток: Yaru `places/distributor-logo.png` (все размеры) + `distributor-logo-symbolic.svg`. Файлы Yaru оверрайдом не перезаписать (существуют). Нормальный путь: тема Bogdanov Default наследует Yaru и переопределяет `places/distributor-logo*` у себя — это задача этапа 4 (Interface, PLAN Milestones), вместе с остальной темой. До неё «О системе» закрываем шагом 1–2 (`LOGO=` в pixmaps). Статус 2026-12-10: distributor в Yaru уже заменён прямым overwrite в `ui.sh` (PNG всех размеров генерируются из `distributor-logo.svg`, symbolic — из файла пользователя).
+Stock: Yaru `places/distributor-logo.png` (all sizes) +
+`distributor-logo-symbolic.svg`. Yaru files cannot be overwritten by an
+override (they exist). The proper path: the Bogdanov Default theme
+inherits Yaru and overrides `places/distributor-logo*` itself — that is
+stage 4 (Interface, PLAN Milestones) work, together with the rest of
+the theme. Until then, "About" is covered by steps 1–2 (`LOGO=` in
+pixmaps). Status 2026-12-10: the distributor in Yaru is already
+replaced by a direct overwrite in `ui.sh` (PNGs of all sizes generated
+from `distributor-logo.svg`, symbolic from the user's file).
 
-## Шаг 9. Установщик (Bootstrap/Subiquity)
+## Step 9. Installer (Bootstrap/Subiquity)
 
-- Имя: проверить в VM, что установщик показывает «Bogdanov OS» (основание: `NAME` из os-release уже заменён в rootfs). Не проверено — только визуальная приёмка `vm:installer`.
-- `.disk/info` — стоковый байт-в-байт (шаг 6): кастомная первая строка ломает парсер bootstrap, доказано бисекцией 2026-12-10.
-- Картинки и тексты внутри снапа установщика оверрайдом не заменить (read-only squashfs). Форка снапа нет (`ADR-004`). Если вид установщика останется ubuntu-ым — документированное ограничение MVP по `ADR-047`, доработка — отдельной темой после MVP.
-- Эксперимент 2026-12-10: Welcome-логотип живёт в Flutter-ассетах снапа (`assets/welcome/logo-{light,dark}.svg`). Bind-mount поверх них снаружи снапа не виден (snap-confine монтирует squashfs поверх), внутри snap-shell — виден только запущенному оттуда клиенту; сервер и клиент живут в разных mount namespaces. Продуктивно закрепить проверку нельзя без перепаковки снапа (seed-asserts), поэтому вид установщика остаётся стоковым Ubuntu осознанно (документированное ограничение), а имя на десктопе — «Install Bogdanov OS» от os-release.
-- Применение темы после установки — автоматически (`ADR-038`): установленные обои/GDM/Plymouth берутся из той же корневой ФС.
+- Name: verify in the VM that the installer shows "Bogdanov OS" (basis:
+  `NAME` from os-release is already replaced in the rootfs). Not yet
+  verified — visual acceptance via `vm:installer` only.
+- `.disk/info` — stock, byte for byte (step 6): a custom first line
+  breaks the bootstrap parser, proven by bisection on 2026-12-10.
+- Artwork and texts inside the installer snap cannot be replaced by an
+  override (read-only squashfs). There is no snap fork (`ADR-004`). If
+  the installer keeps looking Ubuntu-like, that is a documented MVP
+  limitation per `ADR-047`; rework is a separate post-MVP topic.
+- Experiment 2026-12-10: the Welcome logo lives in the snap's Flutter
+  assets (`assets/welcome/logo-{light,dark}.svg`). A bind-mount over
+  them from outside the snap is not visible (snap-confine mounts the
+  squashfs on top); inside snap-shell it is visible only to a client
+  started from there; server and client live in different mount
+  namespaces. The check cannot be pinned productively without
+  repacking the snap (seed asserts), so the installer look stays stock
+  Ubuntu deliberately (documented limitation), while the desktop name
+  is "Install Bogdanov OS" from os-release.
+- Applying the theme after installation is automatic (`ADR-038`): the
+  installed wallpapers/GDM/Plymouth come from the same root filesystem.
 
-## Шаг 10. Превью на живом хосте (не продукт!)
+## Step 10. Preview on the live host (not the product!)
 
-Системные поверхности хоста (os-release diversion, Plymouth, GRUB-меню) на рабочем хосте не трогаем: Plymouth/GRUB видны только после ребута, а diversion os-release влияет на инструменты самого хоста. Для «посмотреть, как будет выглядеть» достаточно пользовательского уровня:
+Do not touch host system surfaces (the os-release diversion, Plymouth,
+the GRUB menu) on a working host: Plymouth/GRUB are visible only after
+a reboot, and an os-release diversion affects the host's own tools. For
+"see how it will look", the user level is enough:
 
 ```bash
 gsettings set org.gnome.desktop.background picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.jpg"
@@ -204,22 +334,51 @@ gsettings set org.gnome.desktop.background picture-uri-dark "file://$PWD/assets/
 gsettings set org.gnome.desktop.screensaver picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.jpg"
 ```
 
-Откат: `gsettings reset org.gnome.desktop.background picture-uri` (и т.д.). Остальной вид хоста — по корневому [COOKBOOK.md](../COOKBOOK.md) (тема, иконки, BOSS через `npm run boss:watch`).
+Rollback: `gsettings reset org.gnome.desktop.background picture-uri`
+(etc.). The rest of the host look follows the root
+[COOKBOOK.md](../COOKBOOK.md) (theme, icons, BOSS via
+`npm run boss:watch`).
 
-Системный ребрендинг хоста для экспериментов — только с бэкапами (`*.before`) по образцу install.sh и пониманием, что обновления пакетов Ubuntu могут откатить файлы без diversion/alternatives. В продукт это не идёт.
+System rebranding of the host for experiments — only with backups
+(`*.before`) following the install.sh pattern, understanding that
+Ubuntu package updates may roll files back without a diversion or
+alternatives. It does not ship in the product.
 
-## Порядок внедрения и приёмки
+## Rollout and acceptance order
 
-1. Ассеты (чеклист выше) — от дизайнера/владельца; до их появления шаги 2–3 и 5 не выполнить даже плейсхолдерно можно на существующем `boss-logo.svg` из `extensions/boss@bogdanov-os/` — но это плейсхолдер, не финальный логотип.
-2. Overlay + install.sh (шаги 1–5), `media.py` (шаг 6).
-3. `npm run build`, затем `npm run vm:installer` (Live-меню, установщик, первая загрузка) и `npm run vm:desktop` (автоустановка, рабочий стол, блокировка, вход).
-4. Визуальная приёмка по SPEC §4/§12: имя в About, GRUB, Plymouth (boot/shutdown/reboot), GDM-логотип и фон, обои светлая/тёмная, экран блокировки. Скриншоты остаются в `vm/` (`ADR-059`).
-5. Зафиксировать в PLAN §Engineering notes, что именно проверено; непроверенные пункты (установщик, script-тема Plymouth, About-иконка) не заявлять как готовые (`AGENTS.md`: различать проверку вызова, запуск и визуальную приёмку).
+1. Assets (checklist above) — from the designer/owner; until they
+   exist, steps 2–3 and 5 cannot be done even as placeholders except on
+   the existing `boss-logo.svg` from `extensions/boss@bogdanov-os/` —
+   but that is a placeholder, not the final logo.
+2. Overlay + install.sh (steps 1–5), `media.py` (step 6).
+3. `npm run build`, then `npm run vm:installer` (Live menu, installer,
+   first boot) and `npm run vm:desktop` (autoinstall, desktop, lock,
+   sign-in).
+4. Visual acceptance per SPEC §4/§12: name in About, GRUB, Plymouth
+   (boot/shutdown/reboot), GDM logo and background, light/dark
+   wallpapers, lock screen. Screenshots stay in `vm/` (`ADR-059`).
+5. Record in PLAN §Engineering notes exactly what was verified;
+   unverified items (installer, Plymouth script theme, About icon)
+   must not be claimed as done (`AGENTS.md`: distinguish invocation
+   check, actual run, and visual acceptance).
 
-## Источники
+## Sources
 
-- Локальный хост Ubuntu 26.04.1 LTS: `/usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override`, `/usr/share/plymouth/themes/{bgrt,spinner}`, `/etc/gdm3/greeter.dconf-defaults`, `/usr/share/pixmaps/ubuntu-logo*`, `/usr/share/icons/Yaru/**/distributor-logo*` — проверено осмотром файлов.
-- Извлечённый ISO в `original/iso/`: `boot/grub/grub.cfg`, `boot/grub/loopback.cfg`, `.disk/info`.
-- Документация Ubuntu Core «Add a splash screen» (documentation.ubuntu.com): структура Plymouth-темы (`.plymouth` + `.script` + изображения), включение через `quiet splash`.
-- man `glib-compile-schemas`: файлы оверрайдов с большим номером (`nn_` 00–99) имеют высший приоритет.
-- wiki.ubuntu.com/Live_CD_customization — общий исторический гайд по ремастерингу и смене дефолтов (тема, обои, иконки); Cubic (discourse.ubuntu.com) рассматривался как альтернатива, но не вписывается в автоматическую сборку — см. PLAN §Approaches to evaluate.
+- Local Ubuntu 26.04.1 LTS host:
+  `/usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override`,
+  `/usr/share/plymouth/themes/{bgrt,spinner}`,
+  `/etc/gdm3/greeter.dconf-defaults`,
+  `/usr/share/pixmaps/ubuntu-logo*`,
+  `/usr/share/icons/Yaru/**/distributor-logo*` — verified by inspecting
+  the files.
+- Extracted ISO in `original/iso/`: `boot/grub/grub.cfg`,
+  `boot/grub/loopback.cfg`, `.disk/info`.
+- Ubuntu Core documentation "Add a splash screen"
+  (documentation.ubuntu.com): Plymouth theme structure (`.plymouth` +
+  `.script` + images), enabling via `quiet splash`.
+- `glib-compile-schemas` man page: override files with a larger number
+  (`nn_` 00–99) have higher priority.
+- wiki.ubuntu.com/Live_CD_customization — general historical guide to
+  remastering and changing defaults (theme, wallpapers, icons); Cubic
+  (discourse.ubuntu.com) was considered as an alternative but does not
+  fit the automated build — see PLAN §Approaches to evaluate.
