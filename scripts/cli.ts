@@ -8,7 +8,7 @@ import { installComponents } from './builder.ts';
 import { desktopVm } from './autoinstall.ts';
 import { runChecks } from './check.ts';
 
-const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io', 'shellcheck', 'pyflakes3', 'desktop-file-utils'];
+const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io', 'shellcheck', 'pyflakes3', 'desktop-file-utils', 'gh'];
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker'];
 function checkNode() {
   if (Number(process.versions.node.split('.')[0]) !== 24) throw new Error('Use the project Node version: nvm use');

@@ -228,6 +228,14 @@ tag/version check passes). Registration is a one-time manual step
    artifact, and drafts the release. The maintainer reviews the
    draft + artifact, then publishes or deletes the draft.
 
+Private vulnerability reporting (manual, once): enable in repo
+Settings → Advanced Security (\"Private vulnerability reporting\" →
+Enable), or via the GitHub CLI/API after `gh auth login`:
+`gh api repos/vv-bogdanov/boss/private-vulnerability-reporting`
+(check) and `gh api -X PUT
+repos/vv-bogdanov/boss/private-vulnerability-reporting -f
+enabled=true` (enable). `gh` is installed by `npm run setup`.
+
 Runner security boundary: the workflow triggers only on `v*` tags
 pushed by the maintainer — never on pull requests or branches — so
 no untrusted code executes on the host.
