@@ -190,6 +190,11 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   const digest = await sha256(temporary);
   await rename(temporary, builtIso);
   await writeFile(`${builtIso}.sha256`, `${digest}  ${path.basename(builtIso)}\n`);
+  // Stable "latest" alias: the checksum for the unversioned
+  // bogdanov-os.iso name, so download links and verify instructions
+  // never change between releases (the ISO object itself is copied
+  // to that name at publication time, see RELEASE.md).
+  await writeFile(at('output', 'bogdanov-os.iso.sha256'), `${digest}  bogdanov-os.iso\n`);
   const boot = await run('xorriso', ['-indev', builtIso, '-report_el_torito', 'plain', '-report_system_area', 'plain'], { capture: true });
   await writeFile(at('output', 'boot-layout.txt'), boot);
   let gitCommit = 'unknown';

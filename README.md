@@ -11,8 +11,8 @@ Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workfl
 Install on a fresh machine (write the ISO to USB, boot it, use the stock installer):
 
 ```bash
-# after downloading and verifying the ISO (see Install below)
-sha256sum -c bogdanov-os-26.04.1-boss.1-amd64.iso.sha256
+# after downloading bogdanov-os.iso (stable latest-release name; see Install below)
+sha256sum -c bogdanov-os.iso.sha256
 ```
 
 Or install over your existing Ubuntu Desktop 26.04 LTS (amd64) in one command:
@@ -34,7 +34,9 @@ Public releases are not published yet. A local build produces
 `output/bogdanov-os-26.04.1-boss.1-amd64.iso` with a `.sha256` checksum file next
 to it.
 
-1. Verify the download: `sha256sum -c bogdanov-os-26.04.1-boss.1-amd64.iso.sha256`.
+1. Verify the download: `sha256sum -c bogdanov-os.iso.sha256` (the unversioned
+   stable name always points at the latest release; versioned filenames such
+   as `bogdanov-os-26.04.1-boss.1-amd64.iso` are published alongside it).
 2. Write the ISO to a USB drive with a standard imaging tool. The drive
    will be erased.
 3. Boot from the USB drive, choose "Try or Install BOSS" in the GRUB

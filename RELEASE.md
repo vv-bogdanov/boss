@@ -55,8 +55,10 @@ From STEP.md, the items that must be current before a public release:
    the source tarball, checksums, and build manifest.
 6. **Review the draft.** Download the artifact, confirm its SHA-256
    matches the draft's checksum asset and `output/build.json`.
-7. **Publish the ISO to R2** under `releases/<version>/`, add the
-   download URL to the draft release notes, then un-draft
+7. **Publish the ISO to R2** under `releases/<version>/` plus the
+   stable latest alias `bogdanov-os.iso` (same object; the stable
+   `bogdanov-os.iso.sha256` from the build verifies it), add the
+   download URLs to the draft release notes, then un-draft
    (publish) the release in the GitHub UI.
 8. **Smoke the published artifacts:** the one-liner from the tag
    (`curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/<tag>/install-online.sh | sudo bash`

@@ -44,6 +44,9 @@ try {
   if (manifest) {
     const actual = await sha256(isoPath);
     check('ISO SHA-256 matches build.json', actual === manifest.sha256, actual.slice(0, 12));
+    const stablePath = at('output', 'bogdanov-os.iso.sha256');
+    const stable = await exists(stablePath) ? (await readFile(stablePath, 'utf8')).trim() : '';
+    check('stable bogdanov-os.iso.sha256 alias', stable === `${actual}  bogdanov-os.iso`, stable.slice(0, 20));
   }
 
   for (const [label, file] of [['built', isoPath], ['source', sourceIso]]) {

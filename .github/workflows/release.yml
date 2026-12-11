@@ -151,4 +151,5 @@ jobs:
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz.sha256
             output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso.sha256
+            output/bogdanov-os.iso.sha256
             output/build.json
