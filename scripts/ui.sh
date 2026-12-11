@@ -372,6 +372,10 @@ cat > "$schemas/99_bogdanov.gschema.override" <<'EOF'
 [org.gnome.desktop.interface:GNOME-Greeter]
 cursor-theme='yaru-white'
 
+[org.gnome.desktop.interface]
+font-name='Noto Sans 11'
+monospace-font-name='Noto Sans Mono 11'
+
 [org.gnome.desktop.background:ubuntu]
 picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'

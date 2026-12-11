@@ -91,6 +91,7 @@ try {
   check('schema override terminal palette is gnome', override.includes('[org.gnome.Ptyxis.Profile]') && override.includes("palette='gnome'"));
   const unattended = catSquash(squash, 'etc/apt/apt.conf.d/90-bogdanov-unattended-upgrades').toString();
   check('unattended upgrades cover WineHQ and updates pocket', unattended.includes("${distro_id}:${distro_codename}-updates") && unattended.includes('dl.winehq.org:${distro_codename}'));
+  check('schema override fonts are Noto', override.includes("font-name='Noto Sans 11'") && override.includes("monospace-font-name='Noto Sans Mono 11'"));
 
   const uiManifest = catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString();
   const shortcutEmblem = await readFile(at('assets/icons/emblem-symbolic-link.svg'));

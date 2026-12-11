@@ -26,7 +26,7 @@ Use the Bogdanov OS name, original logos, and original wallpapers. Cover system 
 
 Bogdanov Default combines Windows 11 ergonomics with a Minimalism + Soft Glass style influenced by Liquid Glass and an original palette. Default to light mode and expose dark mode through GNOME settings. Use rounded corners, shadows, restrained transparency and blur, and unobtrusive GNOME Shell animations. Prioritize consistency, legibility, and performance.
 
-Yaru is Ubuntu's starting theme. Verify GNOME theme candidates and the Geist Sans, Geist Mono, and Noto fonts before inclusion. Use verified open assets and exclude original Microsoft and Apple artwork.
+Yaru is Ubuntu's starting theme, with Noto Sans (Noto Sans Mono for monospace) as the standard UI font; Geist was considered and dropped (ADR-069), and Ubuntu Sans is retained only for elements needing its variable weight axis. Use verified open assets and exclude original Microsoft and Apple artwork.
 
 Use color icons for apps and content. Use outline icons in the status bar, on Start menu system buttons, and on equivalent controls that use outlines in Windows. [ADR-064](ADR.md)
 
