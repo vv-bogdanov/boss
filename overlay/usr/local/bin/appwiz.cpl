@@ -1,3 +1,4 @@
 #!/bin/sh
 # Windows Programs and Features equivalent (SPEC §8).
+# bos-gui-alias
 exec gnome-control-center applications

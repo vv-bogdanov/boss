@@ -11,6 +11,7 @@ take the shell down. Resolution logic is shared with --self-test:
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -47,6 +48,16 @@ def save_history(entries):
         pass
 
 
+def _is_gui_alias(executable):
+    """True for system wrappers marked to launch without a terminal."""
+    try:
+        with open(executable, "rb") as handle:
+            head = handle.read(4096).decode(errors="ignore")
+    except OSError:
+        return False
+    return any(line.strip() == "# bos-gui-alias" for line in head.splitlines()[:8])
+
+
 def resolve(text):
     """Turn Run-dialog input into an execution plan (see module docstring)."""
     stripped = text.strip()
@@ -77,6 +88,10 @@ def resolve(text):
                 if template:
                     return {"kind": "commandline", "commandline": template + " " + shlex.join(rest)}
                 return {"kind": "app", "id": app_id, "_app": app}
+
+        executable = shutil.which(argv[0])
+        if executable is not None and _is_gui_alias(executable):
+            return {"kind": "commandline", "commandline": stripped}
 
     return {"kind": "terminal", "inner": stripped + '; exec "$SHELL"'}
 

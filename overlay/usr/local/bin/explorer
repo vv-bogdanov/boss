@@ -1,3 +1,4 @@
 #!/bin/sh
 # Windows File Explorer equivalent (SPEC §8).
+# bos-gui-alias
 exec nautilus "$@"
