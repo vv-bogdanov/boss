@@ -110,6 +110,13 @@ try {
   const bossMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json').toString());
   check('BOSS extension present', bossMeta.uuid === 'boss@bogdanov-os');
   check('BOSS run dialog helper present', catSquash(squash, 'usr/libexec/boss-run-dialog').toString().includes('--self-test'));
+  for (const wrapper of ['boss-alias-notice', 'taskmgr', 'cmd', 'cmd.exe', 'explorer', 'notepad', 'regedit', 'control', 'diskmgmt.msc', 'appwiz.cpl', 'tracert', 'ipconfig', 'dir', 'cls', 'copy', 'move', 'ren', 'md', 'rd', 'findstr', 'where', 'ver', 'path', 'tasklist', 'calc', 'edit']) {
+    const body = catSquash(squash, `usr/local/bin/${wrapper}`).toString();
+    check(`wrapper ${wrapper} in ISO`, body.startsWith('#!/bin/sh'));
+  }
+  for (const wrapper of ['calc', 'edit']) {
+    check(`gui alias ${wrapper} marker in ISO`, catSquash(squash, `usr/local/bin/${wrapper}`).toString().includes('# boss-gui-alias'));
+  }
   check('AIO GPL LICENSE installed', catSquash(squash, 'usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE').toString().includes('GNU GENERAL PUBLIC LICENSE'));
 
   const diverted = catSquash(squash, 'usr/share/pixmaps/ubuntu-logo-text-dark.svg');
