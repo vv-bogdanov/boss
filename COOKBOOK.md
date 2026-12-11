@@ -64,7 +64,7 @@ Rebuild both icon caches with `gtk-update-icon-cache -f` and reopen Files on `st
 
 ### Breadcrumb text weight
 
-In the Nautilus pathbar block in `~/.config/gtk-4.0/gtk.css`, set `font-weight: 400` and `font-variation-settings: "wght" 400` on `.nautilus-window .nautilus-pathbar button.nautilus-path-button label`. Nautilus applies a bold Pango attribute to the text, so the appearance of Ubuntu Sans depends on setting its variable-font weight axis explicitly. Reopen Files. To roll back the breadcrumb styling, remove the label rule.
+In the Nautilus pathbar blocks in `~/.config/gtk-4.0/gtk.css`, set `font-family: "Ubuntu Sans"`, `font-weight: 400`, and `font-variation-settings: "wght" 400` on the breadcrumb labels. Nautilus applies a bold Pango attribute to the text; the variable Ubuntu Sans weight axis overrides it. A static face such as Noto Sans has no `wght` axis, so the font-family is scoped to the breadcrumb rather than changed desktop-wide. Apply the same rule to the `nautilus-file-chooser` portal pathbar. Reopen Files and the Open chooser. To roll back the breadcrumb styling, remove the three label declarations.
 
 ## Lighter Libadwaita page headings
 
