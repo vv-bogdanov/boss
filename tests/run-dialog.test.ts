@@ -54,3 +54,36 @@ test('run dialog resolution: gui alias marker launches without a terminal', () =
 test('run dialog resolution: existing path opens by path', () => {
   assert.deepEqual(selfTest('/tmp'), { kind: 'path', path: '/tmp' });
 });
+
+test('alias notice: wrappers print once per session and still run', () => {
+  const fake = mkdtempSync(path.join(tmpdir(), 'boss-fakebin-'));
+  const state = mkdtempSync(path.join(tmpdir(), 'boss-alias-state-'));
+  try {
+    for (const [name, body] of [
+      ['wine', '#!/bin/sh\nprintf "FAKEWINE:%s\\n" "$*"\n'],
+      ['traceroute', '#!/bin/sh\nprintf "FAKETRACEROUTE:%s\\n" "$*"\n'],
+      ['ip', '#!/bin/sh\nprintf "FAKEIP:%s\\n" "$*"\n'],
+    ] as const) {
+      const file = path.join(fake, name);
+      writeFileSync(file, body);
+      chmodSync(file, 0o755);
+    }
+    const env = {
+      ...process.env,
+      PATH: `${fake}:${at('overlay', 'usr', 'local', 'bin')}:${process.env.PATH ?? ''}`,
+      XDG_RUNTIME_DIR: state,
+    };
+    const out = execFileSync('script', ['-qec', 'cmd /c dir; cmd /c dir; cmd.exe /c dir; tracert example.com; tracert example.com; ipconfig; ipconfig', '/dev/null'], { encoding: 'utf8', env });
+    assert.equal(out.match(/is an alias for/g)?.length, 3, out);
+    assert.match(out, /cmd is an alias for wine cmd/);
+    assert.match(out, /tracert is an alias for traceroute/);
+    assert.match(out, /ipconfig is an alias for 'ip address' and 'ip route'/);
+    assert.equal(out.match(/FAKEWINE:cmd \/c dir/g)?.length, 3, out);
+    assert.equal(out.match(/FAKETRACEROUTE:example\.com/g)?.length, 2, out);
+    assert.equal(out.match(/FAKEIP:address/g)?.length, 2, out);
+    assert.equal(out.match(/FAKEIP:route/g)?.length, 2, out);
+  } finally {
+    rmSync(fake, { recursive: true, force: true });
+    rmSync(state, { recursive: true, force: true });
+  }
+});

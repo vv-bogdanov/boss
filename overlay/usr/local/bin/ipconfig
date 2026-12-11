@@ -1,3 +1,4 @@
 #!/bin/sh
+command -v boss-alias-notice >/dev/null 2>&1 && boss-alias-notice ipconfig "'ip address' and 'ip route'"
 ip address
 ip route
