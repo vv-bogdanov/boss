@@ -1,120 +1,129 @@
-# STEP — простой BOSS Run: GUI-приложение или Bash
+# STEP — release preparation checklist
 
-**Статус:** реализовано 2026-12-11. Helper упрощён до «путь → оконное приложение → Bash», алиасы вынесены в `/usr/local/bin`, PowerShell stub удалён. ISO в рамках этого шага не пересобирался.
+**Status:** active release-preparation plan (rewritten 2026-12-11; the previous
+PoC build history remains in git history and in PLAN.md decision history).
+One commit per item below. ISO rebuilds happen only on an explicit user
+command; the last complete ISO is `c33453fe…a37043c7` (33/33 verify checks,
+built before the alias-wrapper gates).
 
-## Цель
+## Decisions recorded 2026-12-11 (user)
 
-Сделать Run-диалог простым диспетчером без собственного каталога специальных команд:
+- Final Live/installed acceptance and real EXE/MSI trials are deferred until
+  pre-release. Keyboard shortcuts were physically checked by the user and
+  work.
+- PowerShell/PS1 are out of BOSS requirements (ADR-031–034 revised earlier):
+  nothing is installed for them, no Start pin, no PS1 runner.
+- Zorin-style EXE/MSI interception suggestions are post-MVP work for later
+  versions, not release scope.
+- Geist fonts are dropped. **Noto Sans** (and Noto Sans Mono) is the standard
+  UI font; record as ADR-069 and set it as the schema default. Ubuntu Sans
+  stays only where its variable weight axis is needed (Nautilus
+  breadcrumbs).
+- All documentation is in English. Remaining Russian text
+  (`rebranding/COOKBOOK.md`, two lines in `COOKBOOK.md`) gets translated.
+- No extra modules/packages are installed for the remaining alias
+  candidates, and nothing is cut from the ISO yet.
+- Contributions model: PRs are **not** accepted. Bug reports and feature
+  requests are text-only GitHub issues (see CONTRIBUTING.md).
+- Licenses must be inventoried with links to every used component, and the
+  license for our own distribution must be chosen (proposal below, final
+  confirmation by the user).
 
-1. Если введённое имя соответствует оконному приложению — запустить это приложение.
-2. Если введён существующий путь без аргументов — открыть его штатным обработчиком.
-3. Во всех остальных случаях — передать введённую строку без изменений в новое окно Bash. Bash сам выполняет команду и, если её нет, показывает штатную подсказку Ubuntu `command-not-found`, например для `pwsh`.
+## ISO size: stock vs ours
 
-Run больше не показывает собственную ошибку «команда не найдена» и не пытается заранее устанавливать отсутствующие программы.
+Measured 2026-12-11:
 
-## Поведение до изменения
+| Image | Bytes | GiB |
+| --- | --- | --- |
+| Stock `ubuntu-26.04.1-desktop-amd64.iso` | 6,482,409,472 | 6.04 |
+| Built `bogdanov-os-poc-amd64.iso` | 21,415,198,720 | 19.95 |
 
-Сейчас `resolve()` в `overlay/usr/libexec/boss-run-dialog` отдельно обрабатывает `taskmgr`, `cmd`, `powershell`/`pwsh`, `ipconfig` и несколько консольных команд. Для отсутствующего PowerShell он возвращает ошибку, которую диалог показывает красным текстом. Обычная команда из `PATH` запускается detached через `Gio.AppInfo.create_from_commandline`, поэтому её вывод не виден пользователю.
+Delta: **+14,932,788,248 bytes (+13.9 GiB)**. Nothing is being cut yet
+(user decision); this section only records where the growth comes from.
 
-Отдельная проблема: текущий `/usr/local/bin/cmd` всегда сам открывает Ptyxis. Если Run просто начнёт новый Bash для неизвестных команд, при вводе `cmd` получится вложенный второй терминал.
+Stock `/casper` totals 4.9 GiB and is *layered*: one shared base
+`minimal.squashfs` (3.2G), `minimal.standard.live.squashfs` (757M),
+`minimal.standard.squashfs` (563M), plus ~160 small language/variant delta
+layers (2–17M each) for 167 files in total.
 
-## Целевое поведение Run
+Our `/casper` adds three **full** roots next to the retained stock layers:
 
-В `overlay/usr/libexec/boss-run-dialog`:
+| File in built ISO | Bytes |
+| --- | --- |
+| `bogdanov-live.squashfs` | 5,735,071,744 |
+| `bogdanov-ubuntu-desktop.squashfs` | 4,919,349,248 |
+| `bogdanov-ubuntu-desktop-minimal.squashfs` | 4,278,620,160 |
+| **Sum** | **14,933,041,152** |
 
-1. Оставить разбор входа через `shlex.split` только для поиска приложения и пути.
-2. Пустой ввод оставить no-op; кнопка OK для него уже неактивна.
-3. Существующий путь без аргументов открывать прежним способом — штатным обработчиком файлов.
-4. Сохранить существующий поиск оконных приложений по desktop ID, отображаемому имени и исполняемому файлу. Совпавшее приложение запускать как приложение; для приложения с аргументами сохранить текущую подстановку в `Exec` без `%`-полей.
-5. Для всего остального возвращать Bash-план с исходной строкой без переписывания. Это касается и неверно закавыченной строки, если её не удалось разобрать для поиска приложения: синтаксическую ошибку покажет уже Bash в открытом терминале.
-6. Убрать из Run:
-   - специальную ветку `taskmgr`;
-   - специальную ветку `cmd`;
-   - специальную ветку `powershell`/`pwsh` с ошибкой «not installed»;
-   - специальную ветку `ipconfig`;
-   - таблицу `TERMINAL_COMMANDS`;
-   - проверку `shutil.which()` как условие запуска;
-   - возврат `kind: "error"` для неизвестной команды.
-7. Ошибка в самом диалоге остаётся только для сбоя запуска, например когда не удалось открыть путь штатным обработчиком или запустить Ptyxis.
+Why it grew:
 
-Для Bash-плана сохранить текущий запуск через Ptyxis и после команды возвращать пользователя в интерактивный prompt (`; exec "$SHELL"`). Включённую в историю команду сохранять после успешной передачи терминалу, включая отсутствующую команду: именно её вывод увидит пользователь.
+1. The build emits separate full SquashFS images per root (to keep package
+   databases consistent) instead of the stock layered chain that shares one
+   base layer. Each full root duplicates the whole base system.
+2. The Wine layer (~1.6 GB installed) is baked into all three full roots.
+3. Stock content is retained alongside: stock casper layers, `/pool`,
+   `/boot`, `/EFI`, language/variant deltas — nothing was pruned.
+4. Extensions, icons, cursors and our wrappers are negligible (tens of MB)
+   by comparison.
 
-Перед завершением реализации отдельно проверить отсутствующий `pwsh` через Run. Ожидается подсказка `command-not-found` от Bash/Ubuntu в открытом терминале. Если запуск через `bash -c` её не даёт, поменять только способ запуска того же Bash на интерактивный; не добавлять собственный обработчик отсутствующих команд.
+Shrinking later means pruning stock variant/language layers and/or moving
+to layered roots; both are deferred by user decision.
 
-## Системные алиасы вне Run
+## Auto-updates for all modules (design)
 
-Run не хранит Windows-алиасы. Они остаются обычными исполняемыми файлами в `/usr/local/bin`, доступными из Bash через `PATH`; записи в `.bashrc` не нужны, потому что обычный `alias` неодинаково работает в интерактивных и неинтерактивных запусках.
+Goal: everything that can update automatically does, without a project APT
+repository (outside MVP scope, ADR-006) and without new modules.
 
-GUI-обёртки содержат маркер `# boss-gui-alias`: Run запускает такую команду detached, без окна Bash. Консольные обёртки маркера не имеют и по-прежнему выполняются в Bash.
+- **Ubuntu base:** stock `unattended-upgrades` covers security + ESM.
+  Add the regular updates pocket to the allowed origins so normal Ubuntu
+  updates also apply automatically.
+- **WineHQ:** third-party origins are excluded by default. Add a narrow
+  drop-in `/etc/apt/apt.conf.d/90-bogdanov-unattended-upgrades` with
+  `dl.winehq.org:${distro_codename}` (verified from the WineHQ InRelease
+  `Origin: dl.winehq.org`, Suite = codename) plus
+  `${distro_id}:${distro_codename}-updates`.
+- **Vendored components** (ArcMenu, Just Perfection, All-in-One Clipboard,
+  Win11 icons, cursors, BOSS extension): APT cannot update pinned
+  tarballs/zips. They update only on rebuilds (documented maintenance
+  runbook). No cron/script self-updaters: they would break pinning and
+  reproducibility for no security benefit (icons/cursors are static
+  assets; extensions are pinned per Shell version).
+- Gates: `rootfs.sh` requires the drop-in in every root; `verify.ts`
+  checks it in the Live squashfs.
 
-Использовать существующие wrappers:
+## Remaining release work (checklist)
 
-- `taskmgr` → Resources;
-- `explorer` → Files;
-- `notepad` → GNOME Text Editor;
-- `regedit` → Wine Regedit;
-- `control` → GNOME Settings;
-- `diskmgmt.msc` → GNOME Disks;
-- `appwiz.cpl` → GNOME Settings → Applications.
-
-Добавить или перенести wrappers для консольных Windows-имён:
-
-- `tracert` → `exec tracepath "$@"` (iproute2 есть в базе, пакета `traceroute` может не быть);
-- `ipconfig` → выполнить `ip address` и `ip route` в текущем терминале.
-- Консольные алиасы (`cmd`, `cmd.exe`, `tracert`, `ipconfig`, `dir`, `cls`, `copy`, `move`, `ren`, `md`, `rd`, `findstr`, `where`, `ver`, `path`, `tasklist`) перед выполнением зовут `boss-alias-notice <имя> <нативная команда>`: helper печатает универсальный английский текст «'<имя>' is an alias for '<native>' — recommend using the native command.» в stderr один раз на сессию терминала и только если stderr — tty.
-- GUI-алиасы `calc` и `edit` содержат маркер `# boss-gui-alias` и запускаются detached без окна Bash.
-- `type` wrapper’ом не делается: в Bash это builtin, он перекрывает PATH-обёртку; нужен отдельный механизм (bashrc.d), решение отложено.
-
-Обычные Linux-команды `ping`, `hostname`, `whoami` и `nslookup` wrapper не требуют: после fallback в Bash они работают как прежде.
-
-### `cmd` и `cmd.exe`
-
-Сделать один системный механизм для обоих имён:
-
-- `/usr/local/bin/cmd` сохраняет текущий смысл, включая форму `cmd /c ...`, но становится TTY-aware:
-  - если stdin/stdout уже являются терминалом, выполняет `wine cmd` прямо в этом терминале;
-  - если терминала нет, один раз открывает Ptyxis с Wine CMD и после выхода оставляет Bash prompt.
-- `/usr/local/bin/cmd.exe` — обычный файл-обёртка `exec cmd "$@"`. Обычный файл нужен потому, что установщик overlay копирует регулярные файлы; symlink в overlay может не попасть в целевую систему.
-
-Так путь `Run → Bash → cmd/cmd.exe` даёт ровно один терминал и не требует специальной ветки `cmd` внутри Run.
-
-### PowerShell
-
-Удалить BOSS-заглушку `/usr/local/bin/powershell`, чтобы она не перехватывала ввод и не показывала собственную подсказку. BOSS не устанавливает PowerShell, не добавляет Microsoft APT-источник, правило автообновления, Start-пин или ассоциацию PS1.
-
-Если пользователь сам установит `pwsh` штатными средствами Ubuntu, ввод `pwsh` в Run попадёт в Bash и заработает без специальной поддержки BOSS. Установленных систем пока нет, поэтому миграция или очистка старых установок не требуется.
-
-## Изменения по файлам
-
-- `overlay/usr/libexec/boss-run-dialog` — упростить `resolve()` до «путь → оконное приложение → Bash»; удалить специальные Windows/PowerShell-ветки и ошибку неизвестной команды.
-- `overlay/usr/local/bin/cmd` — TTY-aware запуск Wine CMD без второго терминала при вызове из уже открытого Bash.
-- `overlay/usr/local/bin/cmd.exe` — новый обычный wrapper на `cmd`.
-- `overlay/usr/local/bin/tracert`, `overlay/usr/local/bin/ipconfig` — системные алиасы вместо веток в Run.
-- `overlay/usr/local/bin/powershell` — удалить BOSS stub.
-- `scripts/ui.sh` — обновить строку манифеста Run/wrappers, чтобы она не описывала удалённый PowerShell stub.
-- `tests/run-dialog.test.ts` — обновить ожидания и добавить случаи ниже.
-
-`extensions/boss@bogdanov-os/extension.js` менять не нужно: он только запускает отдельный helper-процесс.
-
-## Проверка реализации
-
-1. **Контракты helper:**
-   - `pwsh` при отсутствующем интерпретаторе разрешается в Bash-план с исходным `pwsh`, а не в `error`.
-   - `dir`, неизвестная команда и команда с кавычками/пайпом сохраняются в Bash-плане без потери исходной строки.
-   - `taskmgr` и другие GUI-обёртки с маркером `# boss-gui-alias` разрешаются в detached commandline без Bash; системный wrapper открывает соответствующее приложение.
-   - `cmd` и `cmd.exe` разрешаются в Bash-план; wrapper выполняет Wine CMD без второго терминала.
-   - `ipconfig` и `tracert` разрешаются в Bash-план и используют системные wrappers.
-   - Существующий путь без аргументов по-прежнему открывается штатным обработчиком.
-   - Совпавшее оконное приложение по-прежнему запускается как приложение.
-2. **Команды проекта:** `npm test`, `npm run typecheck`, проверка синтаксиса shell и desktop-файла Run, если он затронут.
-3. **Ручная проверка на хосте:** открыть Run и проверить `pwsh`, `dir`, `cmd`, `cmd.exe /c dir`, `taskmgr` и одно оконное приложение. Для `pwsh` в терминале должна появиться штатная подсказка Ubuntu, а не красная строка в Run-диалоге.
-4. **ISO:** этот план не требует немедленной пересборки. Пересборка, `npm run verify` и финальная установленная-VM приёмка остаются предрелизным этапом. `rootfs.sh` и `verify.ts` проверяют все wrapper’ы и `boss-alias-notice` в корнях и в squashfs; дополнительные модули для остальных кандидатов не устанавливаются.
-
-## Вне объёма
-
-- Установка PowerShell или PS1 runner штатным BOSS-способом.
-- Пользовательские Bash aliases в `.bashrc`.
-- Собственная реализация `command-not-found`.
-- Изменения BOSS extension.
-- Правки COOKBOOK.
-- Миграция уже установленных систем: таковых пока нет.
+- [ ] Auto-update drop-in above (overlay file + rootfs/verify gates).
+- [ ] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
+      schema-default `font-name='Noto Sans 11'` and
+      `monospace-font-name='Noto Sans Mono 11'` in `ui.sh`, verify check.
+- [ ] Version scheme + PoC rename: decide version format, then rename ISO
+      filename, volid `BOGDANOV_OS_POC`, `/bogdanov-poc.json`, `poc.txt`;
+      rename GitHub repository `bos` → `boss` and update the remote URL.
+- [ ] Root `LICENSE` for our own code (proposal: MIT) and
+      `THIRD_PARTY_LICENSES.md` inventory with links per component;
+      BOSS extension stays AGPL-3.0-or-later because of the embedded
+      Grand Theft Focus logic. User confirms the own-code license choice
+      and wallpaper/logo redistribution rights before release.
+- [ ] `CONTRIBUTING.md`: PRs not accepted; text bug reports and feature
+      requests as issues only.
+- [ ] README polish: user-facing download/verify/install sections,
+      known limitations, contributing pointer; developer quickstart stays.
+- [ ] Translate remaining Russian docs (`rebranding/COOKBOOK.md` fully,
+      two lines in `COOKBOOK.md`) to English.
+- [ ] Pin maintenance runbook: how to bump ArcMenu/Just
+      Perfection/All-in-One Clipboard/Win11 icon pins per Ubuntu point
+      release (record in PLAN.md).
+- [ ] SBOM generation from the in-image `packages.txt`/`ui.txt` manifests
+      for publication with each release.
+- [ ] Signing/publication process: release checksum + signature, key
+      custody, where artifacts are published. Decision needed.
+- [ ] Deferred-by-decision items (not v1 scope): Playmouth theme proper
+      and installer artwork stay stock (documented limitation); App
+      Center sidebar stays stock; USB commands post-MVP; Zorin-style
+      interception post-MVP; `tree`/`snippingtool` packages, `del`
+      semantics, `type` builtin workaround, `netstat`/`route`/`arp`
+      flag semantics — no modules installed for these now.
+- [ ] Pre-release (testing, deferred by user): rebuild ISO from a clean
+      tree on explicit command, `npm run verify`, Live desktop check,
+      fresh installed VM, real EXE/MSI trials, physical shortcut recheck.
