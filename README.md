@@ -4,7 +4,25 @@ Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workfl
 
 **Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The 2026-12-11 ISO passed 33 post-build checks; final Live/installed-VM acceptance and real EXE/MSI trials are deferred until pre-release (see STEP.md). Bottles is not used.
 
-## Quick start
+## Install
+
+Public releases are not published yet. A local build produces
+`output/bogdanov-os-poc-amd64.iso` with a `.sha256` checksum file next
+to it.
+
+1. Verify the download: `sha256sum -c bogdanov-os-poc-amd64.iso.sha256`.
+2. Write the ISO to a USB drive with a standard imaging tool. The drive
+   will be erased.
+3. Boot from the USB drive, choose "Try or Install BOSS" in the GRUB
+   menu, and use the stock Ubuntu installer.
+
+Known limitations of the current build: the installer artwork and the
+App Center sidebar are stock Ubuntu; PowerShell is not included (install
+it yourself through Ubuntu's software sources if needed); the ISO is
+currently about 20 GB because it retains the stock Ubuntu layers next to
+the Bogdanov OS roots.
+
+## Build from source
 
 Use an Ubuntu 26.04 amd64 host with Node.js 24, npm, an internet connection, and about 100 GB free for source files, root filesystems, the ISO, and a VM. Builds require access to a running Docker daemon; root filesystem operations run in its private mount namespace. VM testing requires hardware virtualization and read/write access to `/dev/kvm`. A graphical session is needed for the VM viewer.
 
@@ -31,7 +49,7 @@ The tests use a stand-in for Wine. See the [development workflow](PLAN.md#develo
 
 The automatic VM uses `bogdanov` / `bogdanov` and keeps its disk between runs. Use `-- --fresh` for a new installation; the old VM directory is archived. Test credentials and automatic login are confined to the VM seed, outside the product ISO.
 
-`npm run build` reuses customized root filesystems when project inputs match. Use `npm run build -- --fresh` to rebuild them with current stable packages. Installed systems receive Wine updates through the official WineHQ APT source; build manifests record the package versions.
+`npm run build` reuses customized root filesystems when project inputs match. Use `npm run build -- --fresh` to rebuild them with current stable packages. Installed systems receive Ubuntu updates automatically (stock unattended-upgrades, including the regular updates pocket) and Wine updates through the official WineHQ APT source, which the image adds to unattended-upgrades; build manifests record the package versions.
 
 ## Documentation
 
@@ -40,4 +58,11 @@ The automatic VM uses `bogdanov` / `bogdanov` and keeps its disk between runs. U
 - [Architecture decisions](ADR.md) · Accepted product and technical decisions
 - [GNOME cookbook](COOKBOOK.md) · Local desktop recipes and rollback steps
 - [Working agreements](AGENTS.md) · Contribution and verification rules
+- [Contributing](CONTRIBUTING.md) · How to report bugs and request features
+- [Third-party licenses](THIRD_PARTY_LICENSES.md) · Components, licenses, and source links
 - [Application research](research/topapps/README.md) · Windows app download snapshots and future candidates
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): bug reports and feature requests
+as text issues. Pull requests are not accepted at this stage.
