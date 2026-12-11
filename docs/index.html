@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogdanov OS — Ubuntu Desktop with familiar Windows workflows</title>
+<meta name="description" content="Bogdanov OS (BOSS) is an Ubuntu Desktop 26.04 LTS remix for Windows users: a familiar desktop, Wine for .exe/.msi apps, and Windows-style terminal commands. Install from ISO or with one command over Ubuntu.">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; line-height: 1.55; }
+  main { max-width: 880px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 2.2rem; margin-bottom: .25rem; }
+  .tagline { font-size: 1.15rem; opacity: .85; margin-top: 0; }
+  pre { background: rgba(127,127,127,.16); padding: 1rem; border-radius: 10px; overflow-x: auto; font-size: .92rem; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  img.shot { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.25); margin: 1.25rem 0; }
+  a.button { display: inline-block; padding: .65rem 1.2rem; border-radius: 999px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; margin-right: .5rem; }
+  a.button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; }
+  ul { padding-left: 1.3rem; }
+  footer { opacity: .7; font-size: .9rem; margin-top: 3rem; border-top: 1px solid rgba(127,127,127,.35); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bogdanov OS</h1>
+  <p class="tagline">Ubuntu Desktop 26.04 LTS with familiar Windows workflows — a taskbar with Start, Super+R Run, Wine for .exe/.msi apps, and <code>dir</code>/<code>del</code>/<code>netstat</code> in the terminal.</p>
+
+  <p>
+    <a class="button" href="https://github.com/vv-bogdanov/boss/releases">Get the ISO</a>
+    <a class="button secondary" href="https://github.com/vv-bogdanov/boss">Source on GitHub</a>
+  </p>
+
+  <img class="shot" src="screenshot-desktop.png" alt="Bogdanov OS desktop: BOSS welcome screen on first run, bottom panel with Start and pinned apps, Windows-style icons">
+
+  <h2>Install in one command (over Ubuntu)</h2>
+  <p>Already running Ubuntu Desktop 26.04 LTS (amd64)? Apply Bogdanov OS to your existing system — your user settings are preserved:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/main/install-online.sh | sudo bash</code></pre>
+  <p>The script downloads the pinned release, verifies its SHA-256 checksum, installs WineHQ, the desktop shell extensions, icons, cursors, wallpapers, and the Windows-style command wrappers. Log out and back in afterwards. Re-running the command refreshes the components.</p>
+
+  <h2>Install from ISO</h2>
+  <ol>
+    <li>Download the ISO and its checksum from <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a>.</li>
+    <li>Verify: <code>sha256sum -c bogdanov-os-26.04.1-boss.1-amd64.iso.sha256</code></li>
+    <li>Write it to a USB drive (the drive will be erased), boot it, choose <strong>Try or Install BOSS</strong>, and use the stock Ubuntu installer.</li>
+  </ol>
+
+  <h2>What you get</h2>
+  <ul>
+    <li><strong>Familiar desktop:</strong> bottom taskbar, centered Start menu with pinned apps and system tools, Super+E/I/V/R shortcuts, outline status icons.</li>
+    <li><strong>Windows apps via Wine:</strong> double-click <code>.exe</code>/<code>.msi</code>; BAT/CMD files run explicitly from the Run dialog; installed programs appear in Start.</li>
+    <li><strong>Comfortable terminal:</strong> <code>dir</code>, <code>del</code>, <code>cls</code>, <code>ipconfig</code>, <code>netstat</code>, <code>tasklist</code> and friends as wrappers (one notice suggests the native command).</li>
+    <li><strong>Stock-safe updates:</strong> Ubuntu updates (including the regular pocket) and WineHQ updates install automatically. No telemetry; accounts stay optional.</li>
+  </ul>
+
+  <h2>Known limitations</h2>
+  <ul>
+    <li>Installer artwork and the App Center sidebar stay stock Ubuntu.</li>
+    <li>PowerShell is not bundled — install <code>pwsh</code> yourself if you need it.</li>
+    <li>The ISO is currently about 11 GB (it retains stock Ubuntu layers next to the Bogdanov OS layers). A size-squeeze decision is tracked before first publication.</li>
+  </ul>
+
+  <footer>
+    <p>MIT-licensed project code; component licenses are inventoried in the repository's <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>. Bugs and feature requests: text issues on GitHub (see <a href="https://github.com/vv-bogdanov/boss/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>); security reports via the repository's private vulnerability reporting.</p>
+    <p>Ubuntu is a trademark of Canonical Ltd. This project is not affiliated with Canonical.</p>
+  </footer>
+</main>
+</body>
+</html>
