@@ -1,4 +1,4 @@
-# STEP — простой BOS Run: GUI-приложение или Bash
+# STEP — простой BOSS Run: GUI-приложение или Bash
 
 **Статус:** реализовано 2026-12-11. Helper упрощён до «путь → оконное приложение → Bash», алиасы вынесены в `/usr/local/bin`, PowerShell stub удалён. ISO в рамках этого шага не пересобирался.
 
@@ -14,13 +14,13 @@ Run больше не показывает собственную ошибку �
 
 ## Поведение до изменения
 
-Сейчас `resolve()` в `overlay/usr/libexec/bos-run-dialog` отдельно обрабатывает `taskmgr`, `cmd`, `powershell`/`pwsh`, `ipconfig` и несколько консольных команд. Для отсутствующего PowerShell он возвращает ошибку, которую диалог показывает красным текстом. Обычная команда из `PATH` запускается detached через `Gio.AppInfo.create_from_commandline`, поэтому её вывод не виден пользователю.
+Сейчас `resolve()` в `overlay/usr/libexec/boss-run-dialog` отдельно обрабатывает `taskmgr`, `cmd`, `powershell`/`pwsh`, `ipconfig` и несколько консольных команд. Для отсутствующего PowerShell он возвращает ошибку, которую диалог показывает красным текстом. Обычная команда из `PATH` запускается detached через `Gio.AppInfo.create_from_commandline`, поэтому её вывод не виден пользователю.
 
 Отдельная проблема: текущий `/usr/local/bin/cmd` всегда сам открывает Ptyxis. Если Run просто начнёт новый Bash для неизвестных команд, при вводе `cmd` получится вложенный второй терминал.
 
 ## Целевое поведение Run
 
-В `overlay/usr/libexec/bos-run-dialog`:
+В `overlay/usr/libexec/boss-run-dialog`:
 
 1. Оставить разбор входа через `shlex.split` только для поиска приложения и пути.
 2. Пустой ввод оставить no-op; кнопка OK для него уже неактивна.
@@ -45,7 +45,7 @@ Run больше не показывает собственную ошибку �
 
 Run не хранит Windows-алиасы. Они остаются обычными исполняемыми файлами в `/usr/local/bin`, доступными из Bash через `PATH`; записи в `.bashrc` не нужны, потому что обычный `alias` неодинаково работает в интерактивных и неинтерактивных запусках.
 
-GUI-обёртки содержат маркер `# bos-gui-alias`: Run запускает такую команду detached, без окна Bash. Консольные обёртки (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) маркера не имеют и по-прежнему выполняются в Bash.
+GUI-обёртки содержат маркер `# boss-gui-alias`: Run запускает такую команду detached, без окна Bash. Консольные обёртки (`cmd`, `cmd.exe`, `tracert`, `ipconfig`) маркера не имеют и по-прежнему выполняются в Bash.
 
 Использовать существующие wrappers:
 
@@ -83,7 +83,7 @@ GUI-обёртки содержат маркер `# bos-gui-alias`: Run запу
 
 ## Изменения по файлам
 
-- `overlay/usr/libexec/bos-run-dialog` — упростить `resolve()` до «путь → оконное приложение → Bash»; удалить специальные Windows/PowerShell-ветки и ошибку неизвестной команды.
+- `overlay/usr/libexec/boss-run-dialog` — упростить `resolve()` до «путь → оконное приложение → Bash»; удалить специальные Windows/PowerShell-ветки и ошибку неизвестной команды.
 - `overlay/usr/local/bin/cmd` — TTY-aware запуск Wine CMD без второго терминала при вызове из уже открытого Bash.
 - `overlay/usr/local/bin/cmd.exe` — новый обычный wrapper на `cmd`.
 - `overlay/usr/local/bin/tracert`, `overlay/usr/local/bin/ipconfig` — системные алиасы вместо веток в Run.
@@ -91,14 +91,14 @@ GUI-обёртки содержат маркер `# bos-gui-alias`: Run запу
 - `scripts/ui.sh` — обновить строку манифеста Run/wrappers, чтобы она не описывала удалённый PowerShell stub.
 - `tests/run-dialog.test.ts` — обновить ожидания и добавить случаи ниже.
 
-`extensions/bos@bogdanov-os/extension.js` менять не нужно: он только запускает отдельный helper-процесс.
+`extensions/boss@bogdanov-os/extension.js` менять не нужно: он только запускает отдельный helper-процесс.
 
 ## Проверка реализации
 
 1. **Контракты helper:**
    - `pwsh` при отсутствующем интерпретаторе разрешается в Bash-план с исходным `pwsh`, а не в `error`.
    - `dir`, неизвестная команда и команда с кавычками/пайпом сохраняются в Bash-плане без потери исходной строки.
-   - `taskmgr` и другие GUI-обёртки с маркером `# bos-gui-alias` разрешаются в detached commandline без Bash; системный wrapper открывает соответствующее приложение.
+   - `taskmgr` и другие GUI-обёртки с маркером `# boss-gui-alias` разрешаются в detached commandline без Bash; системный wrapper открывает соответствующее приложение.
    - `cmd` и `cmd.exe` разрешаются в Bash-план; wrapper выполняет Wine CMD без второго терминала.
    - `ipconfig` и `tracert` разрешаются в Bash-план и используют системные wrappers.
    - Существующий путь без аргументов по-прежнему открывается штатным обработчиком.
@@ -112,6 +112,6 @@ GUI-обёртки содержат маркер `# bos-gui-alias`: Run запу
 - Установка PowerShell или PS1 runner штатным BOSS-способом.
 - Пользовательские Bash aliases в `.bashrc`.
 - Собственная реализация `command-not-found`.
-- Изменения BOS extension.
+- Изменения BOSS extension.
 - Правки COOKBOOK.
 - Миграция уже установленных систем: таковых пока нет.

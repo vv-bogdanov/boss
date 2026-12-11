@@ -13,7 +13,7 @@ The base is Ubuntu Desktop 26.04.1 LTS with GNOME and the stock Ubuntu Desktop i
 - `install.sh` applies project changes to a clean Ubuntu Desktop system.
 - `build-iso.sh` builds locally from the official ISO and shares the installer script's logic.
 - `overlay/` holds project configuration, themes, and add-ons. `assets/` holds shared artwork.
-- `extensions/` holds the BOS GNOME Shell extension.
+- `extensions/` holds the BOSS GNOME Shell extension.
 - `tests/` holds minimal integration smoke tests. Keep their dependencies out of the product ISO.
 - Download preparation and component installation can run as separate development commands. The build reuses those steps.
 - [README](README.md) is the project entry point. SPEC defines requirements, ADR records decisions, PLAN tracks work, and AGENTS defines the working process.

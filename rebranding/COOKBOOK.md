@@ -204,13 +204,13 @@ gsettings set org.gnome.desktop.background picture-uri-dark "file://$PWD/assets/
 gsettings set org.gnome.desktop.screensaver picture-uri "file://$PWD/assets/branding/bogdanov-wallpaper-light.jpg"
 ```
 
-Откат: `gsettings reset org.gnome.desktop.background picture-uri` (и т.д.). Остальной вид хоста — по корневому [COOKBOOK.md](../COOKBOOK.md) (тема, иконки, BOS через `npm run bos:watch`).
+Откат: `gsettings reset org.gnome.desktop.background picture-uri` (и т.д.). Остальной вид хоста — по корневому [COOKBOOK.md](../COOKBOOK.md) (тема, иконки, BOSS через `npm run boss:watch`).
 
 Системный ребрендинг хоста для экспериментов — только с бэкапами (`*.before`) по образцу install.sh и пониманием, что обновления пакетов Ubuntu могут откатить файлы без diversion/alternatives. В продукт это не идёт.
 
 ## Порядок внедрения и приёмки
 
-1. Ассеты (чеклист выше) — от дизайнера/владельца; до их появления шаги 2–3 и 5 не выполнить даже плейсхолдерно можно на существующем `bos-logo.svg` из `extensions/bos@bogdanov-os/` — но это плейсхолдер, не финальный логотип.
+1. Ассеты (чеклист выше) — от дизайнера/владельца; до их появления шаги 2–3 и 5 не выполнить даже плейсхолдерно можно на существующем `boss-logo.svg` из `extensions/boss@bogdanov-os/` — но это плейсхолдер, не финальный логотип.
 2. Overlay + install.sh (шаги 1–5), `media.py` (шаг 6).
 3. `npm run build`, затем `npm run vm:installer` (Live-меню, установщик, первая загрузка) и `npm run vm:desktop` (автоустановка, рабочий стол, блокировка, вход).
 4. Визуальная приёмка по SPEC §4/§12: имя в About, GRUB, Plymouth (boot/shutdown/reboot), GDM-логотип и фон, обои светлая/тёмная, экран блокировки. Скриншоты остаются в `vm/` (`ADR-059`).

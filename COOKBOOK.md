@@ -6,36 +6,36 @@ Apply changes to the local Ubuntu GNOME session in small steps. Back up the affe
 
 - GNOME 50 on Wayland, light Yaru Blue, and a blue accent. Minimize, maximize, and close controls are on the right.
 - Just Perfection moves the status bar to the bottom. The compact Ubuntu Dock sits in the middle of the same bar, with the clock and system indicators on the right.
-- BOS keeps the panel at the bottom on the lock screen when Just Perfection places it there. Tiling Shell arranges windows.
+- BOSS keeps the panel at the bottom on the lock screen when Just Perfection places it there. Tiling Shell arranges windows.
 - Window frames and pop-up menus use the theme defaults. Current appearance work focuses on colors and icons.
 
 ## Default application for GNOME extensions
 
-Include Extension Manager (`gnome-shell-extension-manager`) in every standard BOS installation. Its **Browse** tab searches and installs extensions from the GNOME Extensions catalog. Its **Installed** tab manages the extensions already on the system. Use the package from Ubuntu 26.04 LTS Universe. [Ubuntu package](https://packages.ubuntu.com/resolute/gnome-shell-extension-manager)
+Include Extension Manager (`gnome-shell-extension-manager`) in every standard BOSS installation. Its **Browse** tab searches and installs extensions from the GNOME Extensions catalog. Its **Installed** tab manages the extensions already on the system. Use the package from Ubuntu 26.04 LTS Universe. [Ubuntu package](https://packages.ubuntu.com/resolute/gnome-shell-extension-manager)
 
-Add the package to the shared installation defaults when integrating the desktop profile. On a clean BOS installation, open Extension Manager from the app menu and confirm that **Browse** returns results.
+Add the package to the shared installation defaults when integrating the desktop profile. On a clean BOSS installation, open Extension Manager from the app menu and confirm that **Browse** returns results.
 
-## Develop BOS on Wayland
+## Develop BOSS on Wayland
 
-From the repository root, run `npm run bos:watch`. The first run backs up the current installation and installs a development loader under the same `bos@bogdanov-os` UUID. Sign out and back in once to load it. Enable BOS after signing in if it was disabled. Use `npm run bos:watch -- --once` to install the loader or publish one revision and exit.
+From the repository root, run `npm run boss:watch`. The first run backs up the current installation and installs a development loader under the same `boss@bogdanov-os` UUID. Sign out and back in once to load it. Enable BOSS after signing in if it was disabled. Use `npm run boss:watch -- --once` to install the loader or publish one revision and exit.
 
-Keep the watcher running while editing. It groups saves and publishes the complete extension tree to a new directory, so local imports and resources resolve within the same revision. It reloads JavaScript and the active CSS variant together. Updates wait until unlock when BOS is already running on the lock screen. A load or activation error keeps or restores the last working revision. Check the active and rejected revisions in GNOME Shell's journal with `journalctl --user -b -g 'BOS dev:'`.
+Keep the watcher running while editing. It groups saves and publishes the complete extension tree to a new directory, so local imports and resources resolve within the same revision. It reloads JavaScript and the active CSS variant together. Updates wait until unlock when BOSS is already running on the lock screen. A load or activation error keeps or restores the last working revision. Check the active and rejected revisions in GNOME Shell's journal with `journalctl --user -b -g 'BOSS dev:'`.
 
-After changing `scripts/bos-dev-loader.js`, extension metadata, or GSettings schemas, restart the watcher and sign in again. Ctrl+C stops the watcher and leaves the last running revision active. To return to the regular release extension, stop the watcher, install the regular BOS release bundle, and sign in again. The release bundle contains the original extension entry point and excludes the watcher and revision directories.
+After changing `scripts/boss-dev-loader.js`, extension metadata, or GSettings schemas, restart the watcher and sign in again. Ctrl+C stops the watcher and leaves the last running revision active. To return to the regular release extension, stop the watcher, install the regular BOSS release bundle, and sign in again. The release bundle contains the original extension entry point and excludes the watcher and revision directories.
 
 GNOME retains imported modules for the lifetime of the Shell process. Revisions use unique paths so GJS loads fresh modules. A new sign-in clears those old in-memory modules. A nested GNOME Shell is also available for isolated development. [GNOME Shell extension debugging](https://gjs.guide/extensions/development/debugging.html)
 
-The dock Start logo scales to 80% on the mouse press that opens or closes the menu, then returns to full size on release. When a popup owns the pointer, BOS observes the click on its actor and tracks the button until it is released. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOS tracks the actual ArcMenu state, including keyboard activation and dismissal.
+The dock Start logo scales to 80% on the mouse press that opens or closes the menu, then returns to full size on release. When a popup owns the pointer, BOSS observes the click on its actor and tracks the button until it is released. Its tile uses the dock's checked style while ArcMenu or the system-tools menu is open. BOSS tracks the actual ArcMenu state, including keyboard activation and dismissal.
 
 ### System tools menu shortcuts
 
-In the Start button's right-click menu and the Super+X menu, BOS reads localized application names from the installed desktop entries. **Resources** uses the stock application name. **Disk Usage Analyzer** appears immediately before **Disks**. The target installer includes Ubuntu's `baobab` package.
+In the Start button's right-click menu and the Super+X menu, BOSS reads localized application names from the installed desktop entries. **Resources** uses the stock application name. **Disk Usage Analyzer** appears immediately before **Disks**. The target installer includes Ubuntu's `baobab` package.
 
 **System** uses the GNOME Shell translation and opens Settings directly on **About** via `gnome-about-panel.desktop`. Search, Run, and session power actions use GNOME Shell translations. **Desktop** uses the GTK 4 translation. Missing translations fall back to the source string.
 
 ## Status bar button highlights
 
-The shared BOS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus in dark mode. In light mode the BOS variant stylesheet overrides the panel and dock colors; see step 21. To restore the original corners, remove the panel rule from `extensions/bos@bogdanov-os/stylesheet.css` and publish a new revision.
+The shared BOSS Shell stylesheet sets the panel button radius to zero, including the clock's inner highlight. Yaru supplies the colors for hover, keyboard focus, and open menus in dark mode. In light mode the BOSS variant stylesheet overrides the panel and dock colors; see step 21. To restore the original corners, remove the panel rule from `extensions/boss@bogdanov-os/stylesheet.css` and publish a new revision.
 
 ## Color icons for Files locations and empty pages
 
@@ -226,7 +226,7 @@ The Start icon uses the exact Win11 SVG path. On another machine, use the corres
 
 ## Step 7. Time at the right edge of the status bar
 
-Keep the GNOME clock in Just Perfection's right panel section and set the offset to its maximum of 20. BOS treats that combination as the right edge and moves the clock to the last position before the next redraw. The panel had 25 children including hidden items, so the fixed offset alone left two visible indicators after the clock. Install and enable BOS as described in step 27. The clock keeps its 24-hour time display without date, weekday, or seconds.
+Keep the GNOME clock in Just Perfection's right panel section and set the offset to its maximum of 20. BOSS treats that combination as the right edge and moves the clock to the last position before the next redraw. The panel had 25 children including hidden items, so the fixed offset alone left two visible indicators after the clock. Install and enable BOSS as described in step 27. The clock keeps its 24-hour time display without date, weekday, or seconds.
 
 ```bash
 jp_schemas="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/just-perfection-desktop@just-perfection/schemas"
@@ -243,7 +243,7 @@ dconf reset /org/gnome/desktop/interface/clock-show-date
 dconf write /org/gnome/desktop/interface/clock-show-weekday true
 ```
 
-The original settings are saved in `~/.local/state/bogdanov-gnome/panel-clock.5gGkir/`. Disable BOS to revert to the stock Just Perfection clock positioning.
+The original settings are saved in `~/.local/state/bogdanov-gnome/panel-clock.5gGkir/`. Disable BOSS to revert to the stock Just Perfection clock positioning.
 
 ## Step 8. Transparent Nautilus path bar
 
@@ -483,7 +483,7 @@ To roll back, restore the previous values from `~/.local/state/bogdanov-gnome/ar
 
 ## Step 21. Light colors in the Start menu
 
-BOS ships the ArcMenu 11 light palette in `extensions/bos@bogdanov-os/stylesheet-light.css`. Both variants import its shared `stylesheet.css`. The matching `stylesheet-dark.css` leaves the dark ArcMenu palette to GNOME Shell. GNOME Shell 50 needs both variant-specific filenames to restore the light override after switching back from dark.
+BOSS ships the ArcMenu 11 light palette in `extensions/boss@bogdanov-os/stylesheet-light.css`. Both variants import its shared `stylesheet.css`. The matching `stylesheet-dark.css` leaves the dark ArcMenu palette to GNOME Shell. GNOME Shell 50 needs both variant-specific filenames to restore the light override after switching back from dark.
 
 The menu surface uses `#f1f1f1`, the search input uses `#ffffff`, and the footer uses `#ebebeb`. The footer is the last box in the 11 layout's main content. Its inset fill covers ArcMenu's inline background color while following the existing corner radius.
 
@@ -506,13 +506,13 @@ The menu surface uses `#f1f1f1`, the search input uses `#ffffff`, and the footer
 }
 ```
 
-Repack and update BOS as in step 27 after editing these colors. GNOME picks the matching variant after a color-scheme change.
+Repack and update BOSS as in step 27 after editing these colors. GNOME picks the matching variant after a color-scheme change.
 
 The same variant stylesheets make the status bar and Ubuntu Dock follow the selected theme. Yaru hardcodes `#131313` for `#panel` and the dock background in both its light and dark Shell themes, so stock Ubuntu looks dark in light mode as well. The light variant overrides the panel and dock backgrounds to `#f1f1f1` with `#292929` text and icons, dark translucent hover and pressed highlights, and a dark translucent focused or checked dock tile. The dark variant restates the `#131313` panel and dock backgrounds with the light separator. Recording and sharing indicators keep their Yaru colors and white text in light mode. The lock and login screens keep Yaru's transparent panel with white buttons. To roll back, remove the panel and dock rules from both variant stylesheets and publish a new revision.
 
 Set ArcMenu's `icon-style-buttons` to `Symbolic` under `org.gnome.shell.extensions.arcmenu`. The bottom Files and Settings shortcuts use the theme's symbolic icons from step 20, and ArcMenu supplies the symbolic power icon. The light stylesheet gives the three controls a dark glyph. App tiles retain their color icons.
 
-To undo the system icon pass, restore the two dconf values from `~/.local/state/bogdanov-gnome/arcmenu-system-icons.BSuJ7q/` and remove the footer icon color override from the BOS light stylesheet.
+To undo the system icon pass, restore the two dconf values from `~/.local/state/bogdanov-gnome/arcmenu-system-icons.BSuJ7q/` and remove the footer icon color override from the BOSS light stylesheet.
 
 ## Step 22. Pin the everyday apps in Start
 
@@ -524,15 +524,15 @@ To roll back, reset the ArcMenu `pinned-apps` key. The previous dconf state is r
 
 ## Step 23. Transparent Shell icon buttons
 
-BOS shares the icon-button rules in `extensions/bos@bogdanov-os/stylesheet.css` across both light and dark styles.
+BOSS shares the icon-button rules in `extensions/boss@bogdanov-os/stylesheet.css` across both light and dark styles.
 
 The right-hand Quick Settings actions and notification expand, collapse, and dismiss buttons have transparent backgrounds at rest. Modal icon buttons share the rule. Hover, press, and keyboard focus still give feedback. Labeled actions and toggles retain the Shell theme.
 
-Remove the shared icon-button rules from BOS and repack it to undo just this appearance change.
+Remove the shared icon-button rules from BOSS and repack it to undo just this appearance change.
 
 ## Step 24. Follow the theme in the ArcMenu power submenu
 
-The shared BOS stylesheet targets ArcMenu power rows directly. Their symbolic icons inherit the row text color in either mode. Keep ArcMenu shortcut icons at `Full_Color` for other shortcuts.
+The shared BOSS stylesheet targets ArcMenu power rows directly. Their symbolic icons inherit the row text color in either mode. Keep ArcMenu shortcut icons at `Full_Color` for other shortcuts.
 
 ```css
 .arcmenu-menu Gjs_arcmenu_arcmenu_com_menuWidgets_PowerMenuItem StIcon {
@@ -541,7 +541,7 @@ The shared BOS stylesheet targets ArcMenu power rows directly. Their symbolic ic
 }
 ```
 
-Remove this rule from the shared BOS stylesheet and repack it to undo the power icon override.
+Remove this rule from the shared BOSS stylesheet and repack it to undo the power icon override.
 
 ## Step 25. Windows-style desktop shortcuts
 
@@ -577,38 +577,38 @@ GNOME notifications are already on Super+M from step 25. Remove Super+Period fro
 
 To roll back, restore the saved dconf values in `~/.local/state/bogdanov-gnome/clipboard-shortcuts.dAcvpm/dconf-before.json`. Reset keys whose saved values are empty.
 
-## Step 27. Install the BOS desktop extension
+## Step 27. Install the BOSS desktop extension
 
-BOS uses Ubuntu Dock, ArcMenu, and the Just Perfection clock settings from step 7. It adds Start directly before the dock's app area. Its first successful attachment removes only the old `bogdanov-arcmenu-launcher.desktop` favorite, so Super+1 remains the first application. The last Show Applications control remains available.
+BOSS uses Ubuntu Dock, ArcMenu, and the Just Perfection clock settings from step 7. It adds Start directly before the dock's app area. Its first successful attachment removes only the old `bogdanov-arcmenu-launcher.desktop` favorite, so Super+1 remains the first application. The last Show Applications control remains available.
 
-Start uses the same sizing and interaction styles as Ubuntu Dock app tiles. It uses the single colour `bos-logo.svg` from `extensions/bos@bogdanov-os/` on both dark and light docks — the petals mark needs no per-theme variant, so the extension no longer selects a logo by dock brightness.
+Start uses the same sizing and interaction styles as Ubuntu Dock app tiles. It uses the single colour `boss-logo.svg` from `extensions/boss@bogdanov-os/` on both dark and light docks — the petals mark needs no per-theme variant, so the extension no longer selects a logo by dock brightness.
 
 From the repository root:
 
 ```sh
-bos_bundle_dir=$(mktemp -d)
-gnome-extensions pack --out-dir="$bos_bundle_dir" \
+boss_bundle_dir=$(mktemp -d)
+gnome-extensions pack --out-dir="$boss_bundle_dir" \
     --extra-source=lock-panel.js \
     --extra-source=stylesheet-light.css \
     --extra-source=stylesheet-dark.css \
-    --extra-source=bos-logo.svg \
-    extensions/bos@bogdanov-os
-gnome-extensions install --force "$bos_bundle_dir/bos@bogdanov-os.shell-extension.zip"
+    --extra-source=boss-logo.svg \
+    extensions/boss@bogdanov-os
+gnome-extensions install --force "$boss_bundle_dir/boss@bogdanov-os.shell-extension.zip"
 ```
 
-After a new GNOME sign-in, enable BOS with `gnome-extensions enable bos@bogdanov-os` if needed. On the development host BOS is already listed among enabled extensions and will load on the next sign-in. Select Start with the left mouse button for ArcMenu. Use the right mouse button or Super+X for system tools.
+After a new GNOME sign-in, enable BOSS with `gnome-extensions enable boss@bogdanov-os` if needed. On the development host BOSS is already listed among enabled extensions and will load on the next sign-in. Select Start with the left mouse button for ArcMenu. Use the right mouse button or Super+X for system tools.
 
 The menu groups App Center, Power, Logs, System, Network, Disk Usage Analyzer, Disks, and Terminal above Resources, Settings, Files, Search, and Run a Command. The last group contains session power actions and Desktop. Available applications and permitted session actions are shown through GNOME.
 
-To roll back, disable BOS and pin the existing Start launcher first again. The previous favorites and enabled-extensions values were saved in `~/.local/state/bogdanov-gnome/bos-first-install.6seN54/`. For the earlier lock-screen and theme behavior, restore the old local bridge as described in step 28.
+To roll back, disable BOSS and pin the existing Start launcher first again. The previous favorites and enabled-extensions values were saved in `~/.local/state/bogdanov-gnome/bos-first-install.6seN54/`. For the earlier lock-screen and theme behavior, restore the old local bridge as described in step 28.
 
 ## Step 28. Keep the lock-screen panel at the bottom
 
-The lock-screen panel integration is part of BOS. When Just Perfection has moved the desktop panel to the bottom, BOS keeps it there through lock and unlock and hands the placement back to Just Perfection after its desktop state is ready. A top panel stays a top panel. The lock screen keeps the stock GNOME authentication UI. Start and the system-tools popup are available on the unlocked desktop.
+The lock-screen panel integration is part of BOSS. When Just Perfection has moved the desktop panel to the bottom, BOSS keeps it there through lock and unlock and hands the placement back to Just Perfection after its desktop state is ready. A top panel stays a top panel. The lock screen keeps the stock GNOME authentication UI. Start and the system-tools popup are available on the unlocked desktop.
 
-Install BOS as in step 27 and sign in again. The ArcMenu and transparency rules from the old bridge are included in BOS. For the development host, the legacy bridge metadata now declares no session modes. This leaves the already-running bridge and styles in place until sign-out and prevents it from loading alongside BOS on the next sign-in. The original metadata, extension files, and dconf settings are backed up in `~/.local/state/bogdanov-gnome/bos-lock-panel.bnIRt6/`.
+Install BOSS as in step 27 and sign in again. The ArcMenu and transparency rules from the old bridge are included in BOSS. For the development host, the legacy bridge metadata now declares no session modes. This leaves the already-running bridge and styles in place until sign-out and prevents it from loading alongside BOSS on the next sign-in. The original metadata, extension files, and dconf settings are backed up in `~/.local/state/bogdanov-gnome/bos-lock-panel.bnIRt6/`.
 
-For rollback, restore the legacy bridge metadata from that backup, disable BOS, ensure the old bridge is enabled, and sign in again. Re-pin the old Start launcher if BOS already migrated it.
+For rollback, restore the legacy bridge metadata from that backup, disable BOSS, ensure the old bridge is enabled, and sign in again. Re-pin the old Start launcher if BOSS already migrated it.
 
 ## Step 29. File chooser dialogs like Files
 
