@@ -202,10 +202,14 @@ repository (outside MVP scope, ADR-006) and without new modules.
 
 ## Release runner registration (manual, once)
 
-The tag workflow (`.github/workflows/release.yml`, ADR-070) runs on
-a self-hosted runner registered with the `bogdanov` label on the
-development host. Registration is a one-time manual step (the token
-comes from the GitHub web UI and is never committed):
+The tag workflow (`.github/workflows/release.yml`, ADR-070/071)
+runs by default on the free GitHub-hosted `ubuntu-26.04` runner
+(disk-checked ≥80 GB free before building; a hosted-only cleanup
+step removes preinstalled toolchains first). The self-hosted runner
+registered with the `bogdanov` label on the development host is an
+opt-in alternative via manual `workflow_dispatch`
+(`runner: self-hosted`). Registration is a one-time manual step
+(the token comes from the GitHub web UI and is never committed):
 
 1. Provision the host once: `npm ci && npm run setup` (the workflow
    itself needs no sudo and installs nothing system-wide).
