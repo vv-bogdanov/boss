@@ -180,6 +180,33 @@ repository (outside MVP scope, ADR-006) and without new modules.
       tree on explicit command, `npm run verify`, Live desktop check,
       fresh installed VM, real EXE/MSI trials, physical shortcut recheck.
 
+## Release runner registration (manual, once)
+
+The tag workflow (`.github/workflows/release.yml`, ADR-070) runs on
+a self-hosted runner registered with the `bogdanov` label on the
+development host. Registration is a one-time manual step (the token
+comes from the GitHub web UI and is never committed):
+
+1. Provision the host once: `npm ci && npm run setup` (the workflow
+   itself needs no sudo and installs nothing system-wide).
+2. On GitHub: repo **Settings → Actions → Runners → New self-hosted
+   runner** (Linux/x64). Run the shown commands on this host,
+   registering with `--labels bogdanov` and a fixed name; install
+   the runner as a service (`sudo ./svc.sh install` +
+   `sudo ./svc.sh start`) so it survives reboots.
+3. Release flow: bump the version (package.json; the check gate
+   enforces consistency), run `npm run package:source`, copy the
+   printed checksum into `install-online.sh` (`TARBALL_SHA256`),
+   commit, then tag `v<version>` and push the tag. The workflow
+   verifies tag == package version and pinned == built tarball
+   checksum, builds and verifies the ISO, uploads it as a 7-day
+   artifact, and drafts the release. The maintainer reviews the
+   draft + artifact, then publishes or deletes the draft.
+
+Runner security boundary: the workflow triggers only on `v*` tags
+pushed by the maintainer — never on pull requests or branches — so
+no untrusted code executes on the host.
+
 ## Grand Theft Focus snippet: rewritten (option B, 2026-12-11)
 
 Current state: four lines in `extensions/boss@bogdanov-os/extension.js`

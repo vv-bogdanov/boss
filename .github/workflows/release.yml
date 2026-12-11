@@ -1,0 +1,123 @@
+# Tag-driven release build (ADR-070). Runs ONLY on v* tags and ONLY
+# on the self-hosted runner registered with the `bogdanov` label on
+# the development host — never on pull requests or branch pushes, so
+# untrusted code never executes on the maintainer machine. The host
+# must be provisioned once by the maintainer (npm ci && npm run
+# setup); the workflow itself needs no sudo. The ISO exceeds
+# GitHub's 2 GiB release-asset limit on every plan, so it rides as a
+# short-lived workflow artifact while the draft release carries the
+# source tarball and checksums; external ISO storage (Cloudflare
+# R2) plugs in here later.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: [self-hosted, linux, bogdanov]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: Tag must match package.json version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check disk space (build peak ~55 GB)
+        run: |
+          avail_gb=$(df --output=avail -BG . | tail -1 | tr -dc '0-9')
+          echo "available: ${avail_gb} GB"
+          if [ "$avail_gb" -lt 80 ]; then
+            echo "::error::less than 80 GB free; refusing to start a release build that needs ~55 GB peak"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Static checks
+        run: npm run check
+
+      - name: Build ISO
+        run: npm run build
+
+      - name: Verify ISO
+        run: npm run verify
+
+      - name: Package source tarball
+        run: npm run package:source
+
+      - name: Pinned tarball checksum must match the built tarball
+        run: |
+          version=${{ steps.version.outputs.version }}
+          tarball="output/bogdanov-os-${version}-source.tar.gz"
+          built=$(sha256sum "$tarball" | cut -d' ' -f1)
+          pinned=$(sed -n 's/^TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-\([0-9a-f]*\)}"/\1/p' install-online.sh)
+          if [ -z "$pinned" ]; then
+            echo "::error::TARBALL_SHA256 is not set in install-online.sh — build the tarball, pin its checksum, commit, then tag"
+            exit 1
+          fi
+          if [ "$pinned" != "$built" ]; then
+            echo "::error::pinned checksum $pinned != built tarball $built (tree changed after pinning?)"
+            exit 1
+          fi
+          echo "pinned checksum ok: $built"
+
+      - name: Release notes from CHANGELOG
+        run: |
+          version=${{ steps.version.outputs.version }}
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {flag=1; next} /^## \[/ {flag=0} flag' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "Bogdanov OS $version" > release-notes.md
+          fi
+          {
+            echo ""
+            echo "### Checksums"
+            echo ""
+            echo '```'
+            cat "output/bogdanov-os-${version}-amd64.iso.sha256"
+            echo '```'
+            echo ""
+            echo "The ISO itself exceeds GitHub's 2 GiB release-asset limit; it is attached to this workflow run as a 7-day artifact until external ISO storage is connected."
+          } >> release-notes.md
+
+      - name: Upload ISO artifact (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bogdanov-os-${{ steps.version.outputs.version }}-iso
+          path: output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          tag_name: ${{ github.ref_name }}
+          name: Bogdanov OS ${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+          files: |
+            output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz
+            output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz.sha256
+            output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso.sha256
+            output/build.json
