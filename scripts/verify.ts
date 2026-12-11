@@ -74,6 +74,13 @@ try {
   const grub = await readFile(path.join(tmp, 'grub.cfg'), 'utf8');
   check('GRUB entries are BOSS', grub.includes('Try or Install BOSS') && grub.includes('BOSS (safe graphics)') && !grub.includes('Try or Install Ubuntu'));
 
+  const casperListing = await run('xorriso', ['-indev', isoPath, '-lsdl', '/casper/*.squashfs'], { capture: true });
+  const casperNames = new Set([...casperListing.matchAll(/'\/casper\/([^']+)'/g)].map(match => match[1] as string));
+  check('dead stock layers pruned (stock live delta + language layers)',
+    !casperNames.has('minimal.standard.live.squashfs') && !casperNames.has('minimal.en.squashfs') && !casperNames.has('minimal.standard.en.squashfs'));
+  check('stock parents retained for enhanced-secureboot variations',
+    casperNames.has('minimal.squashfs') && casperNames.has('minimal.standard.squashfs') && casperNames.has('minimal.enhanced-secureboot.squashfs') && casperNames.has('minimal.standard.enhanced-secureboot.squashfs'));
+
   const squash = path.join(tmp, 'bogdanov-minimal.standard.live.squashfs');
   for (const file of layerFiles) {
     const expected = manifest?.rootsSha256?.[file];

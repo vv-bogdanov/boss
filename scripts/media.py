@@ -63,8 +63,31 @@ elif sys.argv[1] == 'finish':
     live_image = 'bogdanov-' + live.pop() + '.squashfs'
     # Preserve upstream variants, including enhanced-secureboot, unchanged.
     # The Bogdanov chain replaces the three full roots with one full
-    # base image plus standard/live deltas over it.
+    # base image plus standard/live deltas over it. Dead stock layers are
+    # pruned (user decision 2026-12-11): the stock live delta and the
+    # per-language pruning layers are unused now (GRUB points at the
+    # Bogdanov live layer and the roots retain all languages), while the
+    # stock minimal/minimal.standard parents stay for the retained
+    # enhanced-secureboot variations.
+    langs = {'de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'zh', 'no-languages'}
+    for entry in sources:
+        langs.update(lang for lang in entry.get('preinstalled_langs', []) if lang)
+    live_leaf = live_image.removeprefix('bogdanov-').removesuffix('.squashfs')
+    def dead_layer(name):
+        stem = name
+        for suffix in ('.squashfs', '.manifest.full', '.manifest', '.size'):
+            if stem.endswith(suffix):
+                stem = stem.removesuffix(suffix)
+                break
+        parts = stem.split('.')
+        if 'enhanced-secureboot' in parts:
+            return False
+        if stem == live_leaf or stem.startswith(live_leaf + '.'):
+            return True
+        return parts[0] == 'minimal' and len(parts) >= 2 and parts[-1] in langs
     for item in (source / 'casper').iterdir():
+        if dead_layer(item.name):
+            continue
         if item.is_dir(): shutil.copytree(item, work / 'casper' / item.name)
         else: shutil.copy2(item, work / 'casper' / item.name)
     regenerated_initrd = work / 'initrd-boss.img'

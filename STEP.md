@@ -3,8 +3,8 @@
 **Status:** active release-preparation plan (rewritten 2026-12-11; the previous
 PoC build history remains in git history and in PLAN.md decision history).
 One commit per item below. ISO rebuilds happen only on an explicit user
-command; the last complete ISO is `799c54e8…2851328` (layered roots,
-70/70 verify checks, 12,315,656,192 bytes).
+command; the last complete ISO is `7322076d…82128` (layered roots,
+dead stock layers pruned, 72/72 verify checks, 11,343,036,416 bytes).
 
 ## Decisions recorded 2026-12-11 (user)
 
@@ -38,11 +38,14 @@ Measured 2026-12-11:
 | Stock `ubuntu-26.04.1-desktop-amd64.iso` | 6,482,409,472 | 6.04 |
 | Built `bogdanov-os-poc-amd64.iso` (full roots) | 21,415,198,720 | 19.95 |
 | Built `bogdanov-os-26.04.1-boss.1-amd64.iso` (layered) | 12,315,656,192 | 11.47 |
+| Built layered + dead stock layers pruned | 11,343,036,416 | 10.56 |
 
 Layering (2026-12-11, user decision) saved **9,099,542,528 bytes
-(8.47 GiB, −42.5%)** against the full-roots build. Remaining delta
-against stock: **+5,833,246,720 bytes (+5.43 GiB)**. Nothing is being cut
-yet (user decision); this section only records where the size comes from.
+(8.47 GiB, −42.5%)** against the full-roots build; pruning the dead
+stock layers (stock live delta + per-language layers, 76 files) saved
+a further **972,619,776 bytes (0.906 GiB)**. Remaining delta against
+stock: **+4,860,626,944 bytes (+4.53 GiB)**; this section records where
+the size comes from.
 
 Stock `/casper` totals 4.9 GiB and is *layered*: one shared base
 `minimal.squashfs` (3.2G), `minimal.standard.live.squashfs` (757M),
@@ -67,13 +70,16 @@ baked in. Remaining growth against stock comes from:
 
 1. The Bogdanov chain itself (base system + Wine + UI kept once,
    standard/live deltas on top) instead of the stock chain.
-2. Stock content retained alongside: stock casper layers, `/pool`,
-   `/boot`, `/EFI`, language/variant deltas — nothing was pruned.
+2. Stock content retained alongside: the stock `minimal`/`minimal.standard`
+   parents (load-bearing for the retained enhanced-secureboot variations),
+   their small variant deltas, `/pool`, `/boot`, `/EFI`. The unused stock
+   live delta and per-language pruning layers were pruned (2026-12-11).
 3. Extensions, icons, cursors and our wrappers are negligible (tens of MB)
    by comparison.
 
-Shrinking further means pruning retained stock variant/language layers;
-that stays a later decision. Final Live/installed acceptance of the
+Shrinking further would mean dropping the enhanced-secureboot variations
+together with their stock parents (~3.8 GiB); that is a functional cut
+and stays a later decision. Final Live/installed acceptance of the
 layered chain is deferred to pre-release like the rest of acceptance.
 
 ## Auto-updates for all modules (design)
@@ -102,6 +108,9 @@ repository (outside MVP scope, ADR-006) and without new modules.
 
 - [x] Layered roots: `bogdanov-minimal` full base + standard/live deltas
       (`scripts/delta.py`); ISO 21.42 GB → 12.32 GB, verify 70/70.
+- [x] Dead stock layers pruned (stock live delta + per-language layers,
+      `_enhanced-secureboot_*` and its stock parents retained): ISO
+      12,315,656,192 → 11,343,036,416 bytes, verify 72/72.
 - [ ] Auto-update drop-in above (overlay file + rootfs/verify gates).
 - [ ] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
       schema-default `font-name='Noto Sans 11'` and
