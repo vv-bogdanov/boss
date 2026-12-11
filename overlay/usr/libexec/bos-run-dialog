@@ -81,7 +81,7 @@ def resolve(text):
         return {"kind": "terminal", "inner": inner + '; exec "$SHELL"'}
     if command in ("powershell", "pwsh"):
         if not shutil.which("pwsh"):
-            return {"kind": "error", "message": "PowerShell is not installed in this build yet."}
+            return {"kind": "error", "message": "PowerShell is not installed. Install it from Ubuntu's available software sources if needed."}
         return {"kind": "terminal", "inner": "pwsh" + (" " + shlex.join(rest) if rest else "") + '; exec "$SHELL"'}
     if command == "ipconfig":
         return {"kind": "terminal", "inner": 'ip address; ip route; exec "$SHELL"'}

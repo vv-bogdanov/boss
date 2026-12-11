@@ -2,7 +2,7 @@
 
 Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workflows to GNOME and aims to run compatible Windows apps through Wine.
 
-**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. Live and installed-VM prototype acceptance passed (see STEP.md); full MVP acceptance per SPEC §12 remains. Bottles is not used.
+**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The PoC build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The 2026-12-11 ISO passed 33 post-build checks; final Live/installed-VM acceptance and real EXE/MSI trials are deferred until pre-release (see STEP.md). Bottles is not used.
 
 ## Quick start
 
@@ -24,7 +24,7 @@ If Node.js 24 is already installed, start at `npm ci`. Run the build as your reg
 | --- | --- |
 | `npm run doctor` | Check host tools, KVM access, and SPICE. |
 | `npm run preload` | Download and verify the official Ubuntu ISO. |
-| `npm test` | Check that the EXE and MSI handlers forward paths to the Wine command. |
+| `npm test` | Run project tests, including EXE/MSI forwarding contracts to Wine. |
 | `npm run vm:start -- --profile manual` | Boot the manually installed VM from its disk. |
 
 The tests use a stand-in for Wine. See the [development workflow](PLAN.md#development-workflow) for VM controls, the separate theme VM, and troubleshooting.

@@ -32,10 +32,10 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-028: Use Wine, Proton/GE-Proton, UMU, DXVK, and VKD3D-Proton. Reuse versions already included by the chosen environment.
 - ADR-029: Use ready-made WineHQ Stable with new WoW64 for ordinary 32-bit and 64-bit Windows applications; use its recommended dependencies and standard per-user configuration. Defer Proton integration and do not use Bottles at this stage.
 - ADR-030: Support 32-bit and 64-bit Windows applications, double-click launch for EXE and MSI files, and installed applications in the main menu.
-- ADR-031: Use Wine CMD for BAT and CMD, PowerShell 7 from its official source for PS1, and the Linux shell for SH.
-- ADR-032: Require an explicit Run action for BAT, CMD, and PS1 so opening a script cannot execute it accidentally.
-- ADR-033: Use the stock Ubuntu Desktop terminal with launch entries for CMD, PowerShell, and Bash. Custom terminals and interpreters are outside scope.
-- ADR-034: Provide simple wrappers for cmd, powershell, explorer, notepad, taskmgr, regedit, control, diskmgmt.msc, and appwiz.cpl from Win + R and appropriate shells.
+- ADR-031: Use Wine CMD for BAT/CMD and the Linux shell for SH. Do not bundle PowerShell or require PS1 execution; optional Run support may use `pwsh` only when the user has installed it.
+- ADR-032: Require an explicit Run action for BAT and CMD so opening a script cannot execute it accidentally; BOSS does not execute PS1 files by default.
+- ADR-033: Use the stock Ubuntu Desktop terminal with launch entries for CMD and Bash. Do not add a PowerShell Start-menu pin; users install and launch PowerShell through stock means if needed.
+- ADR-034: Provide simple wrappers for cmd, explorer, notepad, taskmgr, regedit, control, diskmgmt.msc, and appwiz.cpl from Win + R and appropriate shells.
 - ADR-035: Keep unsupported Windows APIs, a custom Wine environment manager, and compatibility forks outside scope.
 - ADR-036: Verify and document application and script limits. Compatibility claims apply only to verified cases.
 - ADR-037: Use the stock Ubuntu Desktop installer (Ubuntu Desktop Bootstrap / Subiquity) and customize its appearance through supported configuration.

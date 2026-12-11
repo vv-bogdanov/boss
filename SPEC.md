@@ -62,28 +62,28 @@ Implement shortcuts using GNOME. Document complex, nonessential exceptions.
 
 ## 7. Windows compatibility
 
-Windows compatibility is required for MVP. For ordinary applications use ready-made WineHQ Stable from its official Ubuntu repository, with new WoW64 for both 32-bit and 64-bit Windows applications. Keep its recommended dependencies, standard per-user configuration, and APT update path. Do not use Bottles at this stage. Defer Proton/game integration until the ordinary application workflow is working; the later MVP stack includes Proton/GE-Proton, UMU, DXVK, VKD3D-Proton, and PowerShell 7. Reuse components provided by the selected upstream environment.
+Windows compatibility is required for MVP. For ordinary applications use ready-made WineHQ Stable from its official Ubuntu repository, with new WoW64 for both 32-bit and 64-bit Windows applications. Keep its recommended dependencies, standard per-user configuration, and APT update path. Do not use Bottles at this stage. Defer Proton/game integration until the ordinary application workflow is working; the later stack includes Proton/GE-Proton, UMU, DXVK, and VKD3D-Proton. Reuse components provided by the selected upstream environment.
 
 | Format | Launch method |
 | --- | --- |
 | EXE | Double-click with Wine or Proton |
 | MSI | Double-click with Wine MSI Installer |
 | BAT/CMD | Explicit Run action using Wine CMD |
-| PS1 | Explicit Run action using PowerShell 7 |
 | SH | Stock Linux shell |
 
 Support compatible 32-bit and 64-bit Windows apps, installation and launch without terminal use or manual setup, and entries for installed programs in the main menu. Scripts must be editable without accidental execution. A custom emulator, environment manager, or complex shell is outside scope. Application, Windows API, and script compatibility applies to verified cases.
+
+PS1 execution is outside the product requirements. BOSS does not bundle an interpreter or register a PS1 runner; users who need one may install and configure an interpreter through Ubuntu's available software sources.
 
 Defer installer identification and native or alternative suggestions in the style of Zorin Exec Guard until after MVP. Direct EXE and MSI launch remains mandatory.
 
 ## 8. Terminal and commands
 
-Use the stock Ubuntu Desktop terminal and provide menu and terminal entry points for CMD, PowerShell, and Bash. Expose simple wrappers through Win + R and the appropriate shells.
+Use the stock Ubuntu Desktop terminal and provide menu and terminal entry points for CMD and Bash. Expose simple wrappers through Win + R and the appropriate shells. PowerShell is not bundled or required; no Start-menu pin or PS1 association is provided. If a user installs `pwsh` through stock means, the optional Run handler can detect it.
 
 | Command | Opens |
 | --- | --- |
 | `cmd` | Wine CMD |
-| `powershell` | PowerShell 7 |
 | `explorer` | Nautilus |
 | `notepad` | Stock text editor |
 | `taskmgr` | Resources |
@@ -112,7 +112,7 @@ Changes to Ubuntu internals and the file system, custom system apps, a settings 
 
 ## 12. Acceptance criteria
 
-Verify an installable ISO in a VM. Confirm that the design is applied, the interface is familiar to Windows users, compatible EXE and MSI files launch on double-click, CMD, PowerShell, Bash, key commands, and shortcuts work, and Ubuntu runs and updates normally. Pass the mandatory smoke checks and remaining manual acceptance checks. Keep upstream intact and project-owned code small. A stock solution can replace a costly nonessential change when its limitation is documented. Mandatory scenarios still apply.
+Verify an installable ISO in a VM. Confirm that the design is applied, the interface is familiar to Windows users, compatible EXE and MSI files launch on double-click, CMD, Bash, key commands, and shortcuts work, and Ubuntu runs and updates normally. PS1 execution is user-managed and excluded from MVP acceptance. Pass the mandatory smoke checks and remaining manual acceptance checks. Keep upstream intact and project-owned code small. A stock solution can replace a costly nonessential change when its limitation is documented. Mandatory scenarios still apply.
 
 ## 13. After MVP
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Run a Command
+Exec=/usr/libexec/bos-run-dialog
+Icon=com.devolutions.remotedesktopmanager
+Terminal=false
+NoDisplay=true
+Categories=Utility;
+StartupWMClass=org.bogdanov.RunDialog
