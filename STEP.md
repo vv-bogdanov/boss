@@ -133,7 +133,7 @@ repository (outside MVP scope, ADR-006) and without new modules.
       tree on explicit command, `npm run verify`, Live desktop check,
       fresh installed VM, real EXE/MSI trials, physical shortcut recheck.
 
-## Grand Theft Focus snippet: rewrite proposal (decision pending)
+## Grand Theft Focus snippet: rewritten (option B, 2026-12-11)
 
 Current state: four lines in `extensions/boss@bogdanov-os/extension.js`
 connect `window-demands-attention` to `Main.activateWindow(window)`
@@ -157,3 +157,8 @@ Options:
 
 Pick A or B; B also removes the AGPL row from the license inventory
 except an attribution note.
+
+Decision 2026-12-11: option B implemented — own handler with
+already-focused and overview guards, null-safe disconnect in
+`disable()`, one-line idea credit; the AGPL text file was removed and
+the extension is MIT like the rest of our code.

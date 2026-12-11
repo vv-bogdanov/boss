@@ -96,12 +96,10 @@ export default class BosExtension extends Extension {
             () => this._toggleRunDialog());
 
         // Raise windows that demand attention instead of showing the
-        // "is ready" notification. Adapted from Grand Theft Focus by
-        // zalckos (AGPL-3; see LICENSE.grand-theft-focus).
-        this._attentionId = global.display.connect('window-demands-attention', (_display, window) => {
-            if (!Main.overview._shown)
-                Main.activateWindow(window);
-        });
+        // "is ready" notification. Idea: Grand Theft Focus by zalckos
+        // (EGO 5410); this BOSS implementation is original code.
+        this._attentionId = global.display.connect('window-demands-attention',
+            (_display, window) => this._onWindowDemandsAttention(window));
 
         this._syncLockPanel();
         this._queueClock();
@@ -109,8 +107,10 @@ export default class BosExtension extends Extension {
     }
 
     disable() {
-        global.display.disconnect(this._attentionId);
-        this._attentionId = null;
+        if (this._attentionId) {
+            global.display.disconnect(this._attentionId);
+            this._attentionId = null;
+        }
         Main.wm.removeKeybinding(RUN_KEY);
         Main.wm.removeKeybinding(TOOLS_KEY);
         if (this._runDialogProcess) {
@@ -376,6 +376,12 @@ export default class BosExtension extends Extension {
                     console.error(error);
                 }
             });
+    }
+
+    _onWindowDemandsAttention(window) {
+        if (Main.overview._shown || window.has_focus())
+            return;
+        Main.activateWindow(window);
     }
 
     _toggleRunDialog() {
