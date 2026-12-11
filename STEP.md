@@ -159,6 +159,11 @@ repository (outside MVP scope, ADR-006) and without new modules.
       release (record in PLAN.md).
 - [ ] SBOM generation from the in-image `packages.txt`/`ui.txt` manifests
       for publication with each release.
+- [ ] Tag-driven release automation (decision pending, see PLAN
+      "Approaches to evaluate"): `v<version>` tag → check/build/verify/
+      package. ISO exceeds GitHub's 2 GiB release-asset limit, so it
+      needs external storage or stays a workflow artifact; reproducible
+      source tarball is a prerequisite. Revises ADR-041/044.
 - [ ] Signing/publication process: deferred until after pre-release
       testing by user decision (2026-12-11); hardware keys (YubiKey) are
       available, process TBD. Until then releases ship checksum-only.
