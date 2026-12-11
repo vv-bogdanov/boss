@@ -111,6 +111,23 @@ repository (outside MVP scope, ADR-006) and without new modules.
 - [x] Dead stock layers pruned (stock live delta + per-language layers,
       `_enhanced-secureboot_*` and its stock parents retained): ISO
       12,315,656,192 → 11,343,036,416 bytes, verify 72/72.
+- [x] Script installation over Ubuntu Desktop 26.04 LTS: `install.sh
+      --root / --live` plus the one-line `install-online.sh`
+      (python3-only download — stock Ubuntu Desktop has no curl —
+      pinned SHA-256 tarball built by `scripts/package-source.sh`,
+      published as GitHub Release assets). Single supported profile
+      for both modes: stock Ubuntu Desktop 26.04 amd64, asserted in
+      preflight (release, arch, tools, Yaru index) instead of
+      per-tool fallbacks. Verified end-to-end in a clean container.
+      Remaining before first publication: rename the GitHub repo
+      `bos` → `boss` (URL in the one-liner) and set `TARBALL_SHA256`
+      from the release tarball.
+- [ ] Phase 2 updates via APT repository (hybrid plan, user decision
+      2026-12-11): one signed metapackage `bogdanov-os` in a flat
+      GitHub Releases APT repo, origin added to unattended-upgrades
+      like WineHQ; requires ADR-006/044 revision approval after MVP
+      acceptance. Until then updates ride the idempotent online
+      installer rerun (refresh mode) and ISO rebuilds.
 - [ ] Auto-update drop-in above (overlay file + rootfs/verify gates).
 - [ ] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
       schema-default `font-name='Noto Sans 11'` and

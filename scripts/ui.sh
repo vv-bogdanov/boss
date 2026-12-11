@@ -189,7 +189,7 @@ fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b46
 unpack_tar "$win11_archive" "$stage_root/win11"
 rm -f -- "$win11_archive"
 win11_src=$(echo "$stage_root"/win11/Win11-icon-theme-*)
-chroot "$target" bash -c "cd '${win11_src#$target}' && bash ./install.sh --dest /usr/share/icons --theme default"
+chroot "$target" bash -c "cd '${win11_src#"$target"}' && bash ./install.sh --dest /usr/share/icons --theme default"
 
 apply_icon_fixups() {
   local theme_dir="$target/usr/share/icons/$1"
@@ -352,20 +352,18 @@ divert_pixmap /usr/share/pixmaps/ubuntu-logo-text-dark.png "$target/usr/share/pi
 # BGRT fallback image switches to the BOSS mark now.)
 for spec in '16x16 16' '22x22 22' '24x24 24' '32x32 32' '48x48 48' '256x256 256' \
             '16x16@2x 32' '24x24@2x 48' '32x32@2x 64' '48x48@2x 96' '256x256@2x 512'; do
-  set -- $spec
+  read -r size_dir px <<< "$spec"
   # A minimal target may lack the Yaru directories entirely; the
   # installed Ubuntu Desktop always has them, live mode included.
-  mkdir -p -- "$target/usr/share/icons/Yaru/$1/places"
-  chroot "$target" rsvg-convert -w "$2" -h "$2" \
+  mkdir -p -- "$target/usr/share/icons/Yaru/$size_dir/places"
+  chroot "$target" rsvg-convert -w "$px" -h "$px" \
     /usr/share/pixmaps/distributor-logo.svg \
-    -o "/usr/share/icons/Yaru/$1/places/distributor-logo.png"
+    -o "/usr/share/icons/Yaru/$size_dir/places/distributor-logo.png"
 done
 mkdir -p -- "$target/usr/share/icons/Yaru/scalable/places" "$target/usr/share/plymouth/themes/spinner"
 cp -- "$target/usr/share/pixmaps/distributor-logo-symbolic.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/distributor-logo-symbolic.svg"
-if [[ -f $target/usr/share/icons/Yaru/index.theme ]]; then
-  chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
-fi
+chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
 chroot "$target" rsvg-convert -w 128 -h 128 \
   /usr/share/pixmaps/boss-logo.svg \
   -o /usr/share/plymouth/themes/spinner/bgrt-fallback.png

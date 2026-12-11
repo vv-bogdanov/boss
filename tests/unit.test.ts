@@ -71,8 +71,14 @@ test('install.sh --live refuses an unprivileged run', { skip: process.getuid?.()
   assert.match(result.stderr, /without root/);
 });
 
+test('install-online.sh refuses an unprivileged run', { skip: process.getuid?.() === 0 }, () => {
+  const result = spawnSync('bash', [at('install-online.sh')], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /sudo/);
+});
+
 test('shell scripts pass bash -n', () => {
-  for (const file of ['install.sh', 'build-iso.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh']) {
+  for (const file of ['install.sh', 'install-online.sh', 'build-iso.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh']) {
     execFileSync('bash', ['-n', at(file)]);
   }
 });

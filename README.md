@@ -16,6 +16,22 @@ to it.
 3. Boot from the USB drive, choose "Try or Install BOSS" in the GRUB
    menu, and use the stock Ubuntu installer.
 
+Or install Bogdanov OS over your existing Ubuntu Desktop 26.04 LTS
+(amd64) with one command in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/main/install-online.sh | sudo bash
+```
+
+The script downloads the pinned release tarball, verifies its SHA-256
+checksum, and applies Bogdanov OS to the running system (WineHQ,
+extensions, icons, wrappers, branding). Your user settings are
+preserved; log out and back in afterwards for the desktop changes to
+take effect. Running the same command again refreshes the Bogdanov
+components to the pinned release. (Publishing the release tarball and
+filling in the pinned checksum in `install-online.sh` is part of the
+release process in [STEP.md](STEP.md).)
+
 Known limitations of the current build: the installer artwork and the
 App Center sidebar are stock Ubuntu; PowerShell is not included (install
 it yourself through Ubuntu's software sources if needed); the ISO is

@@ -35,7 +35,19 @@ elif [[ $target == / || ! -f $target/usr/lib/os-release ]]; then
   echo 'Refusing host root or a target without etc/os-release (pass --live to apply to this system).' >&2
   exit 2
 fi
+# Variables expand inside the target chroot, not here.
+# shellcheck disable=SC2016
 chroot "$target" /bin/sh -ec '. /usr/lib/os-release; test "$ID" = ubuntu; test "$VERSION_ID" = 26.04'
+# Single supported profile for both modes: a stock Ubuntu Desktop
+# system (the ISO base). Failing here is clearer than failing later
+# inside ui.sh on a stripped or non-Desktop target.
+if [[ ! -f $target/usr/share/icons/Yaru/index.theme ]]; then
+  echo "Refusing: $target/usr/share/icons/Yaru/index.theme missing — expected a stock Ubuntu Desktop 26.04 system." >&2
+  exit 2
+fi
+for tool in python3 tar sha256sum; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Refusing: required tool '$tool' is missing in the install environment." >&2; exit 2; }
+done
 # Existing target files are preserved; reject symlink traversal outside the selected root.
 # In live mode the managed Bogdanov paths below are overwritten so a
 # rerun acts as the refresh/update path; everything else (including
