@@ -1,18 +1,29 @@
-# Tag-driven release build (ADR-070). Runs ONLY on v* tags and ONLY
-# on the self-hosted runner registered with the `bogdanov` label on
-# the development host — never on pull requests or branch pushes, so
-# untrusted code never executes on the maintainer machine. The host
-# must be provisioned once by the maintainer (npm ci && npm run
-# setup); the workflow itself needs no sudo. The ISO exceeds
-# GitHub's 2 GiB release-asset limit on every plan, so it rides as a
-# short-lived workflow artifact while the draft release carries the
-# source tarball and checksums; external ISO storage (Cloudflare
-# R2) plugs in here later.
+# Tag-driven release build (ADR-070/071). Default runner is the
+# free GitHub-hosted ubuntu-26.04 standard runner (public repo:
+# 4 vCPU / 16 GB, ~90 GB actually free vs our ~55 GB peak — guarded
+# by the disk check below). The self-hosted runner (`bogdanov`
+# label on the dev host) is an opt-in alternative via manual
+# workflow_dispatch. Tag pushes never run on the self-hosted
+# machine, and nothing runs on pull requests, so untrusted code
+# never executes on the maintainer host. A self-hosted run assumes
+# the host was provisioned once by the maintainer (npm ci &&
+# npm run setup); hosted runs install their tools in-workflow.
+# The ISO exceeds GitHub's 2 GiB release-asset limit on every
+# plan, so it rides as a short-lived workflow artifact while the
+# draft release carries the source tarball and checksums; external
+# ISO storage (Cloudflare R2) plugs in here later.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner: hosted (default, free) or self-hosted (dev host)"
+        type: choice
+        options: [hosted, self-hosted]
+        default: hosted
 
 permissions:
   contents: write
@@ -23,7 +34,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: [self-hosted, linux, bogdanov]
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux", "bogdanov"]') || 'ubuntu-26.04' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +43,25 @@ jobs:
         with:
           node-version-file: ".nvmrc"
           cache: npm
+
+      # Hosted-only prep: reclaim disk from preinstalled toolchains
+      # (the standard runner guarantees only 14 GB free on paper but
+      # ships ~90 GB on public repos; the disk check below enforces
+      # >=80 GB either way) and install the build tools the image
+      # lacks. Skipped on the self-hosted runner, which is
+      # pre-provisioned and needs no sudo.
+      - name: Free disk space (hosted only)
+        if: ${{ inputs.runner != 'self-hosted' }}
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}/Ruby" "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}/CodeQL" 2>/dev/null || true
+          docker system prune -af >/dev/null 2>&1 || true
+          df -h . | tail -1
+
+      - name: Install host tools (hosted only)
+        if: ${{ inputs.runner != 'self-hosted' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools python3 curl gnupg ubuntu-keyring shellcheck pyflakes3 desktop-file-utils initramfs-tools
 
       - name: Tag must match package.json version
         id: version

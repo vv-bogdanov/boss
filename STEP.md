@@ -208,7 +208,8 @@ runs by default on the free GitHub-hosted `ubuntu-26.04` runner
 step removes preinstalled toolchains first). The self-hosted runner
 registered with the `bogdanov` label on the development host is an
 opt-in alternative via manual `workflow_dispatch`
-(`runner: self-hosted`). Registration is a one-time manual step
+(`runner: self-hosted`, dispatched from the tag ref so the
+tag/version check passes). Registration is a one-time manual step
 (the token comes from the GitHub web UI and is never committed):
 
 1. Provision the host once: `npm ci && npm run setup` (the workflow
