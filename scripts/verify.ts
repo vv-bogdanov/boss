@@ -113,7 +113,7 @@ try {
   const bossMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json').toString());
   check('BOSS extension present', bossMeta.uuid === 'boss@bogdanov-os');
   check('BOSS run dialog helper present', catSquash(squash, 'usr/libexec/boss-run-dialog').toString().includes('--self-test'));
-  for (const wrapper of ['boss-alias-notice', 'taskmgr', 'cmd', 'cmd.exe', 'explorer', 'notepad', 'regedit', 'control', 'diskmgmt.msc', 'appwiz.cpl', 'tracert', 'ipconfig', 'dir', 'cls', 'copy', 'move', 'ren', 'md', 'rd', 'findstr', 'where', 'ver', 'path', 'tasklist', 'calc', 'edit']) {
+  for (const wrapper of ['boss-alias-notice', 'taskmgr', 'cmd', 'cmd.exe', 'explorer', 'notepad', 'regedit', 'control', 'diskmgmt.msc', 'appwiz.cpl', 'tracert', 'ipconfig', 'dir', 'cls', 'copy', 'move', 'ren', 'md', 'rd', 'findstr', 'where', 'ver', 'path', 'tasklist', 'calc', 'edit', 'del', 'erase', 'netstat', 'route', 'arp']) {
     const body = catSquash(squash, `usr/local/bin/${wrapper}`).toString();
     check(`wrapper ${wrapper} in ISO`, body.startsWith('#!/bin/sh'));
   }

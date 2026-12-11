@@ -95,7 +95,7 @@ test('windows aliases: notice once per session and native runs', () => {
     for (const [name, marker] of [
       ['ls', 'FAKELS'], ['clear', 'FAKECLEAR'], ['cp', 'FAKECP'], ['mv', 'FAKEMV'],
       ['mkdir', 'FAKEMKDIR'], ['rmdir', 'FAKERMDIR'], ['grep', 'FAKEGREP'],
-      ['which', 'FAKEWHICH'], ['uname', 'FAKEUNAME'], ['ps', 'FAKEPS'],
+      ['which', 'FAKEWHICH'], ['uname', 'FAKEUNAME'], ['ps', 'FAKEPS'], ['ss', 'FAKESS'], ['ip', 'FAKEIP'], ['rm', 'FAKERM'],
     ] as const) {
       const file = path.join(fake, name);
       writeFileSync(file, `#!/bin/sh\nprintf "${marker}:%s\\n" "$*"\n`);
@@ -106,8 +106,8 @@ test('windows aliases: notice once per session and native runs', () => {
       PATH: `${fake}:${at('overlay', 'usr', 'local', 'bin')}:${process.env.PATH ?? ''}`,
       XDG_RUNTIME_DIR: state,
     };
-    const out = execFileSync('script', ['-qec', 'dir; dir; cls; copy a b; move a b; ren a b; md d; rd d; findstr pat f; where ls; ver; path; tasklist; tasklist', '/dev/null'], { encoding: 'utf8', env });
-    assert.equal(out.match(/is an alias for/g)?.length, 12, out);
+    const out = execFileSync('script', ['-qec', 'dir; dir; cls; copy a b; move a b; ren a b; md d; rd d; findstr pat f; where ls; ver; path; tasklist; tasklist; del a.txt; del a.txt; erase a.txt; netstat; netstat; route; arp', '/dev/null'], { encoding: 'utf8', env });
+    assert.equal(out.match(/is an alias for/g)?.length, 17, out);
     assert.match(out, /'dir' is an alias for 'ls'/);
     assert.match(out, /'ver' is an alias for 'uname -a'/);
     assert.match(out, /'path' is an alias for 'echo \$PATH'/);
@@ -117,6 +117,10 @@ test('windows aliases: notice once per session and native runs', () => {
     assert.equal(out.match(/FAKEMV:a b/g)?.length, 2, out);
     assert.equal(out.match(/FAKEUNAME:-a/g)?.length, 1, out);
     assert.equal(out.match(/FAKEPS:aux/g)?.length, 2, out);
+    assert.equal(out.match(/FAKESS:-tun/g)?.length, 2, out);
+    assert.equal(out.match(/FAKEIP:route/g)?.length, 1, out);
+    assert.equal(out.match(/FAKEIP:neigh/g)?.length, 1, out);
+    assert.equal(out.match(/FAKERM:a\.txt/g)?.length, 3, out);
     for (const name of ['calc', 'edit']) {
       const body = readFileSync(at('overlay', 'usr', 'local', 'bin', name), 'utf8');
       assert.match(body, /# boss-gui-alias/, name);

@@ -1,0 +1,3 @@
+#!/bin/sh
+command -v boss-alias-notice >/dev/null 2>&1 && boss-alias-notice netstat "ss -tun"
+exec ss -tun "$@"

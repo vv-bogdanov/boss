@@ -60,7 +60,7 @@ verify_root() {
   check_ext_version all-in-one-clipboard@NiffirgkcaJ.github.com
   grep -q '"uuid": "boss@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json" || fail 'boss metadata'
   test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
-  for wrapper in taskmgr cmd cmd.exe explorer notepad regedit control diskmgmt.msc appwiz.cpl tracert ipconfig dir cls copy move ren md rd findstr where ver path tasklist calc edit boss-alias-notice; do
+  for wrapper in taskmgr cmd cmd.exe explorer notepad regedit control diskmgmt.msc appwiz.cpl tracert ipconfig dir cls copy move ren md rd findstr where ver path tasklist calc edit del erase netstat route arp boss-alias-notice; do
     test -x "$r/usr/local/bin/$wrapper" || fail "$wrapper wrapper missing"
   done
   for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com boss@bogdanov-os; do
