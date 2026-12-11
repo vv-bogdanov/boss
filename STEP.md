@@ -82,6 +82,26 @@ together with their stock parents (~3.8 GiB); that is a functional cut
 and stays a later decision. Final Live/installed acceptance of the
 layered chain is deferred to pre-release like the rest of acceptance.
 
+**Decision deferred (2026-12-11): squeezing under 10 GB for free
+Cloudflare R2 hosting.** Measured options against the current
+11,343,036,416-byte ISO (nothing is cut yet):
+
+- Compression only: zstd level 19 vs 3 on the stock base layer saves
+  5.6% (3,746,430,976 → 3,537,387,520 bytes) at 4 min vs 8 s; the stock
+  xz layer (3,432,136,704) still beats zstd-19. Live delta gains only
+  1.3%. Whole-chain gain ≈ 0.24 GB — not enough alone.
+- Removing `/pool` (stock offline .deb pool replayed from the source
+  ISO: 1,288,305,210 bytes; restricted pool is nvidia/broadcom
+  drivers) plus zstd-19 lands ≈ 9.8 GB, at the cost of offline driver
+  installation during setup.
+- Dropping enhanced-secureboot variations with their stock parents
+  saves ≈ 4.05 GB (→ ~7.3 GB) but removes the Secure Boot install
+  variant.
+
+Revisit before first public release; R2 overage for the current size
+is ~$0.02/month, so this is a free-tier-politeness choice, not a
+budget blocker.
+
 ## Auto-updates for all modules (design)
 
 Goal: everything that can update automatically does, without a project APT
