@@ -404,7 +404,7 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'
   printf 'distributor\tYaru places/distributor-logo.png generated from distributor-logo.svg (16..256 + @2x), symbolic replaced; Plymouth bgrt-fallback.png from boss-logo.svg (128x128)\n'
   printf 'terminal-palette\tgnome (Ptyxis Profile schema default via 99_bogdanov.gschema.override, overrides Ubuntu 10_* default)\n'
-  printf 'run-dialog\tBOS Super+R/Alt+F2 Windows-style dialog + /usr/local/bin wrappers (taskmgr/cmd/explorer/notepad/regedit/control/diskmgmt.msc/appwiz.cpl; optional powershell shim requires user-installed pwsh)\n'
+  printf 'run-dialog\tBOS Super+R/Alt+F2 Windows-style dialog + /usr/local/bin wrappers (taskmgr/cmd/cmd.exe/explorer/notepad/regedit/control/diskmgmt.msc/appwiz.cpl/tracert/ipconfig)\n'
   printf 'pins\tdock Firefox/Files/Ptyxis/Writer/AppCenter/Calculator; Start 12 per research/topapps/pinned-apps.md; Help unpinned\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
 echo "Bogdanov UI defaults applied in $target."

@@ -10,16 +10,22 @@ function selfTest(input: string): Record<string, string> {
   return JSON.parse(out) as Record<string, string>;
 }
 
-test('run dialog resolution: terminal commands', () => {
-  const ping = selfTest('ping 127.0.0.1');
-  assert.equal(ping.kind, 'terminal');
-  assert.ok(ping.inner?.startsWith('ping 127.0.0.1'));
-  const ipconfig = selfTest('ipconfig');
-  assert.equal(ipconfig.kind, 'terminal');
-  assert.ok(ipconfig.inner?.startsWith('ip address'));
+test('run dialog resolution: bash fallback preserves the typed command', () => {
+  for (const input of ['pwsh', 'dir', 'definitely-not-a-command-xyz', 'echo "a b" | tr a-z A-Z']) {
+    const plan = selfTest(input);
+    assert.equal(plan.kind, 'terminal', input);
+    assert.equal(plan.inner, `${input}; exec "$SHELL"`);
+  }
 });
 
-test('run dialog resolution: taskmgr and unknown command', () => {
-  assert.deepEqual(selfTest('taskmgr'), { kind: 'app_id', id: 'net.nokyan.Resources.desktop' });
-  assert.equal(selfTest('definitely-not-a-command-xyz').kind, 'error');
+test('run dialog resolution: system aliases go to bash unchanged', () => {
+  for (const input of ['taskmgr', 'cmd', 'cmd.exe /c dir', 'ipconfig', 'tracert example.com', 'ping 127.0.0.1']) {
+    const plan = selfTest(input);
+    assert.equal(plan.kind, 'terminal', input);
+    assert.ok(plan.inner?.startsWith(`${input}; exec`), input);
+  }
+});
+
+test('run dialog resolution: existing path opens by path', () => {
+  assert.deepEqual(selfTest('/tmp'), { kind: 'path', path: '/tmp' });
 });

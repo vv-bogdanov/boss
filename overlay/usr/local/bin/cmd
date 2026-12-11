@@ -1,7 +1,14 @@
 #!/bin/sh
-# Wine CMD in a terminal window (Windows cmd equivalent, SPEC §8).
+# Wine CMD (Windows cmd equivalent, SPEC §8).
+if [ -t 0 ] && [ -t 1 ]; then
+    if [ "${1:-}" = "/c" ] || [ "${1:-}" = "/C" ]; then
+        shift
+        exec wine cmd /c "$@"
+    fi
+    exec wine cmd
+fi
 if [ "${1:-}" = "/c" ] || [ "${1:-}" = "/C" ]; then
     shift
-    exec ptyxis -- bash -c 'wine cmd /c "$@"; exec "$SHELL"' _ "$@"
+    exec ptyxis -- bash -i -c 'wine cmd /c "$@"; exec "$SHELL"' _ "$@"
 fi
-exec ptyxis -- bash -c 'wine cmd; exec "$SHELL"'
+exec ptyxis -- bash -i -c 'wine cmd; exec "$SHELL"'
