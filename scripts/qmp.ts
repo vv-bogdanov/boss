@@ -24,16 +24,17 @@ export class Qmp {
   }
   receive(data: Buffer) {
     this.buffer += data.toString();
-    let end;
-    while ((end = this.buffer.indexOf('\n')) >= 0) {
+    for (;;) {
+      const end = this.buffer.indexOf('\n');
+      if (end < 0) break;
       const line = this.buffer.slice(0, end).trim();
       this.buffer = this.buffer.slice(end + 1);
       if (!line) continue;
-      let msg: any;
-      try { msg = JSON.parse(line); } catch { this.fail(new Error('Invalid QMP JSON')); continue; }
+      let msg: { QMP?: unknown; id?: number; error?: { class: string; desc: string }; return?: unknown };
+      try { msg = JSON.parse(line) as typeof msg; } catch { this.fail(new Error('Invalid QMP JSON')); continue; }
       if (msg.QMP) this.greeting = msg.QMP;
-      const entry = this.pending.get(msg.id);
-      if (entry) {
+      const entry = msg.id !== undefined ? this.pending.get(msg.id) : undefined;
+      if (entry && msg.id !== undefined) {
         clearTimeout(entry.timer);
         this.pending.delete(msg.id);
         if (msg.error) entry.reject(new Error(`${msg.error.class}: ${msg.error.desc}`));
@@ -64,7 +65,7 @@ export class Qmp {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`QMP ${execute} timed out`)); }, 15_000);
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
-      this.socket.write(JSON.stringify({ execute, arguments: args, id }) + '\r\n');
+      this.socket.write(`${JSON.stringify({ execute, arguments: args, id })}\r\n`);
     });
   }
   close() { this.socket.destroy(); }

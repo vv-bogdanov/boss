@@ -111,6 +111,7 @@ try {
   check('schema override wallpapers+login logo', override.includes('bogdanov-wallpaper-light.jpg') && override.includes('bogdanov-wallpaper-dark.jpg') && override.includes("logo='/usr/share/pixmaps/boss-logo-text-dark.svg'"));
   check('schema override terminal palette is gnome', override.includes('[org.gnome.Ptyxis.Profile]') && override.includes("palette='gnome'"));
   const unattended = catSquash(squash, 'etc/apt/apt.conf.d/90-bogdanov-unattended-upgrades').toString();
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: the ${...} text is a literal apt pattern from the drop-in, not a JS template.
   check('unattended upgrades cover WineHQ and updates pocket', unattended.includes("${distro_id}:${distro_codename}-updates") && unattended.includes('dl.winehq.org:${distro_codename}'));
   check('schema override fonts are Noto', override.includes("font-name='Noto Sans 11'") && override.includes("monospace-font-name='Noto Sans Mono 11'"));
 

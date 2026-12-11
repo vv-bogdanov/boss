@@ -74,7 +74,7 @@ export async function extract() {
   await preload();
   const stamp = at('original', 'extracted.json');
   const tree = at('original', 'iso');
-  if (await exists(stamp) && await exists(tree) && (await readJson(stamp)).sha256 === config.iso.sha256) return tree;
+  if (await exists(stamp) && await exists(tree) && (await readJson<{ sha256: string }>(stamp)).sha256 === config.iso.sha256) return tree;
   const tmp = at('original', 'iso.extracting');
   await rm(tmp, { recursive: true, force: true });
   await mkdir(tmp, { recursive: true });
@@ -150,7 +150,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   const checksummed = new Set(originalSums.map(line => line.slice(34).replace(/^\.\//, '/')));
   const sums = originalSums.filter(line => {
     const name = line.slice(34).replace(/^\.\//, '/');
-    return line && name !== '/md5sum.txt' && !mappings.some(([, dest]) => name === dest || name.startsWith(dest + '/'));
+    return line && name !== '/md5sum.txt' && !mappings.some(([, dest]) => name === dest || name.startsWith(`${dest}/`));
   });
   // Rehashing ~20 GB of mapped files every build is wasteful when the
   // customized roots are reused; cache hashes by (path, size, mtimeMs).
@@ -162,12 +162,12 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
     const files = (await stat(file)).isDirectory()
       ? (await readdir(file, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)) : [file];
     for (const current of files) {
-      const name = `${dest}${current === file ? '' : '/' + path.relative(file, current)}`;
+      const name = `${dest}${current === file ? '' : `/${path.relative(file, current)}`}`;
       // Keep upstream omissions for boot images patched by xorriso replay.
       if (dest === '/boot/grub' && !checksummed.has(name)) continue;
       const st = await stat(current);
       const cached = md5Cache[current];
-      let md5;
+      let md5: string;
       if (cached && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
         md5 = cached.md5;
       } else {
@@ -181,7 +181,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   }
   await writeFile(md5CacheFile, JSON.stringify(refreshedCache));
   const checksumFile = at('work/md5sum.txt');
-  await writeFile(checksumFile, sums.join('\n') + '\n');
+  await writeFile(checksumFile, `${sums.join('\n')}\n`);
   phase('md5sum refresh');
   mappings.push([checksumFile, '/md5sum.txt']);
   // xorriso's native replay preserves the source's BIOS/UEFI boot equipment.
@@ -208,7 +208,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
 
 export async function checkedBuild() {
   if (!await exists(builtIso) || !await exists(at('output', 'build.json'))) throw new Error('No built ISO. Run npm run build first.');
-  const meta = await readJson(at('output', 'build.json'));
+  const meta = await readJson<BuildManifest>(at('output', 'build.json'));
   if (meta.sourceSha256 !== config.iso.sha256 || await sha256(builtIso) !== meta.sha256) throw new Error('Built ISO does not match its manifest/configuration. Run npm run build.');
   return meta;
 }

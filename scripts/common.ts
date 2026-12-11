@@ -41,13 +41,13 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const config = JSON.parse(await readFile(path.join(root, 'config.json'), 'utf8')) as Config;
 export const at = (...parts: string[]): string => path.join(root, ...parts);
 export const exists = async (file: string): Promise<boolean> => access(file).then(() => true, () => false);
-export async function readJson<T = any>(file: string): Promise<T> {
+export async function readJson<T = unknown>(file: string): Promise<T> {
   return JSON.parse(await readFile(file, 'utf8')) as T;
 }
 export async function json(file: string, data: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
+  await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`);
   await rename(tmp, file);
 }
 export function pngDims(buffer: Buffer): [number, number] | null {

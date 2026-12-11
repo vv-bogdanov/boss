@@ -51,7 +51,7 @@ verify_root() {
   grep -aq 'bogdanov-wallpaper-light' "$r/usr/share/glib-2.0/schemas/gschemas.compiled" || fail 'gschemas.compiled without wallpaper overrides'
   check_ext_version() {
     local uuid=$1 want got
-    want=$(while IFS=$'\t' read -r kind rest; do case $rest in "$uuid "*) echo "$rest" | awk '{print $2}';; esac; done < "$r/usr/share/bogdanov-os/ui.txt")
+    want=$(while IFS=$'\t' read -r _entry_kind rest; do case $rest in "$uuid "*) echo "$rest" | awk '{print $2}';; esac; done < "$r/usr/share/bogdanov-os/ui.txt")
     got=$(grep -o '"version": *[0-9]*' "$r/usr/share/gnome-shell/extensions/$uuid/metadata.json" | grep -o '[0-9]*')
     [[ -n $want && $got == "$want" ]] || fail "$uuid version (manifest ${want:-none} != metadata ${got:-none})"
   }
@@ -100,7 +100,7 @@ while read -r kind leaf; do
     # and fallback image; the stock casper/initrd has the Ubuntu ones
     # baked in at image build time. media.py swaps this file in for
     # casper/initrd during finish.
-    kver=$(ls root/lib/modules | head -1)
+    for module_dir in root/lib/modules/*/; do kver=${module_dir%/}; kver=${kver##*/}; break; done
     mount -t proc proc root/proc
     mount --rbind /dev root/dev
     mount --rbind /sys root/sys
@@ -122,6 +122,8 @@ while read -r kind leaf; do
   umount root/var/lib/apt/lists
   umount root/var/cache/apt/archives
   chroot root apt-get clean
+  # Format string for dpkg-query in the target root, not shell expansion.
+  # shellcheck disable=SC2016
   chroot root dpkg-query -W --showformat='${Package} ${Version}\n' > "casper/$kind.manifest"
   du -sx --block-size=1 root | cut -f1 > "casper/$kind.size"
   root_t0=$(date +%s)

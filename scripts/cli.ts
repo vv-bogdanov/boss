@@ -1,13 +1,14 @@
 import { constants } from 'node:fs';
 import { access, statfs } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, parseArgs, root, run } from './common.ts';
+import { config, exists, parseArgs, root, run } from './common.ts';
 import { build, extract, preload } from './iso.ts';
 import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.ts';
 import { installComponents } from './builder.ts';
 import { desktopVm } from './autoinstall.ts';
+import { runChecks } from './check.ts';
 
-const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io'];
+const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io', 'shellcheck', 'pyflakes3', 'desktop-file-utils'];
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker'];
 function checkNode() {
   if (Number(process.versions.node.split('.')[0]) !== 24) throw new Error('Use the project Node version: nvm use');
@@ -21,10 +22,10 @@ async function preflight() {
     if (!found) missing.push(binary);
   }
   if (missing.length) throw new Error(`Missing build tools: ${missing.join(', ')}. Run npm run setup.`);
-  const tscBin = path.join(root, 'node_modules', '.bin', 'tsc');
-  if (!await exists(tscBin)) throw new Error('TypeScript not installed. Run npm ci first (typecheck is part of build preflight).');
-  await run(tscBin, ['--noEmit']);
-  console.log('[preflight] typecheck ok');
+  // Static checks gate the build: a failure here stops before any
+  // expensive root customization starts (see scripts/check.ts).
+  await runChecks();
+  console.log('[preflight] code checks ok');
   if (!await exists(config.iso.keyring)) throw new Error('Ubuntu signing keyring not found. Run npm run setup.');
   const stats = await statfs(root);
   const free = Number(stats.bavail) * Number(stats.bsize);
@@ -52,6 +53,7 @@ const options = parseArgs(argv);
 try {
   switch (command) {
     case 'doctor': await doctor(); break;
+    case 'check': await runChecks(); break;
     case 'setup':
       checkNode();
       console.log(`Installing host dependencies (Ubuntu 26.04): ${packages.join(' ')}`);

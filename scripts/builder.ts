@@ -58,9 +58,12 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
   const imageStart = Date.now();
   await prepareBuilder();
   console.log(`[timing] builder image: ${((Date.now() - imageStart) / 1000).toFixed(1)}s`);
+  const getuid = process.getuid;
+  const getgid = process.getgid;
+  if (!getuid || !getgid) throw new Error('POSIX getuid/getgid are unavailable on this platform.');
   await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
     '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
-    'bash', '/project/scripts/rootfs.sh', String(process.getuid!()), String(process.getgid!())]);
+    'bash', '/project/scripts/rootfs.sh', String(getuid()), String(getgid())]);
   const roots: Record<string, RootMeta> = {};
   for (const entry of await readdir(path.join(work, 'casper'))) {
     if (!/^bogdanov-.*\.squashfs$/.test(entry)) continue;

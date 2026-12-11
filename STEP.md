@@ -149,6 +149,11 @@ repository (outside MVP scope, ADR-006) and without new modules.
       known limitations, contributing pointer; developer quickstart stays.
 - [ ] Translate remaining Russian docs (`rebranding/COOKBOOK.md` fully,
       two lines in `COOKBOOK.md`) to English.
+- [x] Static-check gate before ISO builds: `npm run check`
+      (`scripts/check.ts` — tsc strict, Biome lint, tests, ShellCheck,
+      pyflakes + compile, desktop-file-validate) also runs in build
+      preflight and blocks the build on failure; `npm run setup`
+      installs shellcheck/pyflakes3/desktop-file-utils on the host.
 - [ ] Pin maintenance runbook: how to bump ArcMenu/Just
       Perfection/All-in-One Clipboard/Win11 icon pins per Ubuntu point
       release (record in PLAN.md).

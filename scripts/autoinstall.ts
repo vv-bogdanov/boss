@@ -42,7 +42,7 @@ export async function desktopVm(options: Partial<CliOptions> = {}) {
         },
       } };
       // JSON is a YAML subset, so cloud-init accepts it after the standard header.
-      await writeFile(path.join(seedDir, 'user-data'), '#cloud-config\n' + JSON.stringify(cloud, null, 2) + '\n');
+      await writeFile(path.join(seedDir, 'user-data'), `#cloud-config\n${JSON.stringify(cloud, null, 2)}\n`);
       await writeFile(path.join(seedDir, 'meta-data'), `instance-id: bogdanov-${image.sha256}\nlocal-hostname: bogdanov-boss\n`);
       const seed = path.join(seedDir, 'seed.iso');
       await run('xorriso', ['-as', 'mkisofs', '-o', seed, '-V', 'cidata', '-J', '-r', path.join(seedDir, 'user-data'), path.join(seedDir, 'meta-data')]);

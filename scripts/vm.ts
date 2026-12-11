@@ -1,4 +1,4 @@
-import { copyFile, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, readJson, run, waitFor } from './common.ts';
 import { builtIso, checkedBuild, preload, sourceIso } from './iso.ts';
@@ -67,7 +67,7 @@ export async function launch(profile: string, { fresh = false, withIso = false, 
   profileDirectory(profile);
   await mkdir(at('vm'), { recursive: true });
   const lockFile = at('vm', `${profile.replaceAll('/', '-')}.launch.lock`);
-  let lock;
+  let lock: FileHandle;
   try { lock = await open(lockFile, 'wx'); }
   catch (error) { if ((error as { code?: string }).code === 'EEXIST') throw new Error(`VM start is locked: ${lockFile}. Check for another command before removing a stale lock.`); throw error; }
   try { return await launchLocked(profile, { fresh, withIso, extraArgs }); }
@@ -80,7 +80,7 @@ async function launchLocked(profile: string, { fresh, withIso, extraArgs }: Requ
   await mkdir(directory, { recursive: true });
   if (await running(directory)) {
     if (fresh) throw new Error('VM is running. Stop it before requesting --fresh.');
-    const state = await readJson(path.join(directory, 'state.json'));
+    const state = await readJson<VmState>(path.join(directory, 'state.json'));
     if (!sameImage(state, image)) throw new Error('Running VM uses a different ISO/configuration. Stop it, then use --fresh.');
     return { directory, state, alreadyRunning: true };
   }
