@@ -162,11 +162,13 @@ navigation-split-view > .content-pane preferencespage list.boxed-list > row .suf
 
 /* BEGIN Bogdanov file chooser appearance */
 filechooser placessidebar row .sidebar-revealer > box > image:first-child,
+filechooser .navigation-sidebar row image,
 filechooser pathbar button image {
     -gtk-icon-style: regular;
 }
 
-filechooser placessidebar .navigation-sidebar > separator {
+filechooser placessidebar .navigation-sidebar > separator,
+filechooser separator {
     opacity: 0;
 }
 
@@ -189,4 +191,60 @@ filechooser pathbar button:not(:hover):not(:active) {
     background-image: none;
     box-shadow: none;
 }
+
+filechooser headerbar .pathbar button:not(:hover):not(:active) {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+filechooser pathbar button label {
+    font-weight: 400;
+}
+window.filechooser pathbar,
+window.filechooser pathbar scrolledwindow,
+window.filechooser pathbar viewport,
+window.filechooser pathbar box.linked,
+window.filechooser pathbar button {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.filechooser pathbar button label {
+    font-weight: 400;
+}
+
+window.filechooser separator {
+    opacity: 0;
+}
 /* END Bogdanov file chooser appearance */
+
+/* BEGIN Bogdanov Nautilus file chooser portal */
+window.nautilus-file-chooser .nautilus-pathbar {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.nautilus-file-chooser .nautilus-pathbar button.nautilus-path-button label {
+    font-weight: 400;
+    font-variation-settings: "wght" 400;
+}
+
+window.nautilus-file-chooser placessidebar row .sidebar-revealer > box > image:first-child,
+window.nautilus-file-chooser .nautilus-grid-view .nautilus-view-cell > box.dim-label > image,
+window.nautilus-file-chooser .nautilus-pathbar button.nautilus-path-button image {
+    -gtk-icon-style: regular;
+}
+
+window.nautilus-file-chooser overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+window.nautilus-file-chooser placessidebar separator {
+    opacity: 0;
+}
+/* END Bogdanov Nautilus file chooser portal */

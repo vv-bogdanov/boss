@@ -91,6 +91,11 @@ try {
   check('schema override terminal palette is gnome', override.includes('[org.gnome.Ptyxis.Profile]') && override.includes("palette='gnome'"));
 
   const uiManifest = catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString();
+  const shortcutEmblem = await readFile(at('assets/icons/emblem-symbolic-link.svg'));
+  for (const theme of ['Win11', 'Win11-dark']) {
+    check(`shortcut emblem ${theme} matches project SVG`,
+      catSquash(squash, `usr/share/icons/${theme}/emblems/16/emblem-symbolic-link.svg`).equals(shortcutEmblem));
+  }
   const manifestVersions = new Map<string, number>();
   for (const line of uiManifest.split('\n')) {
     const match = line.match(/^extension\t(\S+) (\d+) \(EGO tag/);

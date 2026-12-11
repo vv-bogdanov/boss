@@ -162,7 +162,7 @@ ui_t0=$(date +%s)
 win11_sha='358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
 # Bump when the fixup/alias logic below changes: the shared tree cache
 # is keyed by tarball SHA plus this version.
-icons_cache_version=2
+icons_cache_version=5
 icons_cache_dir=""
 if [[ -d /work ]]; then
   icons_cache_dir="/work/ui-cache/icons-$win11_sha-v$icons_cache_version"
@@ -218,13 +218,8 @@ PY
     "$theme_dir/actions/symbolic/nautilus-folder-search-symbolic.svg"
   ln -s '../16/edit-find.svg' "$theme_dir/actions/symbolic/edit-find-symbolic.svg"
   ln -s '../16/edit-find.svg' "$theme_dir/actions/symbolic/nautilus-folder-search-symbolic.svg"
-  cat > "$theme_dir/emblems/16/emblem-symbolic-link.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="1.6" fill="#f7f9fc" stroke="#aab9cb"/>
-  <path d="M4 12l7.5-7.5M6.75 4.5h4.75v4.75" fill="none" stroke="#0875c1"
-        stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-SVG
+  rm -f -- "$theme_dir/emblems/16/emblem-symbolic-link.svg"
+  cp -- "$repo_dir/assets/icons/emblem-symbolic-link.svg" "$theme_dir/emblems/16/emblem-symbolic-link.svg"
   rm -f -- "$theme_dir/emblems/22/emblem-symbolic-link.svg"
   ln -s '../16/emblem-symbolic-link.svg' "$theme_dir/emblems/22/emblem-symbolic-link.svg"
   rm -f -- "$theme_dir/places/24/user-trash.svg" "$theme_dir/places/24/user-trash-full.svg"
