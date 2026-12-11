@@ -167,6 +167,30 @@ See SPEC §13 for sequencing. The entries below are candidates for investigation
 | Appearance | Classic, Standard, Modern, and Dock are possible layouts. The MVP has one Bogdanov Default theme and two modes. Papirus, Tela, Inter, Manrope, and IBM Plex are candidates. |
 | Releases | CI/CD, ISO and release signatures, SHA-256, dependency verification, SBOMs, and attestations. Keep the signing key separate from CI. Before release, verify Ubuntu and proprietary redistribution terms, asset licenses and provenance, and real hardware, including drivers, Wi-Fi/Bluetooth, power, and gaming workloads. |
 
+## Repository hygiene proposals (SOTA alignment)
+
+Done 2026-12-11: `.gitattributes` (LF normalization + binary list),
+`__pycache__` ignores, `CHANGELOG.md` (Keep a Changelog),
+`SECURITY.md` (private GitHub vulnerability reporting; enable it in
+repo settings), `.github/ISSUE_TEMPLATE` bug/feature templates
+aligned with the text-only contribution model (no CI workflows —
+ADR-041), `package.json` repository/bugs/homepage/license metadata,
+and a release-version consistency step in `npm run check`
+(`package.json` version must match `install-online.sh` and
+`overlay/.../release.txt`).
+
+Proposed later, only if the trigger hits:
+
+- SBOM publication from in-image manifests (already in STEP.md).
+- Release signing/attestation together with the phase-2 APT repo
+  (STEP.md); until then checksum-only.
+- Move `COOKBOOK.md`/`rebranding/`/`research/` under `docs/` only if
+  the root markdown count keeps growing (GitHub renders root
+  README/CONTRIBUTING/SECURITY/LICENSE specially; keep those).
+- Quarterly manual `npm audit` review; Dependabot PRs are declined
+  because PRs are not accepted in this project (CONTRIBUTING.md).
+- `CITATION.cff` only if external citation becomes relevant.
+
 ## Decision history
 
 - 2026-12-10 · Live boot fixed after initrd regeneration (found while verifying the palette build in a Live VM: `Unable to find a medium containing a live file system`): Casper accepts a medium only when `.disk/casper-uuid-generic` matches `conf/uuid.conf` inside the initrd, and the regenerated initrd gets a fresh UUID (`CASPER_GENERATE_UUID=1` in the live root) while the ISO kept the stock one — so every ISO built with the regenerated initrd (since the Plymouth watermark commit) would not boot Live. `rootfs.sh` now extracts the generated UUID from the new initrd (`unmkinitramfs` in the chroot), `media.py finish` requires it, `iso.ts` maps it to `/.disk/casper-uuid-generic`, and `verify.ts` checks the equality. Stock-initrd builds are unaffected.

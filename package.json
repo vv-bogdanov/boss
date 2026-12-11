@@ -1,8 +1,18 @@
 {
   "name": "bogdanov-os",
   "version": "26.04.1-boss.1",
+  "description": "Bogdanov OS: Ubuntu Desktop 26.04 LTS with a familiar Windows-style interface, Wine compatibility, and BOSS tooling. Host-side build CLI (TypeScript, Node 24).",
   "private": true,
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vv-bogdanov/boss.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vv-bogdanov/boss/issues"
+  },
+  "homepage": "https://github.com/vv-bogdanov/boss#readme",
+  "license": "MIT",
   "engines": {
     "node": ">=24 <25"
   },

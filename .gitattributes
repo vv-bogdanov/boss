@@ -1,0 +1,19 @@
+# Normalize line endings on checkout (shell/Python build scripts must
+# stay LF even when cloned on Windows).
+* text=auto eol=lf
+
+*.jpg binary
+*.png binary
+*.ico binary
+*.gz binary
+*.xz binary
+*.7z binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.eot binary
+*.ttf binary
+*.otf binary
+*.squashfs binary
+*.iso binary
+*.deb binary

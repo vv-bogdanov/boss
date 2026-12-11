@@ -7,7 +7,7 @@
 // that are missing fail with the setup hint instead of being skipped.
 import { spawnSync } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, readdir } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { at, exists, root } from './common.ts';
@@ -69,6 +69,15 @@ export async function runChecks(): Promise<void> {
     if (!pyflakes) throw new Error('pyflakes missing. Run npm run setup.');
     run(pyflakes, pythonScripts.map(file => at(file)));
     run('python3', ['-c', 'import sys; [compile(open(f).read(), f, "exec") for f in sys.argv[1:]]', ...pythonScripts.map(file => at(file))]);
+  });
+
+  await step('release version consistency', async () => {
+    const pkg = JSON.parse(await readFile(at('package.json'), 'utf8')) as { version?: string };
+    if (!pkg.version) throw new Error('package.json has no version');
+    const online = await readFile(at('install-online.sh'), 'utf8');
+    if (!online.includes(`RELEASE_VERSION="${pkg.version}"`)) throw new Error(`install-online.sh RELEASE_VERSION does not match package.json (${pkg.version}). Bump both together at release time.`);
+    const releaseTxt = await readFile(at('overlay/usr/share/bogdanov-os/release.txt'), 'utf8');
+    if (!releaseTxt.includes(pkg.version)) throw new Error(`overlay release.txt does not mention ${pkg.version}.`);
   });
 
   await step('desktop entries', async () => {

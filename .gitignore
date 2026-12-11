@@ -12,6 +12,10 @@
 node_modules/
 npm-debug.log*
 
+# Python bytecode from builder-side helpers
+__pycache__/
+*.py[cod]
+
 # Local upstream checkouts used for cursor experiments
 /boss-cursor/vendor/
 
