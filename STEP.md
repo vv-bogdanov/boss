@@ -118,7 +118,7 @@ repository (outside MVP scope, ADR-006) and without new modules.
       for publication with each release.
 - [ ] Signing/publication process: release checksum + signature, key
       custody, where artifacts are published. Decision needed.
-- [ ] Deferred-by-decision items (not v1 scope): Playmouth theme proper
+- [ ] Deferred-by-decision items (not v1 scope): Plymouth theme proper
       and installer artwork stay stock (documented limitation); App
       Center sidebar stays stock; USB commands post-MVP; Zorin-style
       interception post-MVP; `tree`/`snippingtool` packages, `del`

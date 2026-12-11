@@ -1,0 +1,7 @@
+# Bogdanov OS: also auto-apply Ubuntu regular updates and WineHQ updates.
+# Stock /etc/apt/apt.conf.d/50unattended-upgrades (security + ESM) stays intact;
+# entries here are added to it. WineHQ Origin is "dl.winehq.org" (InRelease).
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-updates";
+    "dl.winehq.org:${distro_codename}";
+};

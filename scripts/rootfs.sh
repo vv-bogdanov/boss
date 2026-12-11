@@ -71,6 +71,7 @@ verify_root() {
   test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-dark.jpg" || fail 'wallpaper dark'
   grep -q 'boss-logo-text-dark.svg' "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'login-screen logo override'
   grep -q "palette='gnome'" "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'terminal palette override'
+  grep -q 'dl.winehq.org' "$r/etc/apt/apt.conf.d/90-bogdanov-unattended-upgrades" || fail 'unattended-upgrades drop-in'
   grep -q 'ubuntu-logo-text-dark.svg' "$r/var/lib/dpkg/diversions" || fail 'pixmaps diversion'
   grep -q '^winehq-stable' "$r/usr/share/bogdanov-os/packages.txt" || fail 'packages manifest'
   test ! -e "$r/usr/sbin/policy-rc.d" || fail 'policy-rc.d leftover'

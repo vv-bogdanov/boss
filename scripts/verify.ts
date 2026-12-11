@@ -89,6 +89,8 @@ try {
   const override = catSquash(squash, 'usr/share/glib-2.0/schemas/99_bogdanov.gschema.override').toString();
   check('schema override wallpapers+login logo', override.includes('bogdanov-wallpaper-light.jpg') && override.includes('bogdanov-wallpaper-dark.jpg') && override.includes("logo='/usr/share/pixmaps/boss-logo-text-dark.svg'"));
   check('schema override terminal palette is gnome', override.includes('[org.gnome.Ptyxis.Profile]') && override.includes("palette='gnome'"));
+  const unattended = catSquash(squash, 'etc/apt/apt.conf.d/90-bogdanov-unattended-upgrades').toString();
+  check('unattended upgrades cover WineHQ and updates pocket', unattended.includes("${distro_id}:${distro_codename}-updates") && unattended.includes('dl.winehq.org:${distro_codename}'));
 
   const uiManifest = catSquash(squash, 'usr/share/bogdanov-os/ui.txt').toString();
   const shortcutEmblem = await readFile(at('assets/icons/emblem-symbolic-link.svg'));
