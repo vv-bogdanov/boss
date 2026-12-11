@@ -1,7 +1,7 @@
 // Post-build verification for the built ISO: artifact integrity,
 // boot layout, media branding files, and content checks inside the
 // Live squashfs. Usage: npm run verify [-- /path/to/other.iso]
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -23,8 +23,19 @@ async function hashStream(file: string, algo: string): Promise<string> {
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
 }
-function catSquash(squash: string, inner: string): Buffer {
-  return execFileSync('unsquashfs', ['-cat', squash, inner], { maxBuffer: 64 * 1024 * 1024 });
+// The Live root is a dot-chain of three squashfs layers (base full
+// image plus standard/live deltas); reading a file tries the top layer
+// first and falls through to the parents, like Casper's overlay mount.
+const layerFiles = ['bogdanov-minimal.squashfs', 'bogdanov-minimal.standard.squashfs', 'bogdanov-minimal.standard.live.squashfs'];
+let layerPaths: string[] = [];
+function catSquash(_squash: string, inner: string): Buffer {
+  let lastError: unknown = null;
+  for (const layer of [...layerPaths].reverse()) {
+    const result = spawnSync('unsquashfs', ['-cat', layer, inner], { maxBuffer: 64 * 1024 * 1024 });
+    if (result.status === 0) return result.stdout as Buffer;
+    lastError = new Error(`unsquashfs -cat ${layer} ${inner} exited ${result.status}`);
+  }
+  throw lastError ?? new Error(`layered squashfs not extracted yet: ${inner}`);
 }
 try {
   const manifestPath = at('output', 'build.json');
@@ -47,10 +58,11 @@ try {
 
   await rm(tmp, { recursive: true, force: true });
   await mkdir(tmp, { recursive: true });
+  layerPaths = layerFiles.map(file => path.join(tmp, file));
   await run('xorriso', ['-osirrox', 'on', '-indev', isoPath,
     '-extract', '/.disk/info', path.join(tmp, 'disk-info'),
     '-extract', '/boot/grub/grub.cfg', path.join(tmp, 'grub.cfg'),
-    '-extract', '/casper/bogdanov-live.squashfs', path.join(tmp, 'bogdanov-live.squashfs'),
+    ...layerFiles.flatMap(file => ['-extract', `/casper/${file}`, path.join(tmp, file)]),
     '-extract', '/casper/initrd', path.join(tmp, 'initrd.img'),
     '-extract', '/.disk/casper-uuid-generic', path.join(tmp, 'casper-uuid-generic'),
     '-extract', '/md5sum.txt', path.join(tmp, 'md5sum.txt')]);
@@ -62,12 +74,14 @@ try {
   const grub = await readFile(path.join(tmp, 'grub.cfg'), 'utf8');
   check('GRUB entries are BOSS', grub.includes('Try or Install BOSS') && grub.includes('BOSS (safe graphics)') && !grub.includes('Try or Install Ubuntu'));
 
-  const squash = path.join(tmp, 'bogdanov-live.squashfs');
-  const expectedRootSha = manifest?.rootsSha256?.['bogdanov-live.squashfs'];
-  if (expectedRootSha) check('bogdanov-live squashfs SHA-256 vs manifest', await sha256(squash) === expectedRootSha);
+  const squash = path.join(tmp, 'bogdanov-minimal.standard.live.squashfs');
+  for (const file of layerFiles) {
+    const expected = manifest?.rootsSha256?.[file];
+    if (expected) check(`${file} SHA-256 vs manifest`, await sha256(path.join(tmp, file)) === expected);
+  }
   const md5sums = await readFile(path.join(tmp, 'md5sum.txt'), 'utf8');
-  const md5line = md5sums.split('\n').find(line => line.includes('./casper/bogdanov-live.squashfs'));
-  check('md5sum.txt entry for bogdanov-live', !!md5line && await hashStream(squash, 'md5') === md5line.slice(0, 32));
+  const md5line = md5sums.split('\n').find(line => line.includes('./casper/bogdanov-minimal.standard.live.squashfs'));
+  check('md5sum.txt entry for live layer', !!md5line && await hashStream(squash, 'md5') === md5line.slice(0, 32));
 
   const initrdOut = path.join(tmp, 'initrd-out');
   await mkdir(initrdOut, { recursive: true });

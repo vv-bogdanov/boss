@@ -19,8 +19,8 @@ to it.
 Known limitations of the current build: the installer artwork and the
 App Center sidebar are stock Ubuntu; PowerShell is not included (install
 it yourself through Ubuntu's software sources if needed); the ISO is
-currently about 20 GB because it retains the stock Ubuntu layers next to
-the Bogdanov OS roots.
+currently about 12 GB because it retains the stock Ubuntu layers next to
+the layered Bogdanov OS roots.
 
 ## Build from source
 

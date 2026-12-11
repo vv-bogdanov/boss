@@ -48,7 +48,7 @@ export async function desktopVm(options: Partial<CliOptions> = {}) {
       await run('xorriso', ['-as', 'mkisofs', '-o', seed, '-V', 'cidata', '-J', '-r', path.join(seedDir, 'user-data'), path.join(seedDir, 'meta-data')]);
       const started = await launch('desktop', { fresh: options.fresh, withIso: true, extraArgs: [
         '-kernel', at('work/rootfs/casper/vmlinuz'), '-initrd', at('work/rootfs/casper/initrd'),
-        '-append', 'boot=casper layerfs-path=bogdanov-live.squashfs autoinstall ds=nocloud console=tty0 console=ttyS0,115200 ---',
+        '-append', 'boot=casper layerfs-path=bogdanov-minimal.standard.live.squashfs autoinstall ds=nocloud console=tty0 console=ttyS0,115200 ---',
         '-drive', `if=none,id=seed,media=cdrom,readonly=on,file=${seed.replaceAll(',', ',,')}`, '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0',
       ] });
       state = { ...started.state, stage: 'installing' };

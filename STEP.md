@@ -3,8 +3,8 @@
 **Status:** active release-preparation plan (rewritten 2026-12-11; the previous
 PoC build history remains in git history and in PLAN.md decision history).
 One commit per item below. ISO rebuilds happen only on an explicit user
-command; the last complete ISO is `c33453fe…a37043c7` (33/33 verify checks,
-built before the alias-wrapper gates).
+command; the last complete ISO is `799c54e8…2851328` (layered roots,
+70/70 verify checks, 12,315,656,192 bytes).
 
 ## Decisions recorded 2026-12-11 (user)
 
@@ -36,38 +36,45 @@ Measured 2026-12-11:
 | Image | Bytes | GiB |
 | --- | --- | --- |
 | Stock `ubuntu-26.04.1-desktop-amd64.iso` | 6,482,409,472 | 6.04 |
-| Built `bogdanov-os-poc-amd64.iso` | 21,415,198,720 | 19.95 |
+| Built `bogdanov-os-poc-amd64.iso` (full roots) | 21,415,198,720 | 19.95 |
+| Built `bogdanov-os-26.04.1-boss.1-amd64.iso` (layered) | 12,315,656,192 | 11.47 |
 
-Delta: **+14,932,788,248 bytes (+13.9 GiB)**. Nothing is being cut yet
-(user decision); this section only records where the growth comes from.
+Layering (2026-12-11, user decision) saved **9,099,542,528 bytes
+(8.47 GiB, −42.5%)** against the full-roots build. Remaining delta
+against stock: **+5,833,246,720 bytes (+5.43 GiB)**. Nothing is being cut
+yet (user decision); this section only records where the size comes from.
 
 Stock `/casper` totals 4.9 GiB and is *layered*: one shared base
 `minimal.squashfs` (3.2G), `minimal.standard.live.squashfs` (757M),
 `minimal.standard.squashfs` (563M), plus ~160 small language/variant delta
 layers (2–17M each) for 167 files in total.
 
-Our `/casper` adds three **full** roots next to the retained stock layers:
+Our `/casper` adds one layered chain next to the retained stock layers
+(full customized base plus standard/live deltas computed over snapshots
+of the previous merged roots by `scripts/delta.py`; the merged chain
+was verified byte-for-byte against the Live merged root):
 
 | File in built ISO | Bytes |
 | --- | --- |
-| `bogdanov-live.squashfs` | 5,735,071,744 |
-| `bogdanov-ubuntu-desktop.squashfs` | 4,919,349,248 |
-| `bogdanov-ubuntu-desktop-minimal.squashfs` | 4,278,620,160 |
-| **Sum** | **14,933,041,152** |
+| `bogdanov-minimal.squashfs` (full base) | 4,278,620,160 |
+| `bogdanov-minimal.standard.squashfs` (delta) | 649,031,680 |
+| `bogdanov-minimal.standard.live.squashfs` (delta) | 905,822,208 |
+| **Sum** | **5,833,474,048** |
 
-Why it grew:
+Previously these roots were three separate full images totalling
+14,933,041,152 bytes, each with the Wine layer (~1.6 GB installed)
+baked in. Remaining growth against stock comes from:
 
-1. The build emits separate full SquashFS images per root (to keep package
-   databases consistent) instead of the stock layered chain that shares one
-   base layer. Each full root duplicates the whole base system.
-2. The Wine layer (~1.6 GB installed) is baked into all three full roots.
-3. Stock content is retained alongside: stock casper layers, `/pool`,
+1. The Bogdanov chain itself (base system + Wine + UI kept once,
+   standard/live deltas on top) instead of the stock chain.
+2. Stock content retained alongside: stock casper layers, `/pool`,
    `/boot`, `/EFI`, language/variant deltas — nothing was pruned.
-4. Extensions, icons, cursors and our wrappers are negligible (tens of MB)
+3. Extensions, icons, cursors and our wrappers are negligible (tens of MB)
    by comparison.
 
-Shrinking later means pruning stock variant/language layers and/or moving
-to layered roots; both are deferred by user decision.
+Shrinking further means pruning retained stock variant/language layers;
+that stays a later decision. Final Live/installed acceptance of the
+layered chain is deferred to pre-release like the rest of acceptance.
 
 ## Auto-updates for all modules (design)
 
@@ -93,6 +100,8 @@ repository (outside MVP scope, ADR-006) and without new modules.
 
 ## Remaining release work (checklist)
 
+- [x] Layered roots: `bogdanov-minimal` full base + standard/live deltas
+      (`scripts/delta.py`); ISO 21.42 GB → 12.32 GB, verify 70/70.
 - [ ] Auto-update drop-in above (overlay file + rootfs/verify gates).
 - [ ] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
       schema-default `font-name='Noto Sans 11'` and

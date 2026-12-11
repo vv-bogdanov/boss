@@ -18,7 +18,7 @@ export function containerArgs() {
 export async function customize(tree: string, { fresh = false }: { fresh?: boolean } = {}): Promise<string> {
   const work = at('work/rootfs');
   await mkdir(work, { recursive: true });
-  const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/components.sh', 'scripts/ui.sh'];
+  const inputs = ['install.sh', 'scripts/Builder.Dockerfile', 'scripts/rootfs.sh', 'scripts/media.py', 'scripts/delta.py', 'scripts/components.sh', 'scripts/ui.sh'];
   for (const entry of await readdir(at('overlay'), { recursive: true, withFileTypes: true })) {
     if (entry.isFile()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
   }

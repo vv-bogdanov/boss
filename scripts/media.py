@@ -1,4 +1,12 @@
-"""Read stock Casper sources and emit full filesystems for the PoC remaster."""
+"""Read stock Casper sources and emit layered filesystems for the remaster.
+
+The Bogdanov images form one dot-separated chain by prepending
+'bogdanov-' to the stock leaf name: bogdanov-minimal (full base),
+bogdanov-minimal.standard (delta over the base) and
+bogdanov-minimal.standard.live (delta over standard). Casper and the
+installer resolve such chains by stripping the last dot segment
+repeatedly, exactly like the stock minimal[.standard[.live]] chain.
+"""
 from pathlib import Path
 import json
 import re
@@ -14,20 +22,26 @@ sources = catalog['sources'] if isinstance(catalog, dict) else catalog
 if sys.argv[1] == 'prepare':
     if not isinstance(sources, list) or not sources:
         raise RuntimeError('Unsupported install-sources format')
-    roots = {}
+    leaves = []
     for entry in sources:
         if entry['type'] not in ('fsimage', 'fsimage-layered'):
             raise RuntimeError(f"Unsupported source: {entry['type']}")
         if not re.fullmatch(r'[a-zA-Z0-9_.-]+\.squashfs', entry['path']):
             raise RuntimeError('Unexpected source path')
-        roots['bogdanov-' + entry['id']] = entry['path'].removesuffix('.squashfs')
+        leaves.append(entry['path'].removesuffix('.squashfs'))
     grub_text = '\n'.join(p.read_text() for p in (source / 'boot/grub').rglob('*.cfg'))
     live = set(re.findall(r'layerfs-path=([a-zA-Z0-9_.-]+)\.squashfs', grub_text))
     if not live:
         live = {p.name.removesuffix('.squashfs') for p in (source / 'casper').glob('*.live.squashfs')}
     if len(live) != 1:
         raise RuntimeError(f'Expected one Casper Live root, found {live}')
-    roots['bogdanov-live'] = live.pop()
+    live_leaf = live.pop()
+    if live_leaf not in leaves:
+        leaves.append(live_leaf)
+    # Parents before children so rootfs.sh emits the chain in order:
+    # base full image first, then the standard and live deltas.
+    leaves.sort(key=lambda leaf: (leaf.count('.'), leaf))
+    roots = {'bogdanov-' + leaf: leaf for leaf in leaves}
     layers = set()
     for leaf in roots.values():
         while True:
@@ -40,8 +54,16 @@ if sys.argv[1] == 'prepare':
     (work / 'layers.txt').write_text('\n'.join(sorted(layers)) + '\n')
     (work / 'sources.json').write_text(json.dumps({'installed': sources, 'roots': roots}, indent=2) + '\n')
 elif sys.argv[1] == 'finish':
+    grub_text = '\n'.join(p.read_text() for p in (source / 'boot/grub').rglob('*.cfg'))
+    live = set(re.findall(r'layerfs-path=([a-zA-Z0-9_.-]+)\.squashfs', grub_text))
+    if not live:
+        live = {p.name.removesuffix('.squashfs') for p in (source / 'casper').glob('*.live.squashfs')}
+    if len(live) != 1:
+        raise RuntimeError(f'Expected one Casper Live root, found {live}')
+    live_image = 'bogdanov-' + live.pop() + '.squashfs'
     # Preserve upstream variants, including enhanced-secureboot, unchanged.
-    # PoC custom filesystems are separate, unambiguous single-layer images.
+    # The Bogdanov chain replaces the three full roots with one full
+    # base image plus standard/live deltas over it.
     for item in (source / 'casper').iterdir():
         if item.is_dir(): shutil.copytree(item, work / 'casper' / item.name)
         else: shutil.copy2(item, work / 'casper' / item.name)
@@ -55,11 +77,11 @@ elif sys.argv[1] == 'finish':
             raise RuntimeError('Regenerated initrd present but casper-uuid-generic missing (rootfs.sh extracts it from the initrd)')
         shutil.copy2(regenerated_initrd, work / 'casper' / 'initrd')
     for entry in sources:
-        kind = 'bogdanov-' + entry['id']
         original = entry['path']
+        kind = 'bogdanov-' + original.removesuffix('.squashfs')
         entry['path'] = kind + '.squashfs'
         entry['size'] = int((work / f'casper/{kind}.size').read_text())
-        # The full root retains all languages. Skip upstream language-pruning
+        # The layered roots retain all languages. Skip upstream language-pruning
         # layers, which also contain an older dpkg database without Wine.
         entry['preinstalled_langs'] = []
         for variation in entry.get('variations', {}).values():
@@ -71,13 +93,13 @@ elif sys.argv[1] == 'finish':
     shutil.copytree(source / 'boot/grub', work / 'grub')
     for cfg in (work / 'grub').rglob('*.cfg'):
         text = cfg.read_text()
-        text = re.sub(r'layerfs-path=[a-zA-Z0-9_.-]+\.squashfs', 'layerfs-path=bogdanov-live.squashfs', text)
-        text = re.sub(r'(\blinux\s+/casper/vmlinuz\s+)(?![^\n]*layerfs-path=)', r'\1layerfs-path=bogdanov-live.squashfs ', text)
+        text = re.sub(r'layerfs-path=[a-zA-Z0-9_.-]+\.squashfs', f'layerfs-path={live_image}', text)
+        text = re.sub(r'(\blinux\s+/casper/vmlinuz\s+)(?![^\n]*layerfs-path=)', rf'\1layerfs-path={live_image} ', text)
         # Casper derives live HOST/USERNAME from the first word of .disk/info
         # (flavour); pin the stock ubuntu identity explicitly so media
         # branding text cannot change the live user/hostname.
         if 'hostname=ubuntu' not in text:
-            text = text.replace('layerfs-path=bogdanov-live.squashfs', 'layerfs-path=bogdanov-live.squashfs hostname=ubuntu username=ubuntu')
+            text = text.replace(f'layerfs-path={live_image}', f'layerfs-path={live_image} hostname=ubuntu username=ubuntu')
         # Menu entries use the short codename BOSS (user decision
         # 2026-12-10), like stock entries use the short name Ubuntu.
         text = text.replace('Try or Install Ubuntu', 'Try or Install BOSS')

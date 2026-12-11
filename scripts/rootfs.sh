@@ -8,7 +8,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 cleanup
-rm -rf root upper overlay-work casper
+rm -rf root upper overlay-work casper prev-root delta-dir
 mkdir -p layers root casper
 
 # Casper and Subiquity use dot-separated parent layers. Resolve them from the
@@ -95,7 +95,7 @@ while read -r kind leaf; do
   bash /project/scripts/components.sh /work/root
   echo "[timing] root $kind install: $(( $(date +%s) - root_t0 ))s"
   verify_root "$kind"
-  if [[ $kind == bogdanov-live ]]; then
+  if [[ $kind == *.live ]]; then
     # Regenerate the Live initrd so Plymouth picks up the BOSS watermark
     # and fallback image; the stock casper/initrd has the Ubuntu ones
     # baked in at image build time. media.py swaps this file in for
@@ -125,10 +125,25 @@ while read -r kind leaf; do
   chroot root dpkg-query -W --showformat='${Package} ${Version}\n' > "casper/$kind.manifest"
   du -sx --block-size=1 root | cut -f1 > "casper/$kind.size"
   root_t0=$(date +%s)
-  # zstd level 3 measured 2026-12-10 on the minimal layer: 43% faster
-  # than level 6 for +3% size; speed matters more than the last bytes.
-  mksquashfs root "casper/$kind.squashfs" -noappend -no-progress -processors "$(nproc)" -comp zstd -Xcompression-level 3 \
-    -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*'
+  # Layered emission (roots arrive parent-first from media.py): the
+  # first root is the full base image; every later root becomes a
+  # delta over the previous merged root, built by delta.py from the
+  # /work/prev-root snapshot of that previous root (whiteouts for
+  # deletions). zstd level 3 measured 2026-12-10 on the minimal
+  # layer: 43% faster than level 6 for +3% size.
+  squash_opts=(-noappend -no-progress -processors "$(nproc)" -comp zstd -Xcompression-level 3 -wildcards -e 'dev/*' 'proc/*' 'sys/*' 'run/*' 'tmp/*')
+  rsync_excludes=(--exclude='/dev/*' --exclude='/proc/*' --exclude='/sys/*' --exclude='/run/*' --exclude='/tmp/*')
+  if [[ ! -d /work/prev-root ]]; then
+    mksquashfs root "casper/$kind.squashfs" "${squash_opts[@]}"
+    mkdir -p /work/prev-root
+    rsync -aHAX "${rsync_excludes[@]}" root/ /work/prev-root/
+  else
+    rm -rf /work/delta-dir
+    mkdir -p /work/delta-dir
+    python3 /project/scripts/delta.py /work/prev-root /work/root /work/delta-dir
+    mksquashfs /work/delta-dir "casper/$kind.squashfs" "${squash_opts[@]}"
+    rsync -aHAX --delete "${rsync_excludes[@]}" root/ /work/prev-root/
+  fi
   echo "[timing] root $kind squashfs: $(( $(date +%s) - root_t0 ))s"
   umount root
   rm -rf upper overlay-work
