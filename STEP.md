@@ -3,8 +3,12 @@
 **Status:** active release-preparation plan (rewritten 2026-12-11; the previous
 PoC build history remains in git history and in PLAN.md decision history).
 One commit per item below. ISO rebuilds happen only on an explicit user
-command; the last complete ISO is `7322076d…82128` (layered roots,
+command; the last complete ISO is `18090f88…dd19` (layered roots,
 dead stock layers pruned, 72/72 verify checks, 11,343,036,416 bytes).
+Pre-release VM acceptance started 2026-12-11: autoinstall install +
+installed-desktop boot passed (see PLAN.md history); manual GUI
+installer click-through, Live visual check and real EXE/MSI trials
+are still pending.
 
 ## Decisions recorded 2026-12-11 (user)
 
@@ -192,9 +196,13 @@ repository (outside MVP scope, ADR-006) and without new modules.
       builtin workaround — no modules installed for these now (`del`/
       `erase` → `rm` and `netstat`/`route`/`arp` → `ss`/`ip` aliases are
       done, no modules needed).
-- [ ] Pre-release (testing, deferred by user): rebuild ISO from a clean
-      tree on explicit command, `npm run verify`, Live desktop check,
-      fresh installed VM, real EXE/MSI trials, physical shortcut recheck.
+- [ ] Pre-release acceptance (started 2026-12-11): clean rebuild +
+      verify 72/72 done; autoinstall fresh-install VM passed
+      (`BOGDANOV_INSTALL_COMPLETE`/`BOGDANOV_DESKTOP_READY` markers,
+      installed desktop screenshot, layered chain resolved by both
+      Casper and Subiquity). Still pending: manual GUI installer
+      click-through, Live visual check, real EXE/MSI trials, physical
+      shortcut recheck.
 
 ## Release runner registration (manual, once)
 
