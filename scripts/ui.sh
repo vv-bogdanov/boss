@@ -363,6 +363,11 @@ done
 mkdir -p -- "$target/usr/share/icons/Yaru/scalable/places" "$target/usr/share/plymouth/themes/spinner"
 cp -- "$target/usr/share/pixmaps/distributor-logo-symbolic.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/distributor-logo-symbolic.svg"
+# Colored scalable distributor logo: dialogue surfaces such as the
+# first-run welcome load `distributor-logo` at large sizes and would
+# otherwise fall back to the monochrome symbolic raccoon.
+cp -- "$target/usr/share/pixmaps/boss-logo.svg" \
+  "$target/usr/share/icons/Yaru/scalable/places/distributor-logo.svg"
 chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
 chroot "$target" rsvg-convert -w 128 -h 128 \
   /usr/share/pixmaps/boss-logo.svg \
