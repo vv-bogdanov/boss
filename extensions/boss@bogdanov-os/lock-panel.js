@@ -15,7 +15,7 @@ const DBUS_XML = `<node>
 </node>`;
 
 /**
- * BOS deliberately supports unlock-dialog. Just Perfection relinquishes
+ * BOSS deliberately supports unlock-dialog. Just Perfection relinquishes
  * the panel on lock; allowing its top strut to appear even briefly can move windows.
  * All changes below are restricted to lock/unlock handover. Nothing moves windows,
  * changes Just Perfection's settings, or replaces GNOME's authentication UI.
@@ -202,7 +202,7 @@ export default class LockPanelBridge {
         this._events.push({time: new Date().toISOString(), message});
         if (this._events.length > 24)
             this._events.shift();
-        console.log(`[BOS lock panel] ${message}`);
+        console.log(`[BOSS lock panel] ${message}`);
     }
 
     _status() {

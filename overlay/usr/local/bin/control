@@ -1,4 +1,4 @@
 #!/bin/sh
 # Windows Control Panel equivalent (SPEC §8).
-# bos-gui-alias
+# boss-gui-alias
 exec gnome-control-center "$@"

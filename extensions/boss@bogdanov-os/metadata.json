@@ -1,11 +1,11 @@
 {
-  "uuid": "bos@bogdanov-os",
+  "uuid": "boss@bogdanov-os",
   "name": "BOSS UI",
   "description": "Bogdanov OS Start, system tools, clock, and lock-screen panel integration.",
   "shell-version": [
     "50"
   ],
-  "settings-schema": "org.gnome.shell.extensions.bos",
+  "settings-schema": "org.gnome.shell.extensions.boss",
   "version": 2,
   "session-modes": [
     "user",

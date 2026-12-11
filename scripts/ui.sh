@@ -120,15 +120,15 @@ fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/L
   '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986' 'all-in-one-clipboard-LICENSE.txt'
 echo "[timing] ui extensions vendoring: $(( $(date +%s) - ui_t0 ))s"
 
-# BOS itself, copied from the single source of truth in extensions/
-# (the dev loader/watcher in scripts/bos-watch.mjs is host-only).
-bos_dest="$target/usr/share/gnome-shell/extensions/bos@bogdanov-os"
-rm -rf -- "$bos_dest"
-mkdir -p -- "$(dirname -- "$bos_dest")"
-cp -a -- "$repo_dir/extensions/bos@bogdanov-os" "$bos_dest"
-chroot "$target" glib-compile-schemas '/usr/share/gnome-shell/extensions/bos@bogdanov-os/schemas'
+# BOSS itself, copied from the single source of truth in extensions/
+# (the dev loader/watcher in scripts/boss-watch.ts is host-only).
+boss_dest="$target/usr/share/gnome-shell/extensions/boss@bogdanov-os"
+rm -rf -- "$boss_dest"
+mkdir -p -- "$(dirname -- "$boss_dest")"
+cp -a -- "$repo_dir/extensions/boss@bogdanov-os" "$boss_dest"
+chroot "$target" glib-compile-schemas '/usr/share/gnome-shell/extensions/boss@bogdanov-os/schemas'
 
-# Mouse cursors (bos-cursor/ in this repository; CC-BY-SA-4.0 notices
+# Mouse cursors (boss-cursor/ in this repository; CC-BY-SA-4.0 notices
 # are copied along with each theme). The stock-named Yaru theme is not
 # copied: Ubuntu already ships it under the same name. cp -a preserves
 # the themes' symlinks (default, hashed names, resize arrows), which
@@ -137,7 +137,7 @@ for theme in yaru-white 'Yaru Inverted'; do
   destination="$target/usr/share/icons/$theme"
   rm -rf -- "$destination"
   mkdir -p -- "$(dirname -- "$destination")"
-  cp -a -- "$repo_dir/bos-cursor/themes/$theme" "$destination"
+  cp -a -- "$repo_dir/boss-cursor/themes/$theme" "$destination"
 done
 
 unpack_tar() {
@@ -394,11 +394,11 @@ chroot "$target" dconf update
 
 mkdir -p -- "$target/usr/share/bogdanov-os"
 {
-  printf 'cursor-theme\tyaru-white size32 (bos-cursor)\n'
+  printf 'cursor-theme\tyaru-white size32 (boss-cursor)\n'
   printf 'extension\tarcmenu@arcmenu.com 74 (EGO tag 75483)\n'
   printf 'extension\tjust-perfection-desktop@just-perfection 38 (EGO tag 79677)\n'
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
-  printf 'extension\tbos@bogdanov-os (repo extensions/bos@bogdanov-os)\n'
+  printf 'extension\tboss@bogdanov-os (repo extensions/boss@bogdanov-os)\n'
   printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
   printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'

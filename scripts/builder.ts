@@ -24,12 +24,12 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
   }
   // ui.sh copies these cursor themes (including symlinks) into the target.
   for (const theme of ['yaru-white', 'Yaru Inverted']) {
-    for (const entry of await readdir(at('bos-cursor', 'themes', theme), { recursive: true, withFileTypes: true })) {
+    for (const entry of await readdir(at('boss-cursor', 'themes', theme), { recursive: true, withFileTypes: true })) {
       if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
     }
   }
-  // ui.sh copies the BOS extension source into the target as well.
-  for (const entry of await readdir(at('extensions', 'bos@bogdanov-os'), { recursive: true, withFileTypes: true })) {
+  // ui.sh copies the BOSS extension source into the target as well.
+  for (const entry of await readdir(at('extensions', 'boss@bogdanov-os'), { recursive: true, withFileTypes: true })) {
     if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
   }
   const hash = createHash('sha256').update(config.iso.sha256);

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Run a Command
-Exec=/usr/libexec/bos-run-dialog
+Exec=/usr/libexec/boss-run-dialog
 Icon=com.devolutions.remotedesktopmanager
 Terminal=false
 NoDisplay=true

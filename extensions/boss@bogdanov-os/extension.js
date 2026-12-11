@@ -53,7 +53,7 @@ const TERMINAL_COMMANDS = {
     'nslookup': 'nslookup',
 };
 
-// Windows-style Run dialog (BOS replacement for the stock prompt):
+// Windows-style Run dialog (BOSS replacement for the stock prompt):
 // known wrappers and app names launch GUI apps, console commands open
 // a terminal with the command already running, paths open with the
 // default handler. History dropdown, Browse (portal file chooser),
@@ -203,7 +203,7 @@ export default class BosExtension extends Extension {
             this._disconnectDock();
             if (strict)
                 throw error;
-            console.error('BOS could not attach to Ubuntu Dock', error);
+            console.error('BOSS could not attach to Ubuntu Dock', error);
         }
     }
 
@@ -226,7 +226,7 @@ export default class BosExtension extends Extension {
             return;
 
         const label = this.gettext('Start');
-        const logo = new Gio.FileIcon({file: this.dir.get_child('bos-logo.svg')});
+        const logo = new Gio.FileIcon({file: this.dir.get_child('boss-logo.svg')});
         const icon = new BaseIcon(label, {
             showLabel: false,
             setSizeManually: true,
@@ -238,7 +238,7 @@ export default class BosExtension extends Extension {
         });
         icon.setIconSize(dash.iconSize);
         const button = new St.Button({
-            style_class: 'overview-tile bos-start-button',
+            style_class: 'overview-tile boss-start-button',
             accessible_name: label,
             child: icon,
             button_mask: St.ButtonMask.ONE | St.ButtonMask.THREE,
@@ -372,7 +372,7 @@ export default class BosExtension extends Extension {
                 try {
                     connection.call_finish(result);
                 } catch (error) {
-                    Main.notifyError(this.gettext('BOS'), this.gettext('ArcMenu is unavailable.'));
+                    Main.notifyError(this.gettext('BOSS'), this.gettext('ArcMenu is unavailable.'));
                     console.error(error);
                 }
             });
@@ -383,7 +383,7 @@ export default class BosExtension extends Extension {
             return;
         // The dialog is a separate Gtk process (like extension prefs):
         // a real modeless, draggable window that cannot take the
-        // shell down. See overlay/usr/libexec/bos-run-dialog.
+        // shell down. See overlay/usr/libexec/boss-run-dialog.
         // If the dialog is already open, activate its window first:
         // present() from the helper alone cannot switch workspaces.
         for (const actor of global.get_window_actors()) {
@@ -391,7 +391,7 @@ export default class BosExtension extends Extension {
             if (metaWindow.get_gtk_application_id() === 'org.bogdanov.RunDialog')
                 Main.activateWindow(metaWindow);
         }
-        const helper = GLib.find_program_in_path('bos-run-dialog') || '/usr/libexec/bos-run-dialog';
+        const helper = GLib.find_program_in_path('boss-run-dialog') || '/usr/libexec/boss-run-dialog';
         try {
             const process = Gio.Subprocess.new([helper], Gio.SubprocessFlags.NONE);
             this._runDialogProcess = process;
@@ -401,7 +401,7 @@ export default class BosExtension extends Extension {
             });
         } catch (error) {
             this._runDialogProcess = null;
-            console.error('BOS could not start the Run dialog', error);
+            console.error('BOSS could not start the Run dialog', error);
         }
     }
 

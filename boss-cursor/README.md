@@ -19,5 +19,5 @@ original Yaru render. Cursor names, hotspots, and animation timing are
 preserved.
 
 The local upstream checkout lives at `vendor/yaru/` and is intentionally
-ignored by the BOS repository. The theme folders include the generated
+ignored by the BOSS repository. The theme folders include the generated
 Xcursor binaries, their variant SVG source, and Yaru's CC-BY-SA-4.0 notice.

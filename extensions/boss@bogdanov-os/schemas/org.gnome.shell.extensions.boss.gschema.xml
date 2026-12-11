@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.bos" path="/org/gnome/shell/extensions/bos/">
+  <schema id="org.gnome.shell.extensions.boss" path="/org/gnome/shell/extensions/boss/">
     <key name="open-system-tools" type="as">
       <default>['&lt;Super&gt;x']</default>
       <summary>Open the Start system tools menu</summary>
     </key>
     <key name="run-dialog" type="as">
       <default>['&lt;Super&gt;r', '&lt;Alt&gt;F2']</default>
-      <summary>Open the BOS Run dialog</summary>
+      <summary>Open the BOSS Run dialog</summary>
     </key>
   </schema>
 </schemalist>

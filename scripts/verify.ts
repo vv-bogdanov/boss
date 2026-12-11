@@ -107,9 +107,9 @@ try {
     const meta = JSON.parse(catSquash(squash, `usr/share/gnome-shell/extensions/${uuid}/metadata.json`).toString());
     check(`extension ${uuid} v${want}`, want !== undefined && meta.version === want);
   }
-  const bosMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json').toString());
-  check('BOS extension present', bosMeta.uuid === 'bos@bogdanov-os');
-  check('BOS run dialog helper present', catSquash(squash, 'usr/libexec/bos-run-dialog').toString().includes('--self-test'));
+  const bossMeta = JSON.parse(catSquash(squash, 'usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json').toString());
+  check('BOSS extension present', bossMeta.uuid === 'boss@bogdanov-os');
+  check('BOSS run dialog helper present', catSquash(squash, 'usr/libexec/boss-run-dialog').toString().includes('--self-test'));
   check('AIO GPL LICENSE installed', catSquash(squash, 'usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE').toString().includes('GNU GENERAL PUBLIC LICENSE'));
 
   const diverted = catSquash(squash, 'usr/share/pixmaps/ubuntu-logo-text-dark.svg');

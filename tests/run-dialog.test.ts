@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { at } from '../scripts/common.ts';
 
-const helper = at('overlay', 'usr/libexec/bos-run-dialog');
+const helper = at('overlay', 'usr/libexec/boss-run-dialog');
 
 function selfTest(input: string, pathPrefix?: string): Record<string, string> {
   const env = pathPrefix
@@ -33,10 +33,10 @@ test('run dialog resolution: console aliases go to bash unchanged', () => {
 });
 
 test('run dialog resolution: gui alias marker launches without a terminal', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'bos-run-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'boss-run-'));
   try {
     const gui = path.join(dir, 'bosgui');
-    writeFileSync(gui, '#!/bin/sh\n# bos-gui-alias\nexec true\n');
+    writeFileSync(gui, '#!/bin/sh\n# boss-gui-alias\nexec true\n');
     chmodSync(gui, 0o755);
     assert.deepEqual(selfTest('bosgui', dir), { kind: 'commandline', commandline: 'bosgui' });
 

@@ -13,7 +13,7 @@ node_modules/
 npm-debug.log*
 
 # Local upstream checkouts used for cursor experiments
-/bos-cursor/vendor/
+/boss-cursor/vendor/
 
 # IDE project files
 /.idea/

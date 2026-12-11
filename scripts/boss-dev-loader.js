@@ -5,10 +5,10 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-// Installed as extension.js only by bos:watch. The release uses the ordinary entry point.
+// Installed as extension.js only by boss:watch. The release uses the ordinary entry point.
 export default class BosDevelopmentLoader extends Extension {
     async enable() {
-        const directory = this.dir.get_child('bos-revisions');
+        const directory = this.dir.get_child('boss-revisions');
         const state = {
             directory,
             monitor: directory.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null),
@@ -59,7 +59,7 @@ export default class BosDevelopmentLoader extends Extension {
             try {
                 await this._refresh(state);
             } catch (error) {
-                console.error('BOS dev: reload failed', error);
+                console.error('BOSS dev: reload failed', error);
             }
         }
     }
@@ -71,7 +71,7 @@ export default class BosDevelopmentLoader extends Extension {
         const [, bytes] = GLib.file_get_contents(path);
         const revision = new TextDecoder().decode(bytes).trim();
         if (!/^[a-f0-9-]{36}$/.test(revision))
-            throw new Error(`Invalid BOS revision in ${name}`);
+            throw new Error(`Invalid BOSS revision in ${name}`);
         return revision;
     }
 
@@ -114,14 +114,14 @@ export default class BosDevelopmentLoader extends Extension {
                 if (this._state === state)
                     await this._start(state, fallback);
             }
-            console.error(`BOS dev: rejected ${revision.slice(0, 8)}; active revision: ${state.running?.revision.slice(0, 8) ?? 'none'}`, error);
+            console.error(`BOSS dev: rejected ${revision.slice(0, 8)}; active revision: ${state.running?.revision.slice(0, 8) ?? 'none'}`, error);
             return;
         }
 
         if (this._state === state) {
             state.failed = null;
             GLib.file_set_contents(state.directory.get_child('good').get_path(), `${revision}\n`);
-            console.log(`BOS dev: active revision ${revision.slice(0, 8)}`);
+            console.log(`BOSS dev: active revision ${revision.slice(0, 8)}`);
         }
     }
 
@@ -137,7 +137,7 @@ export default class BosDevelopmentLoader extends Extension {
         try {
             running?.instance.disable();
         } catch (error) {
-            console.error('BOS dev: could not fully stop revision', error);
+            console.error('BOSS dev: could not fully stop revision', error);
         } finally {
             this._applyStyle(state);
         }
@@ -147,7 +147,7 @@ export default class BosDevelopmentLoader extends Extension {
         try {
             this._applyStyle(state);
         } catch (error) {
-            console.error('BOS dev: stylesheet update failed', error);
+            console.error('BOSS dev: stylesheet update failed', error);
         }
     }
 

@@ -7,7 +7,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "bos:watch": "node scripts/bos-watch.ts",
+    "boss:watch": "node scripts/boss-watch.ts",
     "setup": "node scripts/cli.ts setup",
     "doctor": "node scripts/cli.ts doctor",
     "preload": "node scripts/cli.ts preload",

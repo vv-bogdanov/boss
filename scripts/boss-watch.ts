@@ -6,11 +6,11 @@ import { dirname, join, relative } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const uuid = 'bos@bogdanov-os';
+const uuid = 'boss@bogdanov-os';
 const source = fileURLToPath(new URL(`../extensions/${uuid}/`, import.meta.url));
-const loader = fileURLToPath(new URL('./bos-dev-loader.js', import.meta.url));
+const loader = fileURLToPath(new URL('./boss-dev-loader.js', import.meta.url));
 const installed = join(process.env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'gnome-shell/extensions', uuid);
-const revisions = join(installed, 'bos-revisions');
+const revisions = join(installed, 'boss-revisions');
 const once = process.argv.includes('--once');
 
 function collectFiles(): Map<string, Buffer> {
@@ -58,14 +58,14 @@ function installLoader(files: Map<string, Buffer>): void {
   if (matches && JSON.stringify(installedSchemas) === JSON.stringify(expectedSchemas))
     return;
 
-  const staging = mkdtempSync(join(tmpdir(), 'bos-dev-'));
+  const staging = mkdtempSync(join(tmpdir(), 'boss-dev-'));
   try {
     writeFiles(staging, files);
     execFileSync('gnome-extensions', ['pack', '--out-dir', staging, staging], {stdio: 'inherit'});
     if (existsSync(installed)) {
       const backups = join(process.env.XDG_STATE_HOME || join(homedir(), '.local/state'), 'bogdanov-gnome');
       mkdirSync(backups, {recursive: true});
-      const backup = mkdtempSync(join(backups, 'bos-dev-backup.'));
+      const backup = mkdtempSync(join(backups, 'boss-dev-backup.'));
       cpSync(installed, join(backup, uuid), {recursive: true});
       console.log(`Previous installation backed up in ${backup}`);
     }
@@ -84,7 +84,7 @@ function publish(files: Map<string, Buffer>): void {
   const temporaryPointer = join(revisions, `current-${revision}`);
   writeFileSync(temporaryPointer, `${revision}\n`);
   renameSync(temporaryPointer, join(revisions, 'current'));
-  console.log(`Published BOS revision ${revision.slice(0, 8)}`);
+  console.log(`Published BOSS revision ${revision.slice(0, 8)}`);
 }
 
 const initialFiles = collectFiles();
@@ -97,7 +97,7 @@ let published = fingerprint(initialFiles);
 let observed = published;
 let warned = false;
 if (!once)
-  console.log('Watching BOS files. Press Ctrl+C to stop.');
+  console.log('Watching BOSS files. Press Ctrl+C to stop.');
 
 while (!once) {
   await setTimeout(350);
@@ -105,7 +105,7 @@ while (!once) {
     const files = collectFiles();
     if (fingerprint(startupFiles(files)) !== startupHash) {
       if (!warned)
-        console.log('Startup files changed. Restart bos:watch and sign in again to use them.');
+        console.log('Startup files changed. Restart boss:watch and sign in again to use them.');
       warned = true;
       continue;
     }
@@ -117,6 +117,6 @@ while (!once) {
     }
     observed = next;
   } catch (error) {
-    console.error(`BOS update deferred: ${(error as Error).message}`);
+    console.error(`BOSS update deferred: ${(error as Error).message}`);
   }
 }

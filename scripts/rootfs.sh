@@ -58,11 +58,11 @@ verify_root() {
   check_ext_version arcmenu@arcmenu.com
   check_ext_version just-perfection-desktop@just-perfection
   check_ext_version all-in-one-clipboard@NiffirgkcaJ.github.com
-  grep -q '"uuid": "bos@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/bos@bogdanov-os/metadata.json" || fail 'bos metadata'
+  grep -q '"uuid": "boss@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json" || fail 'boss metadata'
   test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
   test -x "$r/usr/local/bin/taskmgr" || fail 'taskmgr wrapper missing'
   test -x "$r/usr/local/bin/cmd" || fail 'cmd wrapper missing'
-  for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com bos@bogdanov-os; do
+  for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com boss@bogdanov-os; do
     test -f "$r/usr/share/gnome-shell/extensions/$ext/schemas/gschemas.compiled" || fail "schemas not compiled: $ext"
   done
   test -e "$r/usr/share/icons/yaru-white/cursors/default" || fail 'cursor symlink'

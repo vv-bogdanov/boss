@@ -1,4 +1,4 @@
 #!/bin/sh
 # Windows Registry Editor under Wine (SPEC §8).
-# bos-gui-alias
+# boss-gui-alias
 exec wine regedit "$@"
