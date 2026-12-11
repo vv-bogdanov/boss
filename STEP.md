@@ -139,36 +139,33 @@ repository (outside MVP scope, ADR-006) and without new modules.
       for both modes: stock Ubuntu Desktop 26.04 amd64, asserted in
       preflight (release, arch, tools, Yaru index) instead of
       per-tool fallbacks. Verified end-to-end in a clean container.
-      Remaining before first publication: rename the GitHub repo
-      `bos` → `boss` (URL in the one-liner) and set `TARBALL_SHA256`
-      from the release tarball.
+      Remaining before first publication: set `TARBALL_SHA256` from
+      the release tarball (repo rename done).
 - [ ] Phase 2 updates via APT repository (hybrid plan, user decision
       2026-12-11): one signed metapackage `bogdanov-os` in a flat
       GitHub Releases APT repo, origin added to unattended-upgrades
       like WineHQ; requires ADR-006/044 revision approval after MVP
       acceptance. Until then updates ride the idempotent online
       installer rerun (refresh mode) and ISO rebuilds.
-- [ ] Auto-update drop-in above (overlay file + rootfs/verify gates).
-- [ ] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
+- [x] Auto-update drop-in above (overlay file + rootfs/verify gates).
+- [x] Fonts: ADR-069 (Geist dropped, Noto standard), SPEC §5 wording,
       schema-default `font-name='Noto Sans 11'` and
       `monospace-font-name='Noto Sans Mono 11'` in `ui.sh`, verify check.
 - [x] Version scheme + PoC rename: release version is `26.04.1-boss.1`;
-      ISO filename, volid, marker and `release.txt` renamed. Remaining:
-      rename the GitHub repository `bos` → `boss` (no `gh` on the dev
-      host; manual step) and update the remote URL.
+      ISO filename, volid, marker and `release.txt` renamed; GitHub
+      repository renamed `bos` → `boss`, remote URL updated and pushed.
 - [x] Root `LICENSE` (MIT for own code, confirmed by user) and
       `THIRD_PARTY_LICENSES.md` inventory with links per component;
       wallpaper/logo rights confirmed by the owner (self-drawn,
-      AI-assisted). BOSS extension stays AGPL-3.0-or-later while the
-      embedded Grand Theft Focus snippet is present; a clean-room
-      rewrite of that snippet is proposed below and pending the user's
-      pick.
-- [ ] `CONTRIBUTING.md`: PRs not accepted; text bug reports and feature
+      AI-assisted). Grand Theft Focus snippet rewritten as original
+      BOSS code (option B below); the extension is MIT.
+- [x] `CONTRIBUTING.md`: PRs not accepted; text bug reports and feature
       requests as issues only.
-- [ ] README polish: user-facing download/verify/install sections,
+- [x] README polish: user-facing download/verify/install sections,
       known limitations, contributing pointer; developer quickstart stays.
-- [ ] Translate remaining Russian docs (`rebranding/COOKBOOK.md` fully,
-      two lines in `COOKBOOK.md`) to English.
+- [x] Translate remaining Russian docs (`rebranding/COOKBOOK.md` fully,
+      two lines in `COOKBOOK.md`) to English; the two `Name[ru]` lines
+      in COOKBOOK.md are intentional desktop-entry localizations.
 - [x] Static-check gate before ISO builds: `npm run check`
       (`scripts/check.ts` — tsc strict, Biome lint, tests, ShellCheck,
       pyflakes + compile, desktop-file-validate) also runs in build
@@ -179,13 +176,12 @@ repository (outside MVP scope, ADR-006) and without new modules.
       release (record in PLAN.md).
 - [ ] SBOM generation from the in-image `packages.txt`/`ui.txt` manifests
       for publication with each release.
-- [x] Tag-driven release automation decided (ADR-070): self-hosted
-      runner on the dev host (label `bogdanov`), `v<version>` tag →
-      check/build/verify/package → draft release; ISO as workflow
-      artifact until Cloudflare R2 storage is connected (the 2 GiB
-      GitHub asset limit applies on every plan). Reproducible source
-      tarball implemented. Runner registration/manual steps are in
-      the workflow commit below.
+- [x] Tag-driven release automation (ADR-070/071): `v<version>` tag →
+      check/build/verify/package → draft release, hosted
+      `ubuntu-26.04` by default, self-hosted dev-host runner opt-in
+      via dispatch; ISO as workflow artifact until Cloudflare R2
+      storage is connected (2 GiB asset limit on every plan).
+      Reproducible source tarball implemented; workflow committed.
 - [ ] Signing/publication process: deferred until after pre-release
       testing by user decision (2026-12-11); hardware keys (YubiKey) are
       available, process TBD. Until then releases ship checksum-only.
