@@ -2,7 +2,31 @@
 
 Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workflows to GNOME and aims to run compatible Windows apps through Wine.
 
-**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The 2026-12-11 ISO passed 33 post-build checks; final Live/installed-VM acceptance and real EXE/MSI trials are deferred until pre-release (see STEP.md). Bottles is not used.
+**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The current ISO passes 72 post-build checks and an autoinstall fresh-install VM run; full manual acceptance and real EXE/MSI trials are still pending (see STEP.md). Bottles is not used.
+
+![Bogdanov OS desktop: BOSS welcome on the first-run screen, bottom panel, Windows-style icons](assets/screenshot-desktop.png)
+
+## TL;DR
+
+Install on a fresh machine (write the ISO to USB, boot it, use the stock installer):
+
+```bash
+# after downloading and verifying the ISO (see Install below)
+sha256sum -c bogdanov-os-26.04.1-boss.1-amd64.iso.sha256
+```
+
+Or install over your existing Ubuntu Desktop 26.04 LTS (amd64) in one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/main/install-online.sh | sudo bash
+```
+
+Then log out and back in. What you get:
+
+- Familiar Windows workflows on GNOME: bottom taskbar with a Start button and system-tools menu, Super+R Run dialog, Super+E/I/V shortcuts, centered Start menu.
+- Windows apps through WineHQ Stable: double-click `.exe`/`.msi`, BAT/CMD via the Run dialog, menu entries for installed programs.
+- Comfortable terminal: `dir`, `del`, `cls`, `ipconfig`, `netstat` and friends work as Windows-style wrappers (with a one-time notice suggesting the native command).
+- Stock-safe updates: Ubuntu (including the `-updates` pocket) and WineHQ updates install automatically; no telemetry, account optional.
 
 ## Install
 

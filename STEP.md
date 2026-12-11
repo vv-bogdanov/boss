@@ -204,6 +204,15 @@ repository (outside MVP scope, ADR-006) and without new modules.
       click-through, Live visual check, real EXE/MSI trials, physical
       shortcut recheck.
 
+## Release plan
+
+The step-by-step release runbook (versioning, pre-release gates,
+tag flow, R2 publication, rollback) lives in
+[RELEASE.md](RELEASE.md). Remaining before the first public tag:
+full acceptance pass, the 10 GB squeeze decision, Cloudflare R2
+bucket for the ISO, and pinning `TARBALL_SHA256` (release flow
+sets it from the reproducible tarball).
+
 ## Release runner registration (manual, once)
 
 The tag workflow (`.github/workflows/release.yml`, ADR-070/071)

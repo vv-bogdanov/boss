@@ -1,0 +1,87 @@
+# Release process
+
+How a Bogdanov OS release (`26.04.1-boss.<n>`) is cut, built, and
+published. Companion checklists: [STEP.md](STEP.md) (remaining
+pre-release work) and [PLAN.md](PLAN.md) (decisions/history).
+
+## Versioning
+
+- Format: `<ubuntu-version>-boss.<n>` (for example `26.04.1-boss.1`).
+  The Ubuntu part tracks the pinned base; `<n>` increments per
+  Bogdanov release on the same base.
+- Git tag: `v<version>` (for example `v26.04.1-boss.1`). Release tags
+  are protected by the `Protect release tags` ruleset (no deletion,
+  no force-push) — see Rollback.
+- The version lives in `package.json`, is mirrored in
+  `overlay/usr/share/bogdanov-os/release.txt` and as
+  `RELEASE_VERSION` in `install-online.sh`. `npm run check` enforces
+  consistency and fails the build on drift.
+
+## Pre-release gates (before tagging)
+
+From STEP.md, the items that must be current before a public release:
+
+1. Full acceptance pass: clean-tree rebuild + `npm run verify`,
+   Live desktop check, fresh installed VM (manual GUI installer +
+   autoinstall), real EXE/MSI trials through Wine, physical
+   shortcut recheck. (Partial autoinstall acceptance passed
+   2026-12-11; the rest is tracked in STEP.md.)
+2. ISO size decision (STEP.md "Decision deferred"): squeeze under
+   10 GB for free-tier hosting, or accept the ~11.3 GB image on
+   paid-by-the-gigabyte object storage.
+3. ISO hosting connected: public Cloudflare R2 bucket for release
+   ISOs (GitHub Release assets are limited to < 2 GiB per file on
+   every plan, so the ISO itself never goes there).
+4. `npm run check` green on the exact tree being tagged; host
+   provisioned via `npm run setup`.
+
+## Cutting a release
+
+1. **Freeze.** Clean working tree on `main`. Run `npm run check`.
+2. **Changelog.** Move the `Unreleased` section of `CHANGELOG.md`
+   under a new `<version>` heading with today's date.
+3. **Pin the online installer.** Run `npm run package:source` and
+   copy the printed SHA-256 into `TARBALL_SHA256` in
+   `install-online.sh`. The tarball is reproducible and excludes
+   `install-online.sh` itself, so pinning does not change the
+   tarball hash.
+4. **Commit** the version bump + changelog + pin as one commit.
+5. **Tag and push:** `git tag v<version> && git push origin v<version>`.
+   The release workflow (`.github/workflows/release.yml`, ADR-070/071)
+   runs on the free hosted `ubuntu-26.04` runner by default:
+   tag/version check → disk check (≥80 GB) → `npm run check` →
+   build → verify → package → pinned-checksum verification →
+   ISO as a 7-day workflow artifact → draft GitHub Release with
+   the source tarball, checksums, and build manifest.
+6. **Review the draft.** Download the artifact, confirm its SHA-256
+   matches the draft's checksum asset and `output/build.json`.
+7. **Publish the ISO to R2** under `releases/<version>/`, add the
+   download URL to the draft release notes, then un-draft
+   (publish) the release in the GitHub UI.
+8. **Smoke the published artifacts:** the one-liner from the tag
+   (`curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/<tag>/install-online.sh | sudo bash`
+   in a disposable Ubuntu 26.04 VM), the R2 ISO URL, and
+   `sha256sum -c` against the published checksum.
+9. **Announce** through the project's public channels (maintainer
+   choice) and watch CodeQL/Dependabot alerts for the new tag.
+
+## Rollback
+
+- A bad draft: delete the draft release; uploaded R2 objects for
+  that version can be deleted from the bucket.
+- A bad published release: unpublish it in the GitHub UI and pull
+  the R2 objects; users on the online installer should be pointed
+  at the previous version (re-pin `TARBALL_SHA256` to the previous
+  tarball in a fix commit).
+- The `v*` tag itself is deletion/force-push protected by ruleset;
+  removing a bad tag requires temporarily disabling the
+  `Protect release tags` ruleset (Settings → Rules → Rulesets),
+  deleting the tag, and re-enabling it.
+
+## Signing (future)
+
+Until the post-testing signing process is decided (hardware keys
+available; see STEP.md), releases ship checksum-only: the ISO
+`.sha256`, the source tarball `.sha256`, and `build.json`. The
+workflow has a natural plug-in point after the verify step for
+detached signatures once that decision lands.
