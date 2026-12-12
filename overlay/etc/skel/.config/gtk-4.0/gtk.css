@@ -331,3 +331,301 @@ flap searchbar menubutton > button {
     background-image: none;
 }
 /* END Bogdanov Logs seamless */
+
+/* BEGIN Bogdanov Baobab seamless */
+baobabfolderdisplay columnview,
+columnview > listview,
+columnview > listview > row,
+toolbarview,
+baobablocationlist {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > listview > row > cell {
+    background-color: transparent;
+    background-image: none;
+}
+
+columnview > listview > row:hover:not(:selected) {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+columnview > listview > row:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
+}
+
+columnview > listview > row > cell:not(:first-child),
+columnview > header > button {
+    border-left-color: transparent;
+}
+
+columnview > listview.separators > row:not(.separator),
+columnview > listview > row.separator {
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview row.separator {
+    background-color: transparent;
+    background-image: none;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+overlay-split-view separator,
+overlay-split-view > shadow {
+    background-color: transparent;
+    background-image: none;
+    opacity: 0;
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+    background-color: var(--view-bg-color);
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view stack,
+overlay-split-view viewport,
+ringschart,
+treemap {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > header,
+toolbarview > .top-bar,
+toolbarview > .bottom-bar,
+toolbarview > .top-bar headerbar,
+toolbarview > .bottom-bar headerbar {
+    background-color: var(--view-bg-color);
+    background-image: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview > listview > row {
+    border-top-color: transparent;
+}
+
+baobablocationlist listbox {
+    background-color: transparent;
+    background-image: none;
+}
+
+/* The chart switcher lives in Baobab's bottom-bar toolbar. Yaru dims
+   checked toggles in backdrop state; retain the selected pill there. */
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+    border-color: #cccccc;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+}
+
+@media (prefers-color-scheme: dark) {
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+        border-color: #5b5b60;
+    }
+
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+    }
+}
+
+baobabpathbar,
+.pathbar {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+baobabpathbar button label,
+.pathbar button label {
+    font-weight: 400;
+}
+
+baobabpathbar button image,
+.pathbar button image {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Baobab seamless */
+
+/* BEGIN Bogdanov Baobab seamless */
+/* Keep Baobab's table, chart panes and location page on the GTK view
+   surface in both themes; keep cells transparent so row states show. */
+baobabfolderdisplay columnview,
+columnview > listview,
+columnview > listview > row,
+toolbarview,
+baobablocationlist {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > listview > row > cell {
+    background-color: transparent;
+    background-image: none;
+}
+
+columnview > listview > row:hover:not(:selected) {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+columnview > listview > row:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
+}
+
+columnview > listview > row > cell:not(:first-child),
+columnview > header > button {
+    border-left-color: transparent;
+}
+
+columnview > listview.separators > row:not(.separator),
+columnview > listview > row.separator {
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview row.separator {
+    background-color: transparent;
+    background-image: none;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+overlay-split-view separator,
+overlay-split-view > shadow {
+    background-color: transparent;
+    background-image: none;
+    opacity: 0;
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+    background-color: var(--view-bg-color);
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view stack,
+overlay-split-view viewport,
+ringschart,
+treemap {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > header,
+toolbarview > .top-bar,
+toolbarview > .bottom-bar,
+toolbarview > .top-bar headerbar,
+toolbarview > .bottom-bar headerbar {
+    background-color: var(--view-bg-color);
+    background-image: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview > listview > row {
+    border-top-color: transparent;
+}
+
+baobablocationlist listbox {
+    background-color: transparent;
+    background-image: none;
+}
+
+/* Baobab's chart switcher lives in the bottom bar of the chart pane.
+   Keep the Yaru checked pill visible even when the window is unfocused. */
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+    border-color: #cccccc;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+}
+
+@media (prefers-color-scheme: dark) {
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+        border-color: #5b5b60;
+    }
+
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+    }
+}
+
+baobabpathbar,
+.pathbar {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+baobabpathbar button label,
+.pathbar button label {
+    font-weight: 400;
+}
+
+baobabpathbar button image,
+.pathbar button image {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Baobab seamless */

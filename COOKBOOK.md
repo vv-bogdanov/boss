@@ -745,3 +745,173 @@ flap searchbar menubutton > button {
 ```
 
 Verify on the host first (same block in `~/.config/gtk-4.0/gtk.css`): reopen Logs and confirm no vertical or horizontal divider lines, a seamless header, a borderless search strip with a visible grey field — in both light and dark. To roll back, remove the marked block and reopen Logs. Shipped in `overlay/etc/skel/.config/gtk-4.0/gtk.css`.
+
+## Step 31. Baobab table and chart surface
+
+Make Disk Usage Analyzer (Baobab) feel continuous with Files: remove the
+split-view divider, column/row rules and header seams; use the GTK view
+background for the results and charts; keep row hover and selection visible;
+and show a Yaru-style pill for the selected Rings/Treemap chart, including
+when the window is unfocused. The selected chart's `AdwViewSwitcher` lives
+inside the bottom bar of the chart pane's `AdwToolbarView`; its button is a
+checked `button.toggle`, so style the checked and checked-backdrop states
+explicitly. The location path bar is transparent, uses regular icons and
+normal-weight labels. GTK CSS must use theme variables for the window
+surfaces so dark mode does not leave a white pane.
+
+```css
+/* BEGIN Bogdanov Baobab seamless */
+baobabfolderdisplay columnview,
+columnview > listview,
+columnview > listview > row,
+toolbarview,
+baobablocationlist {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > listview > row > cell {
+    background-color: transparent;
+    background-image: none;
+}
+
+columnview > listview > row:hover:not(:selected) {
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+columnview > listview > row:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
+}
+
+columnview > listview > row > cell:not(:first-child),
+columnview > header > button {
+    border-left-color: transparent;
+}
+
+columnview > listview.separators > row:not(.separator),
+columnview > listview > row.separator {
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview row.separator {
+    background-color: transparent;
+    background-image: none;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+overlay-split-view separator,
+overlay-split-view > shadow {
+    background-color: transparent;
+    background-image: none;
+    opacity: 0;
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view > .sidebar-pane {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+    background-color: var(--view-bg-color);
+    border: none;
+    box-shadow: none;
+}
+
+overlay-split-view stack,
+overlay-split-view viewport,
+ringschart,
+treemap {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+columnview > header,
+toolbarview > .top-bar,
+toolbarview > .bottom-bar,
+toolbarview > .top-bar headerbar,
+toolbarview > .bottom-bar headerbar {
+    background-color: var(--view-bg-color);
+    background-image: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+}
+
+columnview > listview > row {
+    border-top-color: transparent;
+}
+
+baobablocationlist listbox {
+    background-color: transparent;
+    background-image: none;
+}
+
+/* Yaru dims checked toggles in the backdrop state; explicitly retain
+   the selected-chart pill and its foreground in both window states. */
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+    border-color: #cccccc;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+    color: #3d3d3d;
+    background-color: #dbdbdb;
+    background-image: image(#dbdbdb);
+}
+
+@media (prefers-color-scheme: dark) {
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+        border-color: #5b5b60;
+    }
+
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
+    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
+        color: var(--window-fg-color);
+        background-color: #45454a;
+        background-image: image(#45454a);
+    }
+}
+
+baobabpathbar,
+.pathbar {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+baobabpathbar button label,
+.pathbar button label {
+    font-weight: 400;
+}
+
+baobabpathbar button image,
+.pathbar button image {
+    -gtk-icon-style: regular;
+}
+/* END Bogdanov Baobab seamless */
+```
+
+Verify on the host first: scan a folder and confirm the row hover, muted
+selection, no column/split dividers, continuous header/chart surfaces,
+visible selected-chart pill while focused and unfocused, and a transparent
+normal-weight path bar with regular icons. Check light and dark themes. To
+roll back, remove the marked block and reopen Baobab. Shipped in
+`overlay/etc/skel/.config/gtk-4.0/gtk.css`.
