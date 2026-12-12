@@ -14,6 +14,14 @@
   pre { background: rgba(127,127,127,.16); padding: 1rem; border-radius: 10px; overflow-x: auto; font-size: .92rem; }
   code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   img.shot { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.25); margin: 1.25rem 0; }
+  .carousel { margin: 1.25rem 0; }
+  .carousel .stage img { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.25); }
+  .carousel .caption { text-align: center; opacity: .85; margin: .6rem 0 .4rem; font-size: .95rem; }
+  .carousel .thumbs { display: flex; gap: .45rem; justify-content: center; flex-wrap: wrap; }
+  .carousel .thumbs button { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; opacity: .65; }
+  .carousel .thumbs button:hover, .carousel .thumbs button:focus-visible { opacity: 1; }
+  .carousel .thumbs button.active { border-color: #2563eb; opacity: 1; }
+  .carousel .thumbs img { width: 96px; height: auto; display: block; border-radius: 5px; }
   a.button { display: inline-block; padding: .65rem 1.2rem; border-radius: 999px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; margin-right: .5rem; }
   a.button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; }
   ul { padding-left: 1.3rem; }
@@ -30,7 +38,22 @@
     <a class="button secondary" href="https://github.com/vv-bogdanov/boss">Source on GitHub</a>
   </p>
 
-  <img class="shot" src="screenshot-desktop.png" alt="Bogdanov OS desktop: BOSS welcome screen on first run, bottom panel with Start and pinned apps, Windows-style icons">
+  <figure class="carousel" id="gallery">
+    <div class="stage"><img id="stageImg" src="shots/light-start.jpg" alt="Bogdanov OS desktop with the Start menu open, light theme"></div>
+    <figcaption class="caption" id="stageCaption">Start menu — light theme</figcaption>
+    <div class="thumbs" id="thumbs">
+      <button type="button" data-full="shots/light-start.jpg" data-caption="Start menu — light theme" aria-label="Start menu, light theme"><img loading="lazy" src="shots/light-start.jpg" alt=""></button>
+      <button type="button" data-full="shots/dark-start.jpg" data-caption="Start menu — dark theme" aria-label="Start menu, dark theme"><img loading="lazy" src="shots/dark-start.jpg" alt=""></button>
+      <button type="button" data-full="shots/light-start-local.jpg" data-caption="Start button menu — light theme" aria-label="Start button menu, light theme"><img loading="lazy" src="shots/light-start-local.jpg" alt=""></button>
+      <button type="button" data-full="shots/dark-start-local.jpg" data-caption="Start button menu — dark theme" aria-label="Start button menu, dark theme"><img loading="lazy" src="shots/dark-start-local.jpg" alt=""></button>
+      <button type="button" data-full="shots/light-run.jpg" data-caption="Run a Command dialog — light theme" aria-label="Run dialog, light theme"><img loading="lazy" src="shots/light-run.jpg" alt=""></button>
+      <button type="button" data-full="shots/dark-run.jpg" data-caption="Run a Command dialog — dark theme" aria-label="Run dialog, dark theme"><img loading="lazy" src="shots/dark-run.jpg" alt=""></button>
+      <button type="button" data-full="shots/light-files.jpg" data-caption="Files — light theme" aria-label="Files, light theme"><img loading="lazy" src="shots/light-files.jpg" alt=""></button>
+      <button type="button" data-full="shots/dark-files.jpg" data-caption="Files — dark theme" aria-label="Files, dark theme"><img loading="lazy" src="shots/dark-files.jpg" alt=""></button>
+      <button type="button" data-full="shots/light-clock.jpg" data-caption="Notifications and calendar — light theme" aria-label="Notifications and calendar, light theme"><img loading="lazy" src="shots/light-clock.jpg" alt=""></button>
+      <button type="button" data-full="shots/dark-clock.jpg" data-caption="Notifications and calendar — dark theme" aria-label="Notifications and calendar, dark theme"><img loading="lazy" src="shots/dark-clock.jpg" alt=""></button>
+    </div>
+  </figure>
 
   <h2>Install in one command (over Ubuntu)</h2>
   <p>Already running Ubuntu Desktop 26.04 LTS (amd64)? Apply Bogdanov OS to your existing system — your user settings are preserved:</p>
@@ -64,5 +87,29 @@
     <p>Ubuntu is a trademark of Canonical Ltd. This project is not affiliated with Canonical.</p>
   </footer>
 </main>
+<script>
+  const stage = document.getElementById('stageImg');
+  const caption = document.getElementById('stageCaption');
+  const buttons = Array.from(document.querySelectorAll('#thumbs button'));
+  let current = 0, timer = null;
+  function show(i) {
+    current = (i + buttons.length) % buttons.length;
+    const b = buttons[current];
+    stage.src = b.dataset.full;
+    stage.alt = b.getAttribute('aria-label');
+    caption.textContent = b.dataset.caption;
+    buttons.forEach((x, j) => x.classList.toggle('active', j === current));
+  }
+  function autoplay() {
+    clearInterval(timer);
+    timer = setInterval(() => show(current + 1), 4500);
+  }
+  buttons.forEach((b, i) => b.addEventListener('click', () => { show(i); autoplay(); }));
+  const gallery = document.getElementById('gallery');
+  gallery.addEventListener('mouseenter', () => clearInterval(timer));
+  gallery.addEventListener('mouseleave', autoplay);
+  show(0);
+  autoplay();
+</script>
 </body>
 </html>
