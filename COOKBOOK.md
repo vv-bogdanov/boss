@@ -751,8 +751,9 @@ Verify on the host first (same block in `~/.config/gtk-4.0/gtk.css`): reopen Log
 Make Disk Usage Analyzer (Baobab) feel continuous with Files: remove the
 split-view divider, column/row rules and header seams; use the GTK view
 background for the results and charts; keep row hover and selection visible;
-and show a Yaru-style pill for the selected Rings/Treemap chart, including
-when the window is unfocused. The selected chart's `AdwViewSwitcher` lives
+and show a selected Rings/Treemap chart pill that remains visible when the
+window is unfocused. Its colors come from GTK theme variables, and its corner
+radius is inherited from the standard button styling. The selected chart's `AdwViewSwitcher` lives
 inside the bottom bar of the chart pane's `AdwToolbarView`; its button is a
 checked `button.toggle`, so style the checked and checked-backdrop states
 explicitly. The location path bar is transparent, uses regular icons and
@@ -849,15 +850,14 @@ baobablocationlist listbox {
     background-image: none;
 }
 
-/* Yaru dims checked toggles in the backdrop state; explicitly retain
-   the selected-chart pill and its foreground in both window states. */
+/* Selected chart pill uses theme surfaces/foregrounds in both window states.
+   No radius is set here: the standard Yaru button radius is inherited. */
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
-    color: #3d3d3d;
-    background-color: #dbdbdb;
-    background-image: image(#dbdbdb);
-    border-color: #cccccc;
-    border-radius: 8px;
+    color: var(--view-fg-color);
+    background-color: color-mix(in srgb, var(--view-fg-color) 18%, var(--view-bg-color));
+    background-image: none;
+    border-color: var(--border-color);
     box-shadow: none;
 }
 
@@ -865,28 +865,9 @@ overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitche
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
-    color: #3d3d3d;
-    background-color: #dbdbdb;
-    background-image: image(#dbdbdb);
-}
-
-@media (prefers-color-scheme: dark) {
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
-        color: var(--window-fg-color);
-        background-color: #45454a;
-        background-image: image(#45454a);
-        border-color: #5b5b60;
-    }
-
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack,
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack,
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked > stack > box.wide,
-    overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop > stack > box.wide {
-        color: var(--window-fg-color);
-        background-color: #45454a;
-        background-image: image(#45454a);
-    }
+    color: var(--view-fg-color);
+    background-color: color-mix(in srgb, var(--view-fg-color) 18%, var(--view-bg-color));
+    background-image: none;
 }
 
 baobabpathbar,
