@@ -146,6 +146,8 @@
     border-radius: 999px; padding: .3rem .8rem; margin: 0 0 1rem;
   }
   h1 { font-size: clamp(2.3rem, 6vw, 3.9rem); line-height: 1.04; margin: 0 0 1rem; letter-spacing: -.02em; font-weight: 500; }
+  h1 .brandline { display: block; font-size: 1.3em; line-height: 1.02; letter-spacing: .01em; }
+  h1 .fullname { display: block; font-size: .36em; line-height: 1.2; font-weight: 500; color: var(--muted); letter-spacing: .03em; margin-top: .22em; }
   h1 .slogan { display: block; font-size: .52em; line-height: 1.2; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: .35em; }
   .lede { font-size: clamp(1.05rem, 2.4vw, 1.28rem); color: var(--muted); margin: 0 0 1.6rem; max-width: 34rem; }
   .cta { display: flex; gap: .8rem; flex-wrap: wrap; margin: 0 0 1rem; }
@@ -182,7 +184,7 @@
   h3 { font-weight: 500; }
   h3 { margin: 1.2rem 0 .4rem; }
   .section-lede { color: var(--muted); max-width: 46rem; margin: 0 auto 1.6rem; text-align: center; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
     padding: 1.25rem 1.3rem; box-shadow: 0 8px 24px rgba(20, 33, 61, .07);
@@ -225,7 +227,7 @@
   }
   .final-cta h2 { margin-bottom: .5rem; }
   .final-cta p { margin: 0 auto 1.6rem; max-width: 36rem; opacity: .92; }
-  .final-cta .cta { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; margin: 0; }
+  .final-cta .cta { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; width: 100%; max-width: none; margin: 0; }
   .final-cta a.button { flex: 0 1 auto; justify-content: center; }
   .final-cta a.button { background: #fff; color: #14213d; }
   .final-cta a.button.secondary { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.65); box-shadow: none; }
@@ -239,6 +241,7 @@
   footer nav { display: flex; gap: 1.1rem; flex-wrap: wrap; margin-bottom: 1rem; font-weight: 400; }
   footer p { max-width: 62rem; color: var(--muted); font-size: .92rem; margin: .4rem 0; }
   @media (max-width: 880px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hero, .install-grid { grid-template-columns: 1fr; }
     .hero { padding-top: 1.8rem; }
     .lede { max-width: none; }
@@ -248,6 +251,7 @@
     section[id] { scroll-margin-top: 155px; }
   }
   @media (max-width: 480px) {
+    .cards { grid-template-columns: 1fr; }
     .cta a.button { flex: 1 1 100%; justify-content: center; }
     .term code { display: block; white-space: pre-wrap; word-break: break-all; }
     .term { padding: 1rem .8rem .9rem; }
@@ -277,14 +281,14 @@
   <div class="hero">
     <div>
       <p class="eyebrow">Free · Open source · Ubuntu 26.04 LTS base</p>
-      <h1>Bogdanov OS Suite<span class="slogan">Windows habits. Linux freedom. Zero relearning.</span></h1>
+      <h1><span class="brandline">BOSS</span><span class="fullname">Bogdanov OS Suite</span><span class="slogan">Windows habits. Linux freedom. Zero relearning.</span></h1>
       <p class="lede">The desktop you already know — Start menu, taskbar, shortcuts and icons —
       on a fast, light Ubuntu base that stays cool, quiet and easy on battery. Compatible
       Windows <code>.exe</code>/<code>.msi</code> apps run through Wine, and a full office
       suite is included free.</p>
       <p class="cta">
         <a class="button" href="https://bogdanov.space/download/bogdanov-os.iso">⬇ Download ISO</a>
-        <a class="button secondary" href="#install-ubuntu">Install on my Ubuntu</a>
+        <a class="button secondary" href="#install-ubuntu">Install on Ubuntu</a>
       </p>
       <p class="hero-note">Free forever · No account, no telemetry, no subscription · Try it live from USB before installing.</p>
     </div>
@@ -362,7 +366,7 @@
       </div>
       <div class="install-card" id="install-ubuntu">
         <span class="icon" aria-hidden="true" style="font-size:2rem">🐧</span>
-        <h3>Install on my Ubuntu</h3>
+        <h3>Install on Ubuntu</h3>
         <p>Already on Ubuntu Desktop 26.04? Apply Bogdanov OS Suite over it in one command — your files and settings stay right where they are.</p>
         <div class="term">
           <button type="button" class="copy-btn" id="copyInstall">Copy</button>
@@ -422,7 +426,7 @@
       <p>Download the ISO and try it live from USB today — or apply Bogdanov OS Suite over your current Ubuntu in one command.</p>
       <p class="cta">
         <a class="button" href="https://bogdanov.space/download/bogdanov-os.iso">⬇ Download ISO</a>
-        <a class="button secondary" href="#install-ubuntu">Install on my Ubuntu</a>
+        <a class="button secondary" href="#install-ubuntu">Install on Ubuntu</a>
       </p>
     </div>
   </section>
