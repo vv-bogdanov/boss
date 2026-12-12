@@ -656,3 +656,92 @@ systemctl --user restart xdg-desktop-portal-gtk
 ```
 
 Then open a file dialog in any app (for example, attach a file in the browser) and confirm the sidebar icons are colored, no divider lines show, and the path area has no background until hovered. To roll back, remove the marked block, restart the portal service, and reopen the dialog. The previous stylesheet is in `~/.local/state/bogdanov-gnome/file-dialog-appearance.SEwD26/gtk.css.before`.
+
+## Step 30. Logs window seamless
+
+Make the Logs window one surface, like Files: no vertical divider between the category pane and the event list, no horizontal row separators, the search bar without its bottom line, and the headerbar merged into the window. Colors use `var(--view-bg-color)` so light and dark both follow the theme (a hardcoded `#ffffff` leaves the left pane white in dark mode); the search field keeps a grey tint via `color-mix` so it stays visible on the view background in both themes. Horizontal separators in Adwaita lists are `row.separator` widgets with a bottom border, the vertical edge is the flap separator plus its shadow and the sidebar border, and the headerbar line is an inset shadow — all three mechanisms are cleared below. GTK 4.22's parser has no `:has()`, so the headerbar rule is unscoped (seamless headers are the BOSS-wide intent).
+
+```css
+/* BEGIN Bogdanov Logs seamless */
+/* Window content (AdwFlap: category pane + event list) uses the
+   view background in both light and dark themes. */
+flap,
+gleventviewlist,
+flap listbox,
+gleventviewlist listbox,
+flap .navigation-sidebar,
+gleventviewlist .navigation-sidebar {
+    background-color: var(--view-bg-color);
+    background-image: none;
+}
+
+flap .navigation-sidebar,
+gleventviewlist .navigation-sidebar {
+    --sidebar-bg-color: var(--view-bg-color);
+    --sidebar-backdrop-color: var(--view-bg-color);
+    --sidebar-border-color: transparent;
+}
+
+/* Vertical divider between categories and events: the flap
+   separator widget, its shadow, and the sidebar right border. */
+flap > separator,
+flap separator,
+gleventviewlist separator,
+flap > shadow,
+flap .sidebar {
+    background-color: transparent;
+    background-image: none;
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+    border: none;
+    box-shadow: none;
+}
+
+/* Horizontal row separators are row widgets with a bottom border
+   in Adwaita, not <separator> elements. */
+flap row.separator,
+gleventviewlist row.separator,
+flap .compressed-rows-group-separator {
+    background-color: transparent;
+    background-image: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Header seamless with the window, like Files: no bottom line.
+   GTK 4.22 parser has no :has(), so headerbar is unscoped. */
+headerbar,
+gleventtoolbar {
+    background-color: var(--view-bg-color);
+    background-image: none;
+    box-shadow: inset 0 -1px transparent, inset 1px 0 transparent, inset -1px 0 transparent;
+    border: none;
+}
+
+headerbar:backdrop,
+gleventtoolbar:backdrop {
+    background-color: var(--view-bg-color);
+}
+
+/* Search bar: view background, no bottom line (entry keeps its border). */
+flap searchbar > revealer > box {
+    background-color: var(--view-bg-color);
+    background-image: none;
+    box-shadow: none;
+    border: none;
+}
+
+flap searchbar entry,
+flap searchbar menubutton > button {
+    /* Light grey on light theme, dark grey on dark, via fg tint. */
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+    background-image: none;
+}
+/* END Bogdanov Logs seamless */
+```
+
+Verify on the host first (same block in `~/.config/gtk-4.0/gtk.css`): reopen Logs and confirm no vertical or horizontal divider lines, a seamless header, a borderless search strip with a visible grey field — in both light and dark. To roll back, remove the marked block and reopen Logs. Shipped in `overlay/etc/skel/.config/gtk-4.0/gtk.css`.
