@@ -10,8 +10,8 @@ The base is Ubuntu Desktop 26.04.1 LTS with GNOME and the stock Ubuntu Desktop i
 
 ## 3. Repository
 
-- `install.sh` applies project changes to a clean Ubuntu Desktop system.
-- `build-iso.sh` builds locally from the official ISO and shares the installer script's logic.
+- `install.sh` applies project changes to a mounted Ubuntu Desktop root (`--root <path>`) or to the running system (`--root / --live`). Run standalone without an `overlay/` sibling, it is the online installer: it downloads the pinned source tarball with python3 stdlib only, verifies SHA-256, and applies `--live`; it fails closed while no pin is configured. See §9.
+- `npm run build` is the single build entry point; it builds locally from the official ISO and reuses `install.sh`'s logic. There is no separate shell build wrapper.
 - `overlay/` holds project configuration, themes, and add-ons. `assets/` holds shared artwork.
 - `extensions/` holds the BOSS GNOME Shell extension.
 - `tests/` holds minimal integration smoke tests. Keep their dependencies out of the product ISO.
@@ -66,7 +66,7 @@ Windows compatibility is required for MVP. For ordinary applications use ready-m
 
 | Format | Launch method |
 | --- | --- |
-| EXE | Double-click with Wine or Proton |
+| EXE | Double-click with Wine (Proton deferred until after MVP) |
 | MSI | Double-click with Wine MSI Installer |
 | BAT/CMD | Explicit Run action using Wine CMD |
 | SH | Stock Linux shell |
@@ -94,15 +94,19 @@ Use the stock Ubuntu Desktop terminal and provide menu and terminal entry points
 
 Unsupported Windows APIs are outside scope.
 
+Shipped DOS-style wrappers in `/usr/local/bin` additionally cover `dir`, `cls`, `copy`, `move`, `ren`, `md`, `rd`, `del`/`erase` (exact `rm` semantics), `findstr`, `where`, `ver`, `path`, `tasklist`, `netstat`/`route`/`arp` (mapped to `ss`/`ip route`/`ip neigh`), and `tracert` (mapped to `tracepath`), plus GUI-marker aliases `calc`/`edit`. Console aliases print a once-per-terminal-session notice recommending the native command (`boss-alias-notice`, TTY only); GUI-marker aliases launch detached without a terminal. `type` remains the bash builtin.
+
 ## 9. Installer
 
 Use the stock Ubuntu Desktop installer (Bootstrap / Subiquity). Align its name, logo, and visual style with the desktop through supported configuration. Preserve the stock installation flow and apply Bogdanov Default automatically after installation.
+
+The online/script path is a supported secondary path, not part of the MVP acceptance gate: on a stock Ubuntu Desktop 26.04 (amd64) system, download `install.sh` from the release tag with python3 (the stock profile ships no curl), inspect it, and run it with sudo. It verifies the profile, downloads the pinned source tarball, checks SHA-256 fail-closed, and applies `--live`; rerunning refreshes managed components while preserving user settings. Until the first published release sets the pin, this path refuses to run by design and documentation must say so.
 
 ## 10. Build and verification
 
 Build locally from the official Ubuntu Desktop LTS ISO and verify the result in QEMU/KVM. Provide build, manual installation, and automatic installation commands. Keep VM state separate from the source ISO and match saved state to the build being tested.
 
-Before MVP, smoke-test the project's integration by checking that EXE and MSI files are passed to Wine. A backend invocation check meets that requirement. Broader coverage of the installer, interface, commands, updates, and apps comes after MVP. Keep test tools and fixtures out of the ISO and use existing tooling without a custom framework or CI/CD.
+Before MVP, smoke-test the project's integration by checking that EXE and MSI files are passed to Wine. A backend invocation check meets that requirement. Broader coverage of the installer, interface, commands, updates, and apps comes after MVP. Keep test tools and fixtures out of the ISO and use existing tooling without a custom framework or general CI/CD (the narrow tag-only release automation in ADR-070/071 is excepted). The enhanced-secureboot ISO variant remains stock Ubuntu without Bogdanov additions; Wine integration targets the standard installation and Live session.
 
 Use visual acceptance in a VM. Defer USB work until the VM result is accepted. [USB safety requirements](PLAN.md#usb-modes-and-target-validation)
 
@@ -112,7 +116,7 @@ Changes to Ubuntu internals and the file system, custom system apps, a settings 
 
 ## 12. Acceptance criteria
 
-Verify an installable ISO in a VM. Confirm that the design is applied, the interface is familiar to Windows users, compatible EXE and MSI files launch on double-click, CMD, Bash, key commands, and shortcuts work, and Ubuntu runs and updates normally. PS1 execution is user-managed and excluded from MVP acceptance. Pass the mandatory smoke checks and remaining manual acceptance checks. Keep upstream intact and project-owned code small. A stock solution can replace a costly nonessential change when its limitation is documented. Mandatory scenarios still apply.
+Verify an installable ISO in a VM. Confirm that the design is applied, the interface is familiar to Windows users, compatible EXE and MSI files launch on double-click, CMD, Bash, key commands, and shortcuts work, and Ubuntu runs and updates normally. PS1 execution is user-managed and excluded from MVP acceptance. Pass the mandatory smoke checks and remaining manual acceptance checks. The online/script path (§9) is not an MVP gate; it is verified at first publication (pin present, clean-profile entry smoke). Keep upstream intact and project-owned code small. A stock solution can replace a costly nonessential change when its limitation is documented. Mandatory scenarios still apply.
 
 ## 13. After MVP
 
