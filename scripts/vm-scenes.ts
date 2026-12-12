@@ -128,12 +128,23 @@ async function installedScenes(): Promise<void> {
 
 async function liveCheck(): Promise<void> {
   await launch('manual', { withIso: true, fresh: true });
-  await sleep(75_000);
+  // GRUB countdown (30s) + kernel/casper boot + session start:
+  // 75s lands mid-boot ("Display output is not active"), so wait
+  // longer and verify the live user on tty3 (BOSS, empty password)
+  // instead of relying on a GUI terminal opening.
+  await sleep(140_000);
   const dir = profileDirectory('manual');
   const qmp = await Qmp.connect(path.join(dir, 'qmp.sock'));
   try {
     await qmp.screenshot(path.join(outDir, 'live-desktop.png'));
-    await terminalType(qmp, 'whoami; id -un');
+    await qmp.key('ctrl-alt-f3');
+    await sleep(2500);
+    await qmp.type('BOSS\n');
+    await sleep(1500);
+    await qmp.type('\n');
+    await sleep(2500);
+    await qmp.type('whoami; id -un; echo USER=$USER\n');
+    await sleep(2500);
     await qmp.screenshot(path.join(outDir, 'live-whoami.png'));
   } finally {
     try { await qmp.command('quit'); } catch { /* already gone */ }
