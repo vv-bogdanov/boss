@@ -13,9 +13,10 @@ pre-release work) and [PLAN.md](PLAN.md) (decisions/history).
   are protected by the `Protect release tags` ruleset (no deletion,
   no force-push) — see Rollback.
 - The version lives in `package.json`, is mirrored in
-  `overlay/usr/share/bogdanov-os/release.txt` and as
-  `RELEASE_VERSION` in `install.sh`. `npm run check` enforces
-  consistency and fails the build on drift.
+  `overlay/usr/share/bogdanov-os/release.txt`, as
+  `RELEASE_VERSION` in `install.sh`, and in `package-lock.json`;
+  the ISO filename/volume id derive from it. `npm run check`
+  enforces consistency and fails the build on drift.
 
 ## Pre-release gates (before tagging)
 

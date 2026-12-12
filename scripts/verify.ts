@@ -7,7 +7,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { at, exists, parseKeyValues, pngDims, readJson, run, sha256 } from './common.ts';
-import { builtIso, sourceIso, type BuildManifest } from './iso.ts';
+import { builtIso, isoVolid, sourceIso, type BuildManifest } from './iso.ts';
 
 const isoPath = process.argv[2] ? path.resolve(process.argv[2]) : builtIso;
 const tmp = at('work', 'verify-tmp');
@@ -55,7 +55,7 @@ try {
     check(`El Torito ${label} platforms`, boots.length === 2 && report.includes('BIOS') && report.includes('UEFI'), `${boots.length} images`);
     if (label === 'built') {
       const pvd = await run('xorriso', ['-indev', file, '-pvd_info'], { capture: true });
-      check('built volume id', /Volume Id\s*: BOGDANOV_OS_26_04_BOSS_1/.test(pvd));
+      check('built volume id', new RegExp(`Volume Id\\s*: ${isoVolid}`).test(pvd));
     }
   }
 

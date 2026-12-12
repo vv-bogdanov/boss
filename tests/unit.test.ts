@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { at, config, parseArgs, parseKeyValues, pngDims } from '../scripts/common.ts';
+import { at, config, parseArgs, parseKeyValues, pngDims, releaseVersion } from '../scripts/common.ts';
 import { keyFor } from '../scripts/qmp.ts';
 import { profileDirectory, qemuArguments, sameImage } from '../scripts/vm.ts';
+
+test('releaseVersion matches package.json', () => {
+  const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { version: string };
+  assert.equal(releaseVersion, pkg.version);
+});
 
 test('parseArgs: boolean flags and valued options', () => {
   assert.deepEqual(parseArgs(['--fresh', '--headless']), { _: [], fresh: true, headless: true });

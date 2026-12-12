@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, readJson, run, sha256, type CliOptions } from './common.ts';
+import { at, config, exists, json, readJson, releaseVersion, run, sha256, type CliOptions } from './common.ts';
 import { customize, type RootsStamp } from './builder.ts';
 
 export interface BuildManifest {
@@ -20,7 +20,8 @@ export interface BuildManifest {
 }
 
 export const sourceIso = at('original', config.iso.filename);
-export const builtIso = at('output', 'bogdanov-os-26.04.1-boss.1-amd64.iso');
+export const isoVolid = `BOGDANOV_OS_${releaseVersion.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+export const builtIso = at('output', `bogdanov-os-${releaseVersion}-amd64.iso`);
 
 export async function download(url: string, file: string, expected?: string): Promise<string> {
   await mkdir(path.dirname(file), { recursive: true });
@@ -135,7 +136,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   await mkdir(at('output'), { recursive: true });
   await mkdir(at('work'), { recursive: true });
   const marker = at('work', 'boss.json');
-  await json(marker, { name: 'Bogdanov OS 26.04.1-boss.1', source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'WineHQ Stable (new WoW64), EXE/MSI associations, COOKBOOK UI (CSS/dconf/extensions/BOSS/icons/cursors/wallpapers), BOSS system name and GRUB', roots: await readJson(path.join(customized, 'sources.json')) });
+  await json(marker, { name: `Bogdanov OS ${releaseVersion}`, source: config.iso.filename, sourceSha256: config.iso.sha256, changes: 'WineHQ Stable (new WoW64), EXE/MSI associations, COOKBOOK UI (CSS/dconf/extensions/BOSS/icons/cursors/wallpapers), BOSS system name and GRUB', roots: await readJson(path.join(customized, 'sources.json')) });
   const temporary = `${builtIso}.part`;
   await rm(temporary, { force: true });
   const mappings = [[path.join(customized, 'casper'), '/casper'], [path.join(customized, 'grub'), '/boot/grub'], [path.join(customized, 'disk-info'), '/.disk/info'], [marker, '/bogdanov-boss.json']];
@@ -185,7 +186,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
   phase('md5sum refresh');
   mappings.push([checksumFile, '/md5sum.txt']);
   // xorriso's native replay preserves the source's BIOS/UEFI boot equipment.
-  await run('xorriso', ['-indev', sourceIso, '-outdev', temporary, '-boot_image', 'any', 'replay', '-compliance', 'iso_9660_level=3', '-volid', 'BOGDANOV_OS_26_04_BOSS_1', '-rm_r', '/casper', '--', ...mappings.flatMap(([file, dest]) => ['-map', file, dest]), '-commit', '-end']);
+  await run('xorriso', ['-indev', sourceIso, '-outdev', temporary, '-boot_image', 'any', 'replay', '-compliance', 'iso_9660_level=3', '-volid', isoVolid, '-rm_r', '/casper', '--', ...mappings.flatMap(([file, dest]) => ['-map', file, dest]), '-commit', '-end']);
   phase('xorriso write');
   const digest = await sha256(temporary);
   await rename(temporary, builtIso);
@@ -203,7 +204,7 @@ async function buildLocked(options: Partial<CliOptions>): Promise<string> {
     gitCommit = (await run('git', ['rev-parse', 'HEAD'], { capture: true })).trim();
     gitDirty = (await run('git', ['status', '--porcelain'], { capture: true })).trim().length > 0;
   } catch { /* provenance is best-effort outside a git checkout */ }
-  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, gitCommit, gitDirty, rootsSha256: Object.fromEntries(Object.entries(rootsStamp.roots ?? {}).map(([name, meta]) => [name, meta.sha256])), scope: 'Bogdanov OS 26.04.1-boss.1 (BOSS): Ubuntu Desktop 26.04.1 LTS + WineHQ + assembled COOKBOOK UI; pre-release acceptance pending' });
+  await json(at('output', 'build.json'), { iso: path.basename(builtIso), sha256: digest, source: config.iso.filename, sourceSha256: config.iso.sha256, createdAt: new Date().toISOString(), size: (await stat(builtIso)).size, gitCommit, gitDirty, rootsSha256: Object.fromEntries(Object.entries(rootsStamp.roots ?? {}).map(([name, meta]) => [name, meta.sha256])), scope: `Bogdanov OS ${releaseVersion} (BOSS): Ubuntu Desktop 26.04.1 LTS + WineHQ + assembled COOKBOOK UI; pre-release acceptance pending` });
   phase('sha256+report');
   const builtStat = await stat(builtIso);
   await writeFile(isoStampFile, JSON.stringify({ key: isoKey, sha256: digest, size: builtStat.size, mtimeMs: builtStat.mtimeMs }));

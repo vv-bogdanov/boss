@@ -39,6 +39,7 @@ export interface RunOptions extends Omit<SpawnOptions, 'stdio' | 'cwd'> {
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const config = JSON.parse(await readFile(path.join(root, 'config.json'), 'utf8')) as Config;
+export const releaseVersion = (JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { version: string }).version;
 export const at = (...parts: string[]): string => path.join(root, ...parts);
 export const exists = async (file: string): Promise<boolean> => access(file).then(() => true, () => false);
 export async function readJson<T = unknown>(file: string): Promise<T> {

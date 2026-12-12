@@ -80,6 +80,8 @@ export async function runChecks(): Promise<void> {
     if (!docsStat.isSymbolicLink() || await readlink(at('docs/install.sh')) !== '../install.sh') throw new Error('docs/install.sh must be a symlink to ../install.sh (single-source online entry point).');
     const releaseTxt = await readFile(at('overlay/usr/share/bogdanov-os/release.txt'), 'utf8');
     if (!releaseTxt.includes(pkg.version)) throw new Error(`overlay release.txt does not mention ${pkg.version}.`);
+    const lock = JSON.parse(await readFile(at('package-lock.json'), 'utf8')) as { version?: string };
+    if (lock.version !== pkg.version) throw new Error(`package-lock.json version does not match package.json (${pkg.version}).`);
   });
 
   await step('desktop entries', async () => {
