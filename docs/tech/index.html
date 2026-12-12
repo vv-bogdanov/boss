@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical details — Bogdanov OS Suite (BOSS)</title>
+<meta name="description" content="Technical details for Bogdanov OS Suite (BOSS): Ubuntu 26.04 baseline requirements, build facts, Wine compatibility matrix, deployment notes for schools and organizations, and known limitations.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2563eb">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220">
+<link rel="canonical" href="https://bogdanov.space/tech/">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="shortcut icon" type="image/svg+xml" href="../favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bogdanov OS Suite">
+<meta property="og:title" content="Technical details — Bogdanov OS Suite (BOSS)">
+<meta property="og:description" content="Requirements, build facts, compatibility matrix and deployment notes for Bogdanov OS Suite (BOSS).">
+<meta property="og:url" content="https://bogdanov.space/tech/">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f8fc; --panel: #ffffff; --text: #14213d; --muted: #46536b;
+    --border: #d7dfef; --accent: #2563eb; --accent-soft: #e3ecff;
+    --shadow: 0 18px 45px rgba(20, 33, 61, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --panel: #131d33; --text: #eef2fa; --muted: #aab7cf;
+      --border: #26344f; --accent-soft: #1c2c52;
+      --shadow: 0 18px 45px rgba(0, 0, 0, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    margin: 0; color: var(--text); line-height: 1.6;
+    background: linear-gradient(180deg, var(--accent-soft), var(--bg) 34rem);
+  }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2rem); }
+  header.top {
+    position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-in { display: flex; align-items: center; justify-content: space-between; gap: .8rem 1rem; padding-top: .7rem; padding-bottom: .7rem; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 750; color: var(--text); text-decoration: none; font-size: 1.05rem; }
+  .brand img { width: 30px; height: 30px; }
+  nav.main { display: flex; gap: 1.05rem; flex-wrap: wrap; align-items: center; }
+  nav.main a { color: var(--muted); text-decoration: none; font-weight: 600; }
+  nav.main a:hover { color: var(--text); }
+  .page-head { padding: clamp(2rem, 6vw, 3.5rem) 0 1rem; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 .8rem; letter-spacing: -.02em; }
+  .lede { color: var(--muted); font-size: clamp(1.02rem, 2.4vw, 1.2rem); margin: 0; max-width: 46rem; }
+  section { padding: 1.6rem 0; }
+  section[id] { scroll-margin-top: 120px; }
+  h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.15; margin: 0 0 .6rem; }
+  h3 { margin: 1.2rem 0 .4rem; }
+  .section-lede { color: var(--muted); max-width: 46rem; margin: 0 0 1.4rem; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: clamp(1.2rem, 3vw, 2rem); }
+  .panel ul, .panel ol { padding-left: 1.3rem; }
+  .panel li { margin: .35rem 0; }
+  .panel :first-child { margin-top: 0; }
+  .panel :last-child { margin-bottom: 0; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; }
+  caption { text-align: left; font-weight: 700; padding: .8rem 1rem .2rem; }
+  th, td { text-align: left; padding: .65rem 1rem; border-top: 1px solid var(--border); vertical-align: top; }
+  thead th { border-top: 0; background: var(--accent-soft); }
+  td:first-child { font-weight: 650; white-space: nowrap; }
+  footer { border-top: 1px solid var(--border); padding: 2rem 0 2.6rem; margin-top: 1rem; }
+  footer p { max-width: 62rem; color: var(--muted); font-size: .92rem; margin: .4rem 0; }
+  @media (max-width: 640px) {
+    section[id] { scroll-margin-top: 155px; }
+    .table-scroll { overflow: visible; border: 0; background: transparent; }
+    table { min-width: 0; display: block; }
+    caption { display: block; width: 100%; padding: 0 0 .7rem; }
+    thead { display: none; }
+    tbody, tr, td { display: block; }
+    tr {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: .8rem 1rem; margin-bottom: .8rem;
+    }
+    td { border-top: 0; padding: .25rem 0; }
+    td:first-child { white-space: normal; font-size: 1.05rem; padding-bottom: .45rem; }
+    .req-table td:nth-child(2)::before,
+    .comp-table td:nth-child(2)::before,
+    .comp-table td:nth-child(3)::before,
+    .spec-table td:nth-child(2)::before {
+      display: block; font-size: .74rem; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: .15rem;
+    }
+    .req-table td:nth-child(2)::before { content: "Requirement"; }
+    .comp-table td:nth-child(2)::before { content: "How it runs"; }
+    .comp-table td:nth-child(3)::before { content: "Status"; }
+    .spec-table td:nth-child(2)::before { content: "Detail"; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="../"><img src="../favicon.svg" alt="" width="30" height="30"> Bogdanov OS Suite</a>
+    <nav class="main" aria-label="Main">
+      <a href="../">Home</a>
+      <a href="#requirements">Requirements</a>
+      <a href="#compatibility">Compatibility</a>
+      <a href="#specs">Specifications</a>
+      <a href="#admins">Deployment</a>
+      <a href="https://github.com/vv-bogdanov/boss">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page-head">
+    <h1>Technical details</h1>
+    <p class="lede">Build facts, compatibility status and deployment notes for Bogdanov OS Suite (BOSS) — the page behind the <a href="../">landing page</a>.</p>
+  </div>
+
+  <section id="requirements" aria-labelledby="requirements-title">
+    <h2 id="requirements-title">System requirements &amp; install safety</h2>
+    <p class="section-lede">Bogdanov OS Suite builds on Ubuntu Desktop 26.04 LTS, so it starts from Canonical's baseline for that release. Project-specific hardware acceptance is part of ongoing testing — treat the table as the Ubuntu baseline, not a guarantee for every PC.</p>
+    <div class="table-scroll">
+      <table class="req-table">
+        <caption>Minimum baseline (Ubuntu Desktop 26.04 LTS)</caption>
+        <thead><tr><th scope="col">Component</th><th scope="col">Requirement</th></tr></thead>
+        <tbody>
+          <tr><td>Architecture</td><td>64-bit Intel/AMD PC or laptop (amd64)</td></tr>
+          <tr><td>Processor</td><td>2 GHz dual-core or better</td></tr>
+          <tr><td>Memory</td><td>6 GB RAM for a comfortable experience (Ubuntu can install on less, but Canonical recommends a lighter flavour there)</td></tr>
+          <tr><td>Storage</td><td>25 GB free space; a USB stick of at least 16 GB for the installer (current ISO builds are about 11 GB)</td></tr>
+          <tr><td>Installation media</td><td>USB port (or DVD) for the ISO; internet is helpful for updates, not required for the initial ISO install</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel" style="margin-top:1rem">
+      <h3>Before you install</h3>
+      <ul>
+        <li><strong>Back up your files first.</strong> Installing to disk can repartition drives; the stock Ubuntu installer will show its plan before anything is written — read it.</li>
+        <li><strong>Try before you commit.</strong> Booting the USB media starts a live session that does not change your disk; the installer's <code>Try or Install BOSS</code> entry is your test drive.</li>
+        <li><strong>Verify the download.</strong> Check the ISO (or release tarball) against its published SHA-256 before writing it to USB.</li>
+        <li><strong>Secure Boot / UEFI:</strong> media behaviour follows stock Ubuntu, including its separate enhanced-secureboot variant, which stays plain Ubuntu without Bogdanov OS Suite additions. Full Secure Boot acceptance of the BOSS install path is still in testing — if your machine enforces Secure Boot, test on one PC first.</li>
+        <li><strong>Dual boot and clocks:</strong> keep your Windows recovery options handy, and expect the usual dual-boot clock quirk with Linux/Windows — it is fixable in Settings after install.</li>
+      </ul>
+      <p>Sources: <a href="https://ubuntu.com/download/desktop">Ubuntu Desktop requirements (Canonical)</a> · <a href="https://documentation.ubuntu.com/release-notes/26.04/">Ubuntu 26.04 release notes</a>.</p>
+    </div>
+  </section>
+
+  <section id="compatibility" aria-labelledby="compatibility-title">
+    <h2 id="compatibility-title">Compatibility matrix</h2>
+    <p class="section-lede">What runs, and how — without promises for every Windows program ever written.</p>
+    <div class="table-scroll">
+      <table class="comp-table">
+        <caption>Application and file compatibility</caption>
+        <thead><tr><th scope="col">You have</th><th scope="col">How it runs</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td>Office documents (.docx/.xlsx/.pptx)</td><td>LibreOffice Writer/Calc/Impress from the stock Ubuntu profile</td><td>Included free; complex formatting may need a quick check per document</td></tr>
+          <tr><td>Windows apps (.exe/.msi)</td><td>WineHQ Stable (new WoW64) — double-click to launch</td><td>Compatible ordinary 32/64-bit apps; the Wine handoff is covered by automated smoke tests, broader app trials are ongoing</td></tr>
+          <tr><td>Windows scripts (.bat/.cmd)</td><td>Explicit <strong>Run</strong> action in Wine CMD</td><td>By design — scripts never execute by accident</td></tr>
+          <tr><td>Linux apps</td><td>Ubuntu Software app centre and stock Ubuntu packages</td><td>Standard Ubuntu mechanisms and updates</td></tr>
+          <tr><td>Web apps</td><td>Your browser</td><td>Works as on any modern desktop</td></tr>
+          <tr><td>PowerShell (.ps1)</td><td>Not bundled — install <code>pwsh</code> yourself if needed</td><td>Optional, user-managed by design</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="specs" aria-labelledby="specs-title">
+    <h2 id="specs-title">Build specifications</h2>
+    <div class="table-scroll">
+      <table class="spec-table">
+        <caption>Bogdanov OS Suite (BOSS) — current build facts</caption>
+        <thead><tr><th scope="col">Item</th><th scope="col">Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Full name / codename</td><td>Bogdanov OS Suite / BOSS; version <code>26.04.1-boss.1</code></td></tr>
+          <tr><td>Base</td><td>Official Ubuntu Desktop 26.04.1 LTS (amd64), stock kernel, installer and update channels; GNOME 50 session</td></tr>
+          <tr><td>Compatibility layer</td><td>WineHQ Stable 11.0.0.0~resolute-1 (amd64, new WoW64) — desktop handler forwards to <code>wine start /unix</code>; handoff contract covered by automated smoke tests</td></tr>
+          <tr><td>Shell extensions (pinned)</td><td>ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31 (EGO tags, SHA-256 verified) + project BOSS extension</td></tr>
+          <tr><td>ISO</td><td>About 11 GB in current builds (stock layers retained); dual-boot/live via stock Ubuntu installer (Bootstrap/Subiquity)</td></tr>
+          <tr><td>Development VM</td><td>4 vCPU, 8 GiB RAM, 64 GiB disk, 1280×800 — the configuration used for project VM checks, not a minimum requirement</td></tr>
+          <tr><td>Build</td><td><code>npm run build</code> from the pinned official ISO; reproducible source tarball (verified identical SHA-256 across rebuilds)</td></tr>
+          <tr><td>Release integrity</td><td>SHA-256 checksums today; GPG-signed releases planned after pre-release testing</td></tr>
+          <tr><td>Design docs</td><td><a href="https://github.com/vv-bogdanov/boss/blob/main/SPEC.md">SPEC</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/ADR.md">ADR</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/PLAN.md">PLAN</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/config.json">pinned config</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="admins" aria-labelledby="admins-title">
+    <h2 id="admins-title">Deployment notes for schools and organizations</h2>
+    <p class="section-lede">Bogdanov OS Suite is an open-source project on a stock Ubuntu base — standard Ubuntu tooling applies — but it is not a certified procurement product and not a fleet-management platform. Evaluate with a pilot before any rollout.</p>
+    <div class="panel">
+      <h3>A pilot path</h3>
+      <ol>
+        <li><strong>Test on one PC from USB.</strong> Use the live session to check hardware, peripherals (printer/scanner) and your most-used apps.</li>
+        <li><strong>Inventory your apps.</strong> Sort them into: native Linux, web apps, Windows apps that run under Wine, and apps needing a cross-platform alternative (LibreOffice covers typical office documents).</li>
+        <li><strong>Pilot the alternatives first.</strong> Put the replacement apps on the current Windows machines of a pilot group of about five users while the old apps stay installed; fix the friction before anyone changes OS.</li>
+        <li><strong>Pilot the OS on a few machines</strong> (dual-boot is your rollback), with the people from step 3. Only then schedule the rest.</li>
+        <li><strong>Roll out with imaging</strong> once the pilot PC is exactly right — generic image tools (e.g. Clonezilla/Rescuezilla) are the current route; a BOSS-specific imaging pass is still pending, so image one machine and test it before imaging a fleet.</li>
+      </ol>
+      <h3>Deployment notes</h3>
+      <ul>
+        <li>Current ISO builds are about 11 GB because stock Ubuntu layers are retained next to the Bogdanov OS layers — plan bandwidth or use a local/offline copy with checksum verification.</li>
+        <li>Directory services, printing and updates use standard Ubuntu mechanisms (SSSD/AD-LDAP joining, CUPS printing, Ubuntu repositories); BOSS-specific acceptance for AD environments is not verified yet — test in your pilot.</li>
+        <li>There is no fleet-management or classroom-control tooling in the MVP, and no education app bundle beyond the stock Ubuntu profile; additional apps come from the Ubuntu Software centre.</li>
+        <li>Digital-signature tools, line-of-business Windows apps and industry-specific software are individual compatibility tests for your pilot — we claim only what we can verify.</li>
+      </ul>
+      <h3>Support and security</h3>
+      <ul>
+        <li>Support is community-based via GitHub issues (text reports welcome); there is no SLA.</li>
+        <li>Security reports: <a href="https://github.com/vv-bogdanov/boss/blob/main/SECURITY.md">SECURITY.md</a> (private vulnerability reporting). Release integrity today is SHA-256 checksums; signed releases are planned.</li>
+        <li>Licenses: project code MIT, component licenses inventoried in <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>.</li>
+      </ul>
+      <h3>Known limitations</h3>
+      <ul>
+        <li>Installer artwork and the App Center sidebar stay stock Ubuntu.</li>
+        <li>PowerShell is not bundled — install <code>pwsh</code> yourself if you need it.</li>
+        <li>The ISO is currently about 11 GB (it retains stock Ubuntu layers next to the Bogdanov OS layers); an ISO size decision is tracked before first publication.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Microsoft and Windows are trademarks of the Microsoft group of companies. Ubuntu is a trademark of Canonical Ltd. Bogdanov OS Suite is an independent project and is not affiliated with, endorsed by, or sponsored by Microsoft or Canonical; the Windows name is used only to describe compatibility and familiar workflows.</p>
+    <p><a href="../">Back to the Bogdanov OS Suite homepage</a></p>
+  </div>
+</footer>
+</body>
+</html>
