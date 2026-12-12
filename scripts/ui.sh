@@ -435,4 +435,4 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'run-dialog\tBOS Super+R/Alt+F2 Windows-style dialog + /usr/local/bin wrappers (taskmgr/cmd/cmd.exe/explorer/notepad/regedit/control/diskmgmt.msc/appwiz.cpl/tracert/ipconfig)\n'
   printf 'pins\tdock Firefox/Files/Ptyxis/Writer/AppCenter/Calculator; Start 12 per research/topapps/pinned-apps.md; Help unpinned\n'
 } > "$target/usr/share/bogdanov-os/ui.txt"
-echo "Bogdanov UI defaults applied in $target."
+echo "BOSS UI defaults applied in $target."

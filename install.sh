@@ -82,7 +82,7 @@ with tarfile.open(sys.argv[1]) as archive:
     archive.extractall(sys.argv[2], filter='data')
 PY
   bash "$work/src/install.sh" --root / --live
-  echo "Bogdanov OS ${RELEASE_VERSION} installed. Log out and back in for the desktop changes to take effect."
+  echo "BOSS ${RELEASE_VERSION} installed. Log out and back in for the desktop changes to take effect."
   exit 0
 fi
 
@@ -198,7 +198,7 @@ echo "[timing] ui.sh: $(( $(date +%s) - phase_t0 ))s"
 chroot "$target" update-desktop-database /usr/share/applications
 chroot "$target" dpkg-query -W winehq-stable wine-stable gnome-shell-extension-manager resources baobab > "$target/usr/share/bogdanov-os/packages.txt"
 if [[ $live == 1 ]]; then
-  echo "Bogdanov OS applied to this system; user profiles preserved. Log out and back in (or restart GNOME Shell) for the extensions to take effect."
+  echo "BOSS applied to this system; user profiles preserved. Log out and back in (or restart GNOME Shell) for the extensions to take effect."
 else
-  echo "Bogdanov OS PoC installed in $target; user profiles preserved."
+  echo "BOSS installed in $target; user profiles preserved."
 fi
