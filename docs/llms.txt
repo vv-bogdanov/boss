@@ -1,6 +1,6 @@
-# Bogdanov OS (BOSS)
+# Bogdanov OS Suite (BOSS)
 
-> Free and open-source operating system based on Ubuntu Desktop 26.04 LTS with GNOME, for Windows users. It adds a familiar Windows-style interface (Start menu, taskbar, shortcuts, icons) and Windows application/executable integration via WineHQ Stable. Project code is MIT-licensed; no telemetry, account registration is optional.
+> Bogdanov OS Suite (short name BOSS) is a free and open-source operating system based on Ubuntu Desktop 26.04 LTS with GNOME, for Windows users. It adds a familiar Windows-style interface (Start menu, taskbar, shortcuts, icons) and Windows application/executable integration via WineHQ Stable. Project code is MIT-licensed; no telemetry, account registration is optional. Status: pre-release — the first public ISO has not been published yet. Baseline requirements follow Ubuntu Desktop 26.04 LTS: 64-bit PC, 2 GHz dual-core CPU or better, 6 GB RAM, 25 GB free storage.
 
 ## Key facts
 
@@ -25,6 +25,7 @@
 ## Links
 
 - Homepage: https://bogdanov.space/
+- Homepage (Russian): https://bogdanov.space/ru/
 - Source code: https://github.com/vv-bogdanov/boss
 - Releases (ISO): https://github.com/vv-bogdanov/boss/releases
 - License (project code): https://github.com/vv-bogdanov/boss/blob/main/LICENSE
