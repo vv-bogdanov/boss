@@ -30,6 +30,11 @@ def _shell_text(text):
     return GLib.dgettext("gnome-shell", text)
 
 
+def _gtk_open_text():
+    """Translated 'Open' without the Gtk mnemonic underscore."""
+    return GLib.dgettext("gtk40", "_Open").replace("_", "")
+
+
 def history_path():
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
     return os.path.join(data_home, "boss", "run-history")
@@ -147,10 +152,9 @@ class RunDialog(Adw.ApplicationWindow):
                          margin_top=18, margin_bottom=2, margin_start=18, margin_end=18)
         header.pack_start(Gtk.Image(icon_name="com.devolutions.remotedesktopmanager", pixel_size=24, margin_start=11))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        open_label = Gtk.Label(label=GLib.dgettext("gtk40", "_Open"), valign=Gtk.Align.CENTER, use_mnemonic=True)
+        open_label = Gtk.Label(label=_gtk_open_text() + ":", valign=Gtk.Align.CENTER)
         row.append(open_label)
         self._entry = Gtk.Entry(hexpand=True, valign=Gtk.Align.CENTER)
-        open_label.set_mnemonic_widget(self._entry)
         self._entry.connect("activate", lambda _entry: self._run())
         self._entry.connect("notify::text", self._on_entry_text)
         entry_keys = Gtk.EventControllerKey()
@@ -190,8 +194,7 @@ class RunDialog(Adw.ApplicationWindow):
         ok.connect("clicked", lambda _button: self._run())
         cancel = Gtk.Button(label=GLib.dgettext("gtk40", "_Cancel").replace("_", ""))
         cancel.connect("clicked", lambda _button: self.close())
-        browse = Gtk.Button(icon_name="folder-open-symbolic")
-        browse.set_tooltip_text(GLib.dgettext("gtk40", "_Open").replace("_", ""))
+        browse = Gtk.Button(label=_gtk_open_text() + "…")
         browse.connect("clicked", lambda _button: self._browse())
         size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         for button in (ok, cancel, browse):
@@ -270,7 +273,7 @@ class RunDialog(Adw.ApplicationWindow):
 
     def _browse(self):
         chooser = Gtk.FileChooserNative(
-            title=GLib.dgettext("gtk40", "_Open").replace("_", ""),
+            title=_gtk_open_text(),
             action=Gtk.FileChooserAction.OPEN,
             accept_label=GLib.dgettext("gtk40", "_Open"),
             cancel_label=GLib.dgettext("gtk40", "_Cancel"),
