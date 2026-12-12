@@ -851,12 +851,13 @@ baobablocationlist listbox {
 }
 
 /* Selected chart pill uses theme surfaces/foregrounds in both window states.
-   No radius is set here: the standard Yaru button radius is inherited. */
+   Pill radius 999px matches .quick-toggle in the Yaru shell theme. */
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked,
 overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitcher button.toggle:checked:backdrop {
     color: var(--view-fg-color);
     background-color: color-mix(in srgb, var(--view-fg-color) 18%, var(--view-bg-color));
     background-image: none;
+    border-radius: 999px;
     border-color: var(--border-color);
     box-shadow: none;
 }
@@ -868,6 +869,7 @@ overlay-split-view .content-pane toolbarview > .bottom-bar actionbar viewswitche
     color: var(--view-fg-color);
     background-color: color-mix(in srgb, var(--view-fg-color) 18%, var(--view-bg-color));
     background-image: none;
+    border-radius: 999px;
 }
 
 baobabpathbar,
