@@ -145,6 +145,33 @@
   th, td { text-align: left; padding: .65rem 1rem; border-top: 1px solid var(--border); vertical-align: top; }
   thead th { border-top: 0; background: var(--accent-soft); }
   td:first-child { font-weight: 650; white-space: nowrap; }
+  h1 .slogan { display: block; font-size: .52em; line-height: 1.2; font-weight: 650; color: var(--muted); letter-spacing: 0; margin-top: .35em; }
+  section[id] { scroll-margin-top: 120px; }
+  @media (max-width: 640px) {
+    section[id] { scroll-margin-top: 155px; }
+    .table-scroll { overflow: visible; border: 0; background: transparent; }
+    table { min-width: 0; display: block; }
+    caption { display: block; width: 100%; padding: 0 0 .7rem; }
+    thead { display: none; }
+    tbody, tr, td { display: block; }
+    tr {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: .8rem 1rem; margin-bottom: .8rem;
+    }
+    td { border-top: 0; padding: .25rem 0; }
+    td:first-child { white-space: normal; font-size: 1.05rem; padding-bottom: .45rem; }
+    .req-table td:nth-child(2)::before,
+    .comp-table td:nth-child(2)::before,
+    .comp-table td:nth-child(3)::before,
+    .spec-table td:nth-child(2)::before {
+      display: block; font-size: .74rem; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: .15rem;
+    }
+    .req-table td:nth-child(2)::before { content: "Требование"; }
+    .comp-table td:nth-child(2)::before { content: "Как запускается"; }
+    .comp-table td:nth-child(3)::before { content: "Статус"; }
+    .spec-table td:nth-child(2)::before { content: "Значение"; }
+  }
   details { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1.2rem; margin: 0 0 .7rem; }
   details summary { font-weight: 700; cursor: pointer; }
   details p { color: var(--muted); margin: .6rem 0 0; }
@@ -185,7 +212,7 @@
   <div class="hero">
     <div>
       <p class="eyebrow">Бесплатно · Открытый код · База Ubuntu 26.04 LTS</p>
-      <h1>Привычки Windows.<br>Свобода Linux.<br>Без переобучения.</h1>
+      <h1>Bogdanov OS Suite<span class="slogan">Привычки Windows — свобода Linux без переобучения</span></h1>
       <p class="lede">Bogdanov OS Suite (BOSS) — это операционная система, где рабочий стол уже знаком: меню «Пуск»,
       панель задач, горячие клавиши и иконки — на быстрой и лёгкой базе Ubuntu, которая меньше греется,
       тише работает и бережнее относится к батарее. Совместимые Windows-приложения <code>.exe</code>/<code>.msi</code>
@@ -243,7 +270,7 @@
     <h2 id="requirements-title">Требования и безопасность установки</h2>
     <p class="section-lede">Bogdanov OS Suite строится на Ubuntu Desktop 26.04 LTS, поэтому требования ниже — базовая линия Canonical для этого выпуска. Полная проверка железа именно под BOSS ещё идёт в рамках pre-release: считайте таблицу ориентиром Ubuntu, а не гарантией для любого ПК.</p>
     <div class="table-scroll">
-      <table>
+      <table class="req-table">
         <caption>Базовые требования (Ubuntu Desktop 26.04 LTS)</caption>
         <thead><tr><th scope="col">Компонент</th><th scope="col">Требование</th></tr></thead>
         <tbody>
@@ -271,7 +298,7 @@
   <section id="compatibility" aria-labelledby="compatibility-title">
     <h2 id="compatibility-title">Совместимость — честно</h2>
     <div class="table-scroll">
-      <table>
+      <table class="comp-table">
         <caption>Приложения и файлы</caption>
         <thead><tr><th scope="col">Что у вас есть</th><th scope="col">Как запускается</th><th scope="col">Статус</th></tr></thead>
         <tbody>
@@ -342,7 +369,7 @@
   <section id="specs" aria-labelledby="specs-title">
     <h2 id="specs-title">Характеристики для опытных пользователей</h2>
     <div class="table-scroll">
-      <table>
+      <table class="spec-table">
         <caption>Bogdanov OS Suite (BOSS) — факты текущей сборки</caption>
         <thead><tr><th scope="col">Параметр</th><th scope="col">Значение</th></tr></thead>
         <tbody>
@@ -399,7 +426,7 @@
 <footer>
   <div class="wrap">
     <p>Код проекта Bogdanov OS Suite (BOSS) — под лицензией MIT; лицензии компонентов перечислены в <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a> репозитория. Ошибки и предложения: текстовые issues на GitHub (см. <a href="https://github.com/vv-bogdanov/boss/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>); о безопасности — через приватную отчётность по <a href="https://github.com/vv-bogdanov/boss/blob/main/SECURITY.md">SECURITY.md</a>. SLA поддержки нет.</p>
-    <p>Ubuntu — товарный знак Canonical Ltd. Этот проект не аффилирован с Canonical.</p>
+    <p>Microsoft и Windows — товарные знаки группы компаний Microsoft. Ubuntu — товарный знак Canonical Ltd. Bogdanov OS Suite — независимый проект, не аффилирован с Microsoft и Canonical и не одобрен ими; название Windows используется только для описания совместимости и привычных рабочих процессов.</p>
   </div>
 </footer>
 </body>

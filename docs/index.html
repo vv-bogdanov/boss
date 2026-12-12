@@ -212,6 +212,33 @@
   th, td { text-align: left; padding: .65rem 1rem; border-top: 1px solid var(--border); vertical-align: top; }
   thead th { border-top: 0; background: var(--accent-soft); }
   td:first-child { font-weight: 650; white-space: nowrap; }
+  h1 .slogan { display: block; font-size: .52em; line-height: 1.2; font-weight: 650; color: var(--muted); letter-spacing: 0; margin-top: .35em; }
+  section[id] { scroll-margin-top: 120px; }
+  @media (max-width: 640px) {
+    section[id] { scroll-margin-top: 155px; }
+    .table-scroll { overflow: visible; border: 0; background: transparent; }
+    table { min-width: 0; display: block; }
+    caption { display: block; width: 100%; padding: 0 0 .7rem; }
+    thead { display: none; }
+    tbody, tr, td { display: block; }
+    tr {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: .8rem 1rem; margin-bottom: .8rem;
+    }
+    td { border-top: 0; padding: .25rem 0; }
+    td:first-child { white-space: normal; font-size: 1.05rem; padding-bottom: .45rem; }
+    .req-table td:nth-child(2)::before,
+    .comp-table td:nth-child(2)::before,
+    .comp-table td:nth-child(3)::before,
+    .spec-table td:nth-child(2)::before {
+      display: block; font-size: .74rem; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: .15rem;
+    }
+    .req-table td:nth-child(2)::before { content: "Requirement"; }
+    .comp-table td:nth-child(2)::before { content: "How it runs"; }
+    .comp-table td:nth-child(3)::before { content: "Status"; }
+    .spec-table td:nth-child(2)::before { content: "Detail"; }
+  }
   details {
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
     padding: .9rem 1.2rem; margin: 0 0 .7rem;
@@ -259,7 +286,7 @@
   <div class="hero">
     <div>
       <p class="eyebrow">Free · Open source · Ubuntu 26.04 LTS base</p>
-      <h1>Windows habits.<br>Linux freedom.<br>Zero relearning.</h1>
+      <h1>Bogdanov OS Suite<span class="slogan">Windows habits. Linux freedom. Zero relearning.</span></h1>
       <p class="lede">Bogdanov OS Suite (BOSS) puts the desktop you already know — Start menu, taskbar,
       shortcuts and icons — on a fast, light Ubuntu base that stays cool, quiet and easy on
       battery. Compatible Windows <code>.exe</code>/<code>.msi</code> apps run through Wine,
@@ -331,7 +358,7 @@
     <h2 id="requirements-title">System requirements &amp; install safety</h2>
     <p class="section-lede">Bogdanov OS Suite builds on Ubuntu Desktop 26.04 LTS, so it starts from Canonical's baseline for that release. Project-specific hardware acceptance is still part of pre-release testing — treat the table as the Ubuntu baseline, not a BOSS guarantee for every PC.</p>
     <div class="table-scroll">
-      <table>
+      <table class="req-table">
         <caption>Minimum baseline (Ubuntu Desktop 26.04 LTS)</caption>
         <thead><tr><th scope="col">Component</th><th scope="col">Requirement</th></tr></thead>
         <tbody>
@@ -360,7 +387,7 @@
     <h2 id="compatibility-title">Compatibility, honestly</h2>
     <p class="section-lede">What runs, and how — without promises for every Windows program ever written.</p>
     <div class="table-scroll">
-      <table>
+      <table class="comp-table">
         <caption>Application and file compatibility</caption>
         <thead><tr><th scope="col">You have</th><th scope="col">How it runs</th><th scope="col">Status</th></tr></thead>
         <tbody>
@@ -436,7 +463,7 @@
   <section id="specs" aria-labelledby="specs-title">
     <h2 id="specs-title">Power-user specifications</h2>
     <div class="table-scroll">
-      <table>
+      <table class="spec-table">
         <caption>Bogdanov OS Suite (BOSS) — current build facts</caption>
         <thead><tr><th scope="col">Item</th><th scope="col">Detail</th></tr></thead>
         <tbody>
@@ -494,7 +521,7 @@
 <footer>
   <div class="wrap">
     <p>Bogdanov OS Suite (BOSS) project code is MIT-licensed; component licenses are inventoried in the repository's <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>. Bugs and feature requests: text issues on GitHub (see <a href="https://github.com/vv-bogdanov/boss/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>); security reports via <a href="https://github.com/vv-bogdanov/boss/blob/main/SECURITY.md">SECURITY.md</a> private vulnerability reporting. There is no support SLA.</p>
-    <p>Ubuntu is a trademark of Canonical Ltd. This project is not affiliated with Canonical.</p>
+    <p>Microsoft and Windows are trademarks of the Microsoft group of companies. Ubuntu is a trademark of Canonical Ltd. Bogdanov OS Suite is an independent project and is not affiliated with, endorsed by, or sponsored by Microsoft or Canonical; the Windows name is used only to describe compatibility and familiar workflows.</p>
   </div>
 </footer>
 <script>
