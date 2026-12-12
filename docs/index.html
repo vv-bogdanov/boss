@@ -175,9 +175,9 @@
   }
   section { padding: 2.2rem 0; }
   section[id] { scroll-margin-top: 120px; }
-  h2 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 .6rem; letter-spacing: -.015em; }
+  h2 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 .6rem; letter-spacing: -.015em; text-align: center; }
   h3 { margin: 1.2rem 0 .4rem; }
-  .section-lede { color: var(--muted); max-width: 46rem; margin: 0 0 1.6rem; }
+  .section-lede { color: var(--muted); max-width: 46rem; margin: 0 auto 1.6rem; text-align: center; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
@@ -198,7 +198,7 @@
   .install-card .button { justify-content: center; margin-top: auto; }
   .term {
     position: relative; background: #101828; color: #eef2fa; border-radius: 14px;
-    padding: .9rem 1rem; overflow-x: auto;
+    padding: .9rem 6rem .9rem 1rem; overflow-x: auto;
   }
   .term code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: nowrap; font-size: .92rem; }
   .term .copy-btn {
@@ -219,7 +219,8 @@
   }
   .final-cta h2 { margin-bottom: .5rem; }
   .final-cta p { margin: 0 auto 1.6rem; max-width: 36rem; opacity: .92; }
-  .final-cta .cta { justify-content: center; margin: 0; }
+  .final-cta .cta { flex-direction: column; align-items: center; margin: 0; }
+  .final-cta a.button { width: min(420px, 100%); justify-content: center; }
   .final-cta a.button { background: #fff; color: #14213d; }
   .final-cta a.button.secondary { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.65); box-shadow: none; }
   details {
