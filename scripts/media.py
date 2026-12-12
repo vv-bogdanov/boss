@@ -119,10 +119,11 @@ elif sys.argv[1] == 'finish':
         text = re.sub(r'layerfs-path=[a-zA-Z0-9_.-]+\.squashfs', f'layerfs-path={live_image}', text)
         text = re.sub(r'(\blinux\s+/casper/vmlinuz\s+)(?![^\n]*layerfs-path=)', rf'\1layerfs-path={live_image} ', text)
         # Casper derives live HOST/USERNAME from the first word of .disk/info
-        # (flavour); pin the stock ubuntu identity explicitly so media
-        # branding text cannot change the live user/hostname.
+        # (flavour); pin the identity explicitly so media branding text
+        # cannot change it. The live user is BOSS (user decision
+        # 2026-12-12); hostname stays ubuntu.
         if 'hostname=ubuntu' not in text:
-            text = text.replace(f'layerfs-path={live_image}', f'layerfs-path={live_image} hostname=ubuntu username=ubuntu')
+            text = text.replace(f'layerfs-path={live_image}', f'layerfs-path={live_image} hostname=ubuntu username=BOSS userfullname=BOSS')
         # Menu entries use the short codename BOSS (user decision
         # 2026-12-10), like stock entries use the short name Ubuntu.
         text = text.replace('Try or Install Ubuntu', 'Try or Install BOSS')

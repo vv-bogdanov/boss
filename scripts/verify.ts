@@ -76,6 +76,7 @@ try {
     (await readFile(path.join(tmp, 'disk-info'))).equals(await readFile(path.join(tmp, 'disk-info-stock'))));
   const grub = await readFile(path.join(tmp, 'grub.cfg'), 'utf8');
   check('GRUB entries are BOSS', grub.includes('Try or Install BOSS') && grub.includes('BOSS (safe graphics)') && !grub.includes('Try or Install Ubuntu'));
+  check('GRUB pins live BOSS user', grub.includes('hostname=ubuntu username=BOSS userfullname=BOSS'));
 
   const casperListing = await run('xorriso', ['-indev', isoPath, '-lsdl', '/casper/*.squashfs'], { capture: true });
   const casperNames = new Set([...casperListing.matchAll(/'\/casper\/([^']+)'/g)].map(match => match[1] as string));
