@@ -191,11 +191,12 @@
   .install-card .icon { text-align: center; }
   .card h3 { margin: 0 0 .4rem; font-size: 1.08rem; }
   .card p { margin: 0; color: var(--muted); }
-  .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+  .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
   .install-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
     padding: clamp(1.3rem, 3vw, 2rem); box-shadow: var(--shadow);
     display: flex; flex-direction: column; gap: .9rem;
+    min-width: 0; height: 100%;
   }
   .install-card h3 { margin: 0; font-size: 1.35rem; }
   .install-card p { margin: 0; color: var(--muted); }
@@ -203,9 +204,9 @@
   .install-card .button { justify-content: center; margin-top: auto; }
   .term {
     position: relative; background: #101828; color: #eef2fa; border-radius: 14px;
-    padding: .9rem 6rem .9rem 1rem; overflow-x: auto;
+    padding: 2.8rem 1rem .9rem; overflow-x: auto;
   }
-  .term code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: nowrap; font-size: .92rem; }
+  .term code { display: block; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: normal; overflow-wrap: anywhere; font-size: .92rem; }
   .term .copy-btn {
     position: absolute; top: .5rem; right: .5rem;
     background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25);
@@ -249,7 +250,7 @@
   @media (max-width: 480px) {
     .cta a.button { flex: 1 1 100%; justify-content: center; }
     .term code { display: block; white-space: pre-wrap; word-break: break-all; }
-    .term { padding-right: .8rem; }
+    .term { padding: 1rem .8rem .9rem; }
     .term .copy-btn { position: static; margin-bottom: .5rem; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -317,7 +318,7 @@
         <p>Built on Ubuntu's minimal stock profile: a responsive desktop without a pile of extra apps slowing an older laptop down.</p>
       </li>
       <li class="card">
-        <span class="icon" aria-hidden="true">💾</span>
+        <span class="icon" aria-hidden="true" style="color:var(--accent)"><svg width="40" height="27" viewBox="2 12 44 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="15" width="40" height="19" rx="5"/><circle cx="24" cy="24.5" r="6"/><circle cx="38" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><path d="M20 34v-5"/><path d="M28 34v-5"/></svg></span>
         <h3>Less disk wasted on extras</h3>
         <p>Existing Ubuntu components are assembled as-is, not shipped as a bundle of redundant software — free disk stays free for your files.</p>
       </li>
