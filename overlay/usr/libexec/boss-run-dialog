@@ -25,6 +25,11 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 HISTORY_LIMIT = 26
 
 
+def _shell_text(text):
+    """Translate via the GNOME Shell domain (stock Run dialog strings)."""
+    return GLib.dgettext("gnome-shell", text)
+
+
 def history_path():
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
     return os.path.join(data_home, "boss", "run-history")
@@ -105,16 +110,16 @@ def execute(plan):
         elif kind == "path":
             uri = Gio.File.new_for_path(plan["path"]).get_uri()
             if not Gio.AppInfo.launch_default_for_uri(uri, None):
-                return False, f"Cannot open '{plan['path']}'."
+                return False, _shell_text("Failed to launch “%s”") % plan['path']
         elif kind == "commandline":
             info = Gio.AppInfo.create_from_commandline(plan["commandline"], None, Gio.AppInfoCreateFlags.NONE)
             if info is None:
-                return False, f"Cannot run '{plan['commandline']}'."
+                return False, _shell_text("Failed to launch “%s”") % plan['commandline']
             info.launch([], None)
         elif kind == "terminal":
             subprocess.Popen(["ptyxis", "--", "bash", "-i", "-c", plan["inner"]], start_new_session=True)
         else:
-            return False, plan.get("message", "Unknown command.")
+            return False, plan.get("message", _shell_text("Command not found"))
     except GLib.Error as error:
         return False, error.message
     except OSError as error:
@@ -127,7 +132,7 @@ def execute(plan):
 
 class RunDialog(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Run a Command", modal=False,
+        super().__init__(application=app, title=_shell_text("Run a Command"), modal=False,
                          resizable=False, default_width=520, default_height=178)
         self._history = load_history()
         self._history_index = -1
@@ -136,7 +141,7 @@ class RunDialog(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar()
         header.set_show_end_title_buttons(True)
-        header.set_title_widget(Gtk.Label(label="<b>Run a Command</b>", use_markup=True, hexpand=True))
+        header.set_title_widget(Gtk.Label(label=f"<b>{_shell_text('Run a Command')}</b>", use_markup=True, hexpand=True))
 
         layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                          margin_top=18, margin_bottom=2, margin_start=18, margin_end=18)
@@ -156,6 +161,12 @@ class RunDialog(Adw.ApplicationWindow):
         self._history_button = Gtk.MenuButton(icon_name="pan-down-symbolic", valign=Gtk.Align.CENTER,
                                               sensitive=bool(self._history))
         self._history_button.set_popover(self._make_history_popover())
+        history_text = _shell_text("History for command (Alt-F2) dialog")
+        self._history_button.set_tooltip_text(history_text)
+        try:
+            self._history_button.set_accessible_label(history_text)
+        except AttributeError:
+            pass
         combo.append(self._history_button)
         row.append(combo)
         layout.append(row)
@@ -171,11 +182,11 @@ class RunDialog(Adw.ApplicationWindow):
         # margin and the window's bottom shadow, the visual inset
         # below the buttons equals the 34px entry-to-buttons gap
         # (layout spacing 12px + top margin 22px).
-        ok = Gtk.Button(label=GLib.dgettext("gtk40", "OK"), sensitive=False)
+        ok = Gtk.Button(label=GLib.dgettext("gtk40", "_OK"), sensitive=False)
         ok.add_css_class("suggested-action")
         self._ok_button = ok
         ok.connect("clicked", lambda _button: self._run())
-        cancel = Gtk.Button(label=GLib.dgettext("gtk40", "Cancel"))
+        cancel = Gtk.Button(label=GLib.dgettext("gtk40", "_Cancel"))
         cancel.connect("clicked", lambda _button: self.close())
         browse = Gtk.Button(label=GLib.dgettext("gtk40", "Browse…"))
         browse.connect("clicked", lambda _button: self._browse())
