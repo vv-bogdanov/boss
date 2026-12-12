@@ -118,6 +118,9 @@
     line-height: 1.6;
   }
   a { color: var(--accent); }
+  p { text-align: justify; }
+  .card h3, .install-card h3 { text-align: center; }
+  .final-cta p { text-align: center; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2rem); }
   header.top {
@@ -184,7 +187,8 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
     padding: 1.25rem 1.3rem; box-shadow: 0 8px 24px rgba(20, 33, 61, .07);
   }
-  .card .icon { font-size: 1.7rem; line-height: 1; display: block; margin-bottom: .6rem; }
+  .card .icon { font-size: 1.7rem; line-height: 1; display: block; margin-bottom: .6rem; text-align: center; }
+  .install-card .icon { text-align: center; }
   .card h3 { margin: 0 0 .4rem; font-size: 1.08rem; }
   .card p { margin: 0; color: var(--muted); }
   .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
