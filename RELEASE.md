@@ -29,10 +29,14 @@ From STEP.md, the items that must be current before a public release:
    2026-12-11; the rest is tracked in STEP.md.)
 2. ISO size decision (STEP.md "Decision deferred"): squeeze under
    10 GB for free-tier hosting, or accept the ~11.3 GB image on
-   paid-by-the-gigabyte object storage.
+   paid-by-the-gigabyte object storage. Deferred 2026-12-12 by
+   owner decision: keep the current ~11.3 GB image for now; revisit
+   with the measured options in STEP.md before the first public tag.
 3. ISO hosting connected: public Cloudflare R2 bucket for release
    ISOs (GitHub Release assets are limited to < 2 GiB per file on
-   every plan, so the ISO itself never goes there).
+   every plan, so the ISO itself never goes there). Precondition
+   in progress (2026-12-12): domain nameservers are being migrated
+   to Cloudflare; connect R2 after propagation.
 4. `npm run check` green on the exact tree being tagged; host
    provisioned via `npm run setup`.
 
@@ -83,8 +87,10 @@ From STEP.md, the items that must be current before a public release:
 
 ## Signing (future)
 
-Until the post-testing signing process is decided (hardware keys
-available; see STEP.md), releases ship checksum-only: the ISO
-`.sha256`, the source tarball `.sha256`, and `build.json`. The
-workflow has a natural plug-in point after the verify step for
-detached signatures once that decision lands.
+Signing is deferred by owner decision (2026-12-12): connect the
+YubiKey hardware-key signing once the full release chain (hosted
+tag build, R2 publication) runs end-to-end. Until then releases
+ship checksum-only: the ISO `.sha256`, the source tarball
+`.sha256`, and `build.json`. The workflow has a natural plug-in
+point after the verify step for detached signatures once that
+decision lands.
