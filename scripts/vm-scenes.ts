@@ -10,6 +10,7 @@
 // (graceful powerdown is unreliable with modal dialogs open).
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { desktopVm } from './autoinstall.ts';
 import { Qmp } from './qmp.ts';
 import { launch, profileDirectory } from './vm.ts';
 
@@ -100,8 +101,11 @@ async function captureScenes(qmp: Qmp, theme: Theme): Promise<void> {
 }
 
 async function installedScenes(): Promise<void> {
-  await launch('desktop');
-  await sleep(45_000);
+  // Fresh autoinstall: guarantees the disk matches the current ISO
+  // (launch() would refuse a stale-ISO state) and leaves the guest
+  // booted with the welcome wizard up, ready for captureScenes.
+  await desktopVm({ fresh: true });
+  await sleep(5000);
   const dir = profileDirectory('desktop');
   const qmp = await Qmp.connect(path.join(dir, 'qmp.sock'));
   try {
@@ -123,7 +127,7 @@ async function installedScenes(): Promise<void> {
 }
 
 async function liveCheck(): Promise<void> {
-  await launch('manual', { withIso: true });
+  await launch('manual', { withIso: true, fresh: true });
   await sleep(75_000);
   const dir = profileDirectory('manual');
   const qmp = await Qmp.connect(path.join(dir, 'qmp.sock'));
