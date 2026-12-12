@@ -12,8 +12,8 @@ Each decision has a permanent ID. See [SPEC](SPEC.md) for requirements, [AGENTS]
 - ADR-008: Assemble and configure existing components through their supported mechanisms. Limit project code to assembly and integration.
 - ADR-009: Keep project changes in one repository and apply them through supported partial overrides.
 - ADR-010: Prefer a small override when it can replace a full copy of an upstream file.
-- ADR-011: Start with README.md, install.sh, build-iso.sh, overlay/, and assets/. Expand the layout as needed.
-- ADR-012: Use install.sh to configure a clean Ubuntu Desktop installation. Reuse its logic and resources from build-iso.sh.
+- ADR-011: Start with README.md, install.sh, overlay/, and assets/. Expand the layout as needed. Revised 2026-12-12: the `build-iso.sh` shell wrapper was removed; `npm run build` (`scripts/cli.ts`) is the single build entry point (previous decision and reason: PLAN.md history).
+- ADR-012: Use install.sh to configure a clean Ubuntu Desktop installation, including the online `--live` path. ISO builds reuse the same install.sh logic through the npm CLI; there is no separate shell build wrapper.
 - ADR-013: Make scripts safe to rerun and preserve user settings during updates.
 - ADR-014: Verify package sources and pin third-party resources where needed. Keep standard Ubuntu updates flowing.
 - ADR-015: Prioritize reliability, familiar UX, upstream compatibility, lower maintenance, less project code, fewer dependencies, and visual polish, in that order.
