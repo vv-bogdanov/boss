@@ -103,9 +103,9 @@ jobs:
           version=${{ steps.version.outputs.version }}
           tarball="output/bogdanov-os-${version}-source.tar.gz"
           built=$(sha256sum "$tarball" | cut -d' ' -f1)
-          pinned=$(sed -n 's/^TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-\([0-9a-f]*\)}"/\1/p' install-online.sh)
+          pinned=$(sed -n 's/^TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-\([0-9a-f]*\)}"/\1/p' install.sh)
           if [ -z "$pinned" ]; then
-            echo "::error::TARBALL_SHA256 is not set in install-online.sh — build the tarball, pin its checksum, commit, then tag"
+            echo "::error::TARBALL_SHA256 is not set in install.sh — build the tarball, pin its checksum, commit, then tag"
             exit 1
           fi
           if [ "$pinned" != "$built" ]; then

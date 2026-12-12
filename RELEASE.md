@@ -14,7 +14,7 @@ pre-release work) and [PLAN.md](PLAN.md) (decisions/history).
   no force-push) — see Rollback.
 - The version lives in `package.json`, is mirrored in
   `overlay/usr/share/bogdanov-os/release.txt` and as
-  `RELEASE_VERSION` in `install-online.sh`. `npm run check` enforces
+  `RELEASE_VERSION` in `install.sh`. `npm run check` enforces
   consistency and fails the build on drift.
 
 ## Pre-release gates (before tagging)
@@ -42,9 +42,9 @@ From STEP.md, the items that must be current before a public release:
    under a new `<version>` heading with today's date.
 3. **Pin the online installer.** Run `npm run package:source` and
    copy the printed SHA-256 into `TARBALL_SHA256` in
-   `install-online.sh`. The tarball is reproducible and excludes
-   `install-online.sh` itself, so pinning does not change the
-   tarball hash.
+   `install.sh`. The tarball is built from the tracked tree
+   (`git archive`) with the pin line normalized out, so pinning
+   does not change the tarball hash.
 4. **Commit** the version bump + changelog + pin as one commit.
 5. **Tag and push:** `git tag v<version> && git push origin v<version>`.
    The release workflow (`.github/workflows/release.yml`, ADR-070/071)
@@ -61,7 +61,7 @@ From STEP.md, the items that must be current before a public release:
    download URLs to the draft release notes, then un-draft
    (publish) the release in the GitHub UI.
 8. **Smoke the published artifacts:** the one-liner from the tag
-   (`curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/<tag>/install-online.sh | sudo bash`
+   (`curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/<tag>/install.sh | sudo bash`
    in a disposable Ubuntu 26.04 VM), the R2 ISO URL, and
    `sha256sum -c` against the published checksum.
 9. **Announce** through the project's public channels (maintainer

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { at, config, parseArgs, parseKeyValues, pngDims } from '../scripts/common.ts';
 import { keyFor } from '../scripts/qmp.ts';
 import { profileDirectory, qemuArguments, sameImage } from '../scripts/vm.ts';
@@ -71,14 +74,20 @@ test('install.sh --live refuses an unprivileged run', { skip: process.getuid?.()
   assert.match(result.stderr, /without root/);
 });
 
-test('install-online.sh refuses an unprivileged run', { skip: process.getuid?.() === 0 }, () => {
-  const result = spawnSync('bash', [at('install-online.sh')], { encoding: 'utf8' });
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /sudo/);
+test('install.sh online bootstrap refuses an unprivileged standalone run', { skip: process.getuid?.() === 0 }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bogdanov-install-'));
+  try {
+    cpSync(at('install.sh'), path.join(dir, 'install.sh'));
+    const result = spawnSync('bash', [path.join(dir, 'install.sh')], { encoding: 'utf8' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /sudo/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('shell scripts pass bash -n', () => {
-  for (const file of ['install.sh', 'install-online.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh']) {
+  for (const file of ['install.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh']) {
     execFileSync('bash', ['-n', at(file)]);
   }
 });

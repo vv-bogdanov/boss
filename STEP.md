@@ -136,7 +136,7 @@ repository (outside MVP scope, ADR-006) and without new modules.
       `_enhanced-secureboot_*` and its stock parents retained): ISO
       12,315,656,192 → 11,343,036,416 bytes, verify 72/72.
 - [x] Script installation over Ubuntu Desktop 26.04 LTS: `install.sh
-      --root / --live` plus the one-line `install-online.sh`
+      --root / --live` plus the one-line online mode of `install.sh`
       (python3-only download — stock Ubuntu Desktop has no curl —
       pinned SHA-256 tarball built by `scripts/package-source.sh`,
       published as GitHub Release assets). Single supported profile
@@ -241,7 +241,7 @@ tag/version check passes). Registration is a one-time manual step
    `{"enabled": true}`).
 3. Release flow: bump the version (package.json; the check gate
    enforces consistency), run `npm run package:source`, copy the
-   printed checksum into `install-online.sh` (`TARBALL_SHA256`),
+   printed checksum into `install.sh` (`TARBALL_SHA256`),
    commit, then tag `v<version>` and push the tag. The workflow
    verifies tag == package version and pinned == built tarball
    checksum, builds and verifies the ISO, uploads it as a 7-day

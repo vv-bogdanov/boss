@@ -7,12 +7,12 @@
 // that are missing fail with the setup hint instead of being skipped.
 import { spawnSync } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, readFile, readdir } from 'node:fs/promises';
+import { access, lstat, readFile, readdir, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { at, exists, root } from './common.ts';
 
-const shellScripts = ['install.sh', 'install-online.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh'];
+const shellScripts = ['install.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh'];
 const pythonScripts = ['scripts/media.py', 'scripts/delta.py'];
 
 function run(command: string, args: string[]): void {
@@ -74,8 +74,10 @@ export async function runChecks(): Promise<void> {
   await step('release version consistency', async () => {
     const pkg = JSON.parse(await readFile(at('package.json'), 'utf8')) as { version?: string };
     if (!pkg.version) throw new Error('package.json has no version');
-    const online = await readFile(at('install-online.sh'), 'utf8');
-    if (!online.includes(`RELEASE_VERSION="${pkg.version}"`)) throw new Error(`install-online.sh RELEASE_VERSION does not match package.json (${pkg.version}). Bump both together at release time.`);
+    const online = await readFile(at('install.sh'), 'utf8');
+    if (!online.includes(`RELEASE_VERSION="${pkg.version}"`)) throw new Error(`install.sh RELEASE_VERSION does not match package.json (${pkg.version}). Bump both together at release time.`);
+    const docsStat = await lstat(at('docs/install.sh'));
+    if (!docsStat.isSymbolicLink() || await readlink(at('docs/install.sh')) !== '../install.sh') throw new Error('docs/install.sh must be a symlink to ../install.sh (single-source online entry point).');
     const releaseTxt = await readFile(at('overlay/usr/share/bogdanov-os/release.txt'), 'utf8');
     if (!releaseTxt.includes(pkg.version)) throw new Error(`overlay release.txt does not mention ${pkg.version}.`);
   });

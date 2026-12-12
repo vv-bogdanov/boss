@@ -1,1 +1,1 @@
-../install-online.sh
+../install.sh

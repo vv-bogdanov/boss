@@ -49,13 +49,15 @@ Or install Bogdanov OS over your existing Ubuntu Desktop 26.04 LTS
 curl -fsSL https://vv-bogdanov.github.io/boss/install.sh | sudo bash
 ```
 
-The script downloads the pinned release tarball, verifies its SHA-256
+On a stock profile without curl, download the same URL with python3
+to a file, inspect it, and run `sudo bash install.sh` instead. The
+script downloads the pinned release tarball, verifies its SHA-256
 checksum, and applies Bogdanov OS to the running system (WineHQ,
 extensions, icons, wrappers, branding). Your user settings are
 preserved; log out and back in afterwards for the desktop changes to
 take effect. Running the same command again refreshes the Bogdanov
 components to the pinned release. (Publishing the release tarball and
-filling in the pinned checksum in `install-online.sh` is part of the
+filling in the pinned checksum in `install.sh` is part of the
 release process in [STEP.md](STEP.md).)
 
 Known limitations of the current build: the installer artwork and the

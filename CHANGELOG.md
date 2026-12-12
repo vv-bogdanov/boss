@@ -20,8 +20,8 @@ acceptance deferred to pre-release testing).
   Windows-style console alias wrappers (`dir`, `del`, `netstat`, …)
   with a one-time alias notice.
 - Script installation over an existing Ubuntu Desktop 26.04 LTS:
-  `install-online.sh` one-liner (pinned SHA-256 source tarball,
-  GitHub Releases) applying `install.sh --live`; rerunning it
+  `install.sh` online one-liner (pinned SHA-256 source tarball,
+  GitHub Releases) applying itself with `--live`; rerunning it
   refreshes the managed components.
 - Automatic updates for Ubuntu (including the `-updates` pocket) and
   WineHQ via a narrow unattended-upgrades drop-in.

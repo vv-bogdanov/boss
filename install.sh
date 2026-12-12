@@ -1,11 +1,91 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Two modes: apply to a mounted target rootfs (--root /path), or apply
-# to the running system itself (--root / --live, used by the online
-# installer). Live mode requires root, Ubuntu 26.04 and amd64, and
-# refuses anything else; the mounted-root mode never defaults to the
-# host. Both are safe to rerun (ADR-013): existing files are preserved
-# except the managed Bogdanov paths listed under managed_live below.
+# Bogdanov OS installer for Ubuntu Desktop 26.04 LTS (amd64).
+#
+# Modes:
+# - Online bootstrap: run this file standalone (downloaded, or piped
+#   via `curl ... | sudo bash`), i.e. without an overlay/ sibling.
+#   Downloads the pinned source tarball of this release with python3
+#   stdlib only (stock Ubuntu Desktop ships it, but not curl),
+#   verifies its SHA-256, then applies the extracted install.sh with
+#   --root / --live to this system. Fails closed while no pin is set.
+# - Apply (--root /path [--live]): run from a checkout or the
+#   extracted tarball, where overlay/ sits next to this script.
+#   Live mode requires root, Ubuntu 26.04 and amd64, and refuses
+#   anything else; the mounted-root mode never defaults to the host.
+#   Both are safe to rerun (ADR-013): existing files are preserved
+#   except the managed Bogdanov paths overwritten in live mode.
+
+RELEASE_VERSION="26.04.1-boss.1"
+TARBALL_NAME="bogdanov-os-${RELEASE_VERSION}-source.tar.gz"
+TARBALL_URL="${BOGDANOV_TARBALL_URL:-https://github.com/vv-bogdanov/boss/releases/download/v${RELEASE_VERSION}/${TARBALL_NAME}}"
+# Pinned checksum of the release tarball, bumped together with
+# RELEASE_VERSION at release time (see scripts/package-source.sh,
+# which prints the checksum; the tarball build normalizes this line
+# out, so pinning never changes the tarball being pinned).
+TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-}"
+
+_script_source="${BASH_SOURCE[0]:-}"
+if [[ -n $_script_source && -f $_script_source ]]; then
+  script_dir=$(cd -- "$(dirname -- "$_script_source")" && pwd)
+else
+  script_dir=$(pwd)
+fi
+
+if [[ ! -d $script_dir/overlay ]]; then
+  # --- Online bootstrap (standalone script, no overlay/ sibling) ---
+  if [[ $EUID != 0 ]]; then
+    echo 'Run with sudo, e.g.: curl -fsSL <this script URL> | sudo bash' >&2
+    exit 2
+  fi
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
+    echo "Refusing: expected Ubuntu Desktop 26.04 LTS, found ID=${ID:-?} VERSION_ID=${VERSION_ID:-?}." >&2
+    exit 2
+  fi
+  if [[ $(dpkg --print-architecture) != amd64 ]]; then
+    echo 'Refusing: expected amd64.' >&2
+    exit 2
+  fi
+  if [[ -z $TARBALL_SHA256 ]]; then
+    echo 'Refusing: no pinned tarball checksum is configured for this release yet.' >&2
+    exit 2
+  fi
+  for tool in python3 tar sha256sum; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "Refusing: required tool '$tool' is missing (run on a stock Ubuntu Desktop 26.04 system)." >&2; exit 2; }
+  done
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  echo "Downloading $TARBALL_URL"
+  python3 - "$TARBALL_URL" "$work/$TARBALL_NAME" <<'PY'
+import shutil, sys, time, urllib.request
+url, destination = sys.argv[1], sys.argv[2]
+last_error = None
+for attempt in range(3):
+    try:
+        with urllib.request.urlopen(url, timeout=180) as response, open(destination, 'wb') as out:
+            shutil.copyfileobj(response, out)
+        break
+    except Exception as error:  # transient network failure: retry with backoff
+        last_error = error
+        if attempt < 2:
+            time.sleep(5 * (attempt + 1))
+else:
+    raise SystemExit(f'Download failed after 3 attempts: {last_error}')
+PY
+  printf '%s  %s\n' "$TARBALL_SHA256" "$TARBALL_NAME" | (cd "$work" && sha256sum -c -)
+  mkdir -p "$work/src"
+  python3 - "$work/$TARBALL_NAME" "$work/src" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1]) as archive:
+    archive.extractall(sys.argv[2], filter='data')
+PY
+  bash "$work/src/install.sh" --root / --live
+  echo "Bogdanov OS ${RELEASE_VERSION} installed. Log out and back in for the desktop changes to take effect."
+  exit 0
+fi
+
 live=0
 if [[ $# == 3 && $3 == --live ]]; then
   live=1
@@ -16,7 +96,6 @@ if [[ $# != 2 || $1 != --root ]]; then
   echo 'Run as root against a mounted Ubuntu Desktop root, or with --root / --live on the target system itself.' >&2
   exit 2
 fi
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target=$(realpath -e -- "$2")
 if [[ $EUID != 0 ]]; then
   echo 'Refusing to run without root: install.sh copies system files and runs apt/dpkg-divert in the target.' >&2
