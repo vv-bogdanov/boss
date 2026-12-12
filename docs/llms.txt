@@ -1,0 +1,33 @@
+# Bogdanov OS (BOSS)
+
+> Free and open-source operating system based on Ubuntu Desktop 26.04 LTS with GNOME, for Windows users. It adds a familiar Windows-style interface (Start menu, taskbar, shortcuts, icons) and Windows application/executable integration via WineHQ Stable. Project code is MIT-licensed; no telemetry, account registration is optional.
+
+## Key facts
+
+- Base: official Ubuntu Desktop 26.04 LTS, stock installer, kernel and update channels kept intact.
+- Windows compatibility: compatible 32-bit and 64-bit .exe/.msi applications launch by double-click through WineHQ Stable (new WoW64); BAT/CMD files via an explicit Run action in Wine CMD; .sh via the Linux shell. PowerShell/pwsh is not bundled (user-installed if needed).
+- Interface: centered Start menu, bottom taskbar, Super+E/I/V/R and other Windows-style shortcuts, Super+. emoji picker, Win11-style icons, light theme by default with system dark mode.
+- Office: LibreOffice (Writer, Calc, Impress) from the stock Ubuntu profile, free of charge.
+- Terminal: familiar Windows/DOS-style command wrappers (dir, cls, copy, del, ipconfig, tasklist, etc.) on top of the stock Ubuntu terminal.
+- Updates: standard Ubuntu repositories (including the -updates pocket) and the official WineHQ repository; no project APT repository yet.
+
+## Install
+
+- One command over an existing Ubuntu Desktop 26.04 (amd64): `curl -fsSL https://bogdanov.space/install.sh | sudo bash`
+- ISO: https://github.com/vv-bogdanov/boss/releases (verify with the published SHA-256 checksum, write to USB, use the stock Ubuntu installer; Live entry is "Try or Install BOSS")
+
+## Limitations
+
+- Windows application compatibility depends on the individual application; only verified cases are claimed.
+- Installer artwork and the App Center sidebar remain stock Ubuntu (documented limitation).
+- The ISO is currently about 11 GB because it retains stock Ubuntu layers alongside the Bogdanov OS layers.
+
+## Links
+
+- Homepage: https://bogdanov.space/
+- Source code: https://github.com/vv-bogdanov/boss
+- Releases (ISO): https://github.com/vv-bogdanov/boss/releases
+- License (project code): https://github.com/vv-bogdanov/boss/blob/main/LICENSE
+- Third-party component licenses: https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md
+- Specification: https://github.com/vv-bogdanov/boss/blob/main/SPEC.md
+- Security reporting: private vulnerability reporting in the GitHub repository (see SECURITY.md)

@@ -3,94 +3,355 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bogdanov OS — Ubuntu Desktop with familiar Windows workflows</title>
-<meta name="description" content="Bogdanov OS (BOSS) is an Ubuntu Desktop 26.04 LTS remix for Windows users: a familiar desktop, Wine for .exe/.msi apps, and Windows-style terminal commands. Install from ISO or with one command over Ubuntu.">
+<title>Bogdanov OS (BOSS) — Free Ubuntu with a Familiar Windows Interface</title>
+<meta name="description" content="Bogdanov OS (BOSS) is a free Ubuntu 26.04 LTS desktop with a Windows-style Start menu, taskbar and shortcuts, Wine for .exe/.msi apps, and LibreOffice included. Install via ISO or one command.">
+<meta name="keywords" content="Bogdanov OS, BOSS, Ubuntu remix, Linux for Windows users, Windows-like Linux desktop, free operating system, Ubuntu 26.04, Wine, run exe msi on Linux, LibreOffice, Start menu taskbar, Linux emoji shortcuts">
+<meta name="author" content="Bogdanov OS contributors">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2563eb">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220">
+<link rel="canonical" href="https://bogdanov.space/">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="shortcut icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bogdanov OS">
+<meta property="og:title" content="Bogdanov OS (BOSS) — Windows habits, Linux freedom">
+<meta property="og:description" content="Free Ubuntu 26.04 LTS with a familiar Start menu, taskbar, shortcuts and icons. Wine for Windows apps, LibreOffice included, no relearning curve.">
+<meta property="og:url" content="https://bogdanov.space/">
+<meta property="og:image" content="https://bogdanov.space/shots/light-start.jpg">
+<meta property="og:image:alt" content="Bogdanov OS desktop with the Start menu open">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bogdanov OS (BOSS) — Windows habits, Linux freedom">
+<meta name="twitter:description" content="Free Ubuntu 26.04 LTS with a Windows-style Start menu, shortcuts, Wine for .exe/.msi and LibreOffice — install from ISO or in one command.">
+<meta name="twitter:image" content="https://bogdanov.space/shots/light-start.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://bogdanov.space/#website",
+      "url": "https://bogdanov.space/",
+      "name": "Bogdanov OS",
+      "description": "Free Ubuntu 26.04 LTS desktop with a familiar Windows-style interface, Wine for .exe/.msi apps and LibreOffice included.",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Bogdanov OS (BOSS)",
+      "url": "https://bogdanov.space/",
+      "applicationCategory": "OperatingSystem",
+      "operatingSystem": "Ubuntu Desktop 26.04 LTS (Linux)",
+      "description": "A free Ubuntu-based operating system for Windows users: Start menu, taskbar, familiar shortcuts and icons, Wine for compatible Windows applications and LibreOffice for office work.",
+      "isAccessibleForFree": true,
+      "license": "https://github.com/vv-bogdanov/boss/blob/main/LICENSE",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "downloadUrl": "https://github.com/vv-bogdanov/boss/releases",
+      "softwareRequirements": "64-bit PC, Ubuntu Desktop 26.04 LTS for the one-command install",
+      "screenshot": "https://bogdanov.space/shots/light-start.jpg"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Bogdanov OS free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The project code is open source under the MIT license and is built on stock Ubuntu and WineHQ components; third-party component licenses are listed in the repository." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I run Windows .exe and .msi applications?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Compatible ordinary 32-bit and 64-bit Windows applications can be launched by double-clicking .exe and .msi files through WineHQ Stable. Compatibility depends on the individual application." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need a terminal or an account to use Bogdanov OS?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Everyday use needs neither a terminal nor an account: registration is optional and the project adds no telemetry. The optional one-command install over an existing Ubuntu system is run from a terminal." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it include a free office suite?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The stock Ubuntu profile includes LibreOffice (Writer, Calc and Impress) at no cost, with no subscription required." }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; line-height: 1.55; }
-  main { max-width: 880px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-  h1 { font-size: 2.2rem; margin-bottom: .25rem; }
-  .tagline { font-size: 1.15rem; opacity: .85; margin-top: 0; }
-  pre { background: rgba(127,127,127,.16); padding: 1rem; border-radius: 10px; overflow-x: auto; font-size: .92rem; }
-  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
-  img.shot { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.25); margin: 1.25rem 0; }
-  .carousel { margin: 1.25rem 0; }
-  .carousel .stage img { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.25); }
-  .carousel .caption { text-align: center; opacity: .85; margin: .6rem 0 .4rem; font-size: .95rem; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f8fc;
+    --panel: #ffffff;
+    --text: #14213d;
+    --muted: #46536b;
+    --border: #d7dfef;
+    --accent: #2563eb;
+    --accent-soft: #e3ecff;
+    --shadow: 0 18px 45px rgba(20, 33, 61, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220;
+      --panel: #131d33;
+      --text: #eef2fa;
+      --muted: #aab7cf;
+      --border: #26344f;
+      --accent-soft: #1c2c52;
+      --shadow: 0 18px 45px rgba(0, 0, 0, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    margin: 0;
+    background: linear-gradient(180deg, var(--accent-soft), var(--bg) 34rem);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2rem); }
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: .7rem; padding-bottom: .7rem; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 750; color: var(--text); text-decoration: none; font-size: 1.05rem; }
+  .brand img { width: 30px; height: 30px; }
+  nav.main { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+  nav.main a { color: var(--muted); text-decoration: none; font-weight: 600; }
+  nav.main a:hover { color: var(--text); }
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+    gap: clamp(1.5rem, 4vw, 3rem); align-items: center;
+    padding: clamp(2.2rem, 6vw, 4.5rem) 0 2.5rem;
+  }
+  .eyebrow {
+    display: inline-block; font-size: .85rem; font-weight: 700; letter-spacing: .04em;
+    color: var(--accent); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 999px; padding: .3rem .8rem; margin: 0 0 1rem;
+  }
+  h1 { font-size: clamp(2.3rem, 6vw, 3.9rem); line-height: 1.04; margin: 0 0 1rem; letter-spacing: -.02em; }
+  .lede { font-size: clamp(1.05rem, 2.4vw, 1.28rem); color: var(--muted); margin: 0 0 1.6rem; max-width: 34rem; }
+  .cta { display: flex; gap: .8rem; flex-wrap: wrap; margin: 0 0 1rem; }
+  a.button {
+    display: inline-flex; align-items: center; gap: .45rem;
+    padding: .8rem 1.5rem; border-radius: 999px; font-weight: 700;
+    background: var(--accent); color: #fff; text-decoration: none;
+    box-shadow: var(--shadow);
+  }
+  a.button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: none; }
+  .hero-note { color: var(--muted); font-size: .95rem; margin: 0; }
+  .carousel { margin: 0; min-width: 0; }
+  .carousel .stage img {
+    width: 100%; height: auto; display: block; border-radius: 18px;
+    border: 1px solid var(--border); box-shadow: var(--shadow); aspect-ratio: 8 / 5; object-fit: cover;
+  }
+  .carousel .caption { text-align: center; opacity: .85; margin: .6rem 0 .4rem; font-size: .92rem; color: var(--muted); }
   .carousel .thumbs { display: flex; gap: .45rem; justify-content: center; flex-wrap: wrap; }
-  .carousel .thumbs button { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; opacity: .65; }
+  .carousel .thumbs button { padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; opacity: .65; }
   .carousel .thumbs button:hover, .carousel .thumbs button:focus-visible { opacity: 1; }
-  .carousel .thumbs button.active { border-color: #2563eb; opacity: 1; }
-  .carousel .thumbs img { width: 96px; height: auto; display: block; border-radius: 5px; }
-  a.button { display: inline-block; padding: .65rem 1.2rem; border-radius: 999px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; margin-right: .5rem; }
-  a.button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; }
-  ul { padding-left: 1.3rem; }
-  footer { opacity: .7; font-size: .9rem; margin-top: 3rem; border-top: 1px solid rgba(127,127,127,.35); padding-top: 1rem; }
+  .carousel .thumbs button.active, .carousel .thumbs button[aria-pressed="true"] { border-color: var(--accent); opacity: 1; }
+  .carousel .thumbs img { width: 96px; height: auto; display: block; border-radius: 8px; }
+  section { padding: 2.2rem 0; }
+  h2 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 .6rem; letter-spacing: -.015em; }
+  .section-lede { color: var(--muted); max-width: 44rem; margin: 0 0 1.6rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 1.25rem 1.3rem; box-shadow: 0 8px 24px rgba(20, 33, 61, .07);
+  }
+  .card .icon { font-size: 1.7rem; line-height: 1; display: block; margin-bottom: .6rem; }
+  .card h3 { margin: 0 0 .4rem; font-size: 1.08rem; }
+  .card p { margin: 0; color: var(--muted); }
+  pre {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1rem 1.2rem; overflow-x: auto; font-size: .95rem; box-shadow: 0 8px 24px rgba(20, 33, 61, .07);
+  }
+  pre code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; white-space: nowrap; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: clamp(1.2rem, 3vw, 2rem); }
+  .panel ul, .panel ol { padding-left: 1.3rem; }
+  .panel li { margin: .35rem 0; }
+  details {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: .9rem 1.2rem; margin: 0 0 .7rem;
+  }
+  details summary { font-weight: 700; cursor: pointer; }
+  details p { color: var(--muted); margin: .6rem 0 0; }
+  footer { border-top: 1px solid var(--border); padding: 2rem 0 2.6rem; margin-top: 1rem; }
+  footer p { max-width: 62rem; color: var(--muted); font-size: .92rem; margin: .4rem 0; }
+  @media (max-width: 880px) {
+    .hero { grid-template-columns: 1fr; padding-top: 1.8rem; }
+    .lede { max-width: none; }
+    nav.main { gap: .8rem; }
+  }
+  @media (max-width: 480px) {
+    .cta a.button { flex: 1 1 100%; justify-content: center; }
+    .carousel .thumbs img { width: 72px; }
+    pre code { white-space: pre-wrap; word-break: break-all; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Bogdanov OS</h1>
-  <p class="tagline">Ubuntu Desktop 26.04 LTS with familiar Windows workflows — a taskbar with Start, Super+R Run, Wine for .exe/.msi apps, and <code>dir</code>/<code>del</code>/<code>netstat</code> in the terminal.</p>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="30" height="30"> Bogdanov OS</a>
+    <nav class="main" aria-label="Main">
+      <a href="#benefits">Why BOSS</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/vv-bogdanov/boss">GitHub</a>
+    </nav>
+  </div>
+</header>
 
-  <p>
-    <a class="button" href="https://github.com/vv-bogdanov/boss/releases">Get the ISO</a>
-    <a class="button secondary" href="https://github.com/vv-bogdanov/boss">Source on GitHub</a>
-  </p>
-
-  <figure class="carousel" id="gallery">
-    <div class="stage"><img id="stageImg" src="shots/light-start.jpg" alt="Bogdanov OS desktop with the Start menu open, light theme"></div>
-    <figcaption class="caption" id="stageCaption">Start menu — light theme</figcaption>
-    <div class="thumbs" id="thumbs">
-      <button type="button" data-full="shots/light-start.jpg" data-caption="Start menu — light theme" aria-label="Start menu, light theme"><img loading="lazy" src="shots/light-start.jpg" alt=""></button>
-      <button type="button" data-full="shots/dark-start.jpg" data-caption="Start menu — dark theme" aria-label="Start menu, dark theme"><img loading="lazy" src="shots/dark-start.jpg" alt=""></button>
-      <button type="button" data-full="shots/light-start-local.jpg" data-caption="Start button menu — light theme" aria-label="Start button menu, light theme"><img loading="lazy" src="shots/light-start-local.jpg" alt=""></button>
-      <button type="button" data-full="shots/dark-start-local.jpg" data-caption="Start button menu — dark theme" aria-label="Start button menu, dark theme"><img loading="lazy" src="shots/dark-start-local.jpg" alt=""></button>
-      <button type="button" data-full="shots/light-run.jpg" data-caption="Run a Command dialog — light theme" aria-label="Run dialog, light theme"><img loading="lazy" src="shots/light-run.jpg" alt=""></button>
-      <button type="button" data-full="shots/dark-run.jpg" data-caption="Run a Command dialog — dark theme" aria-label="Run dialog, dark theme"><img loading="lazy" src="shots/dark-run.jpg" alt=""></button>
-      <button type="button" data-full="shots/light-files.jpg" data-caption="Files — light theme" aria-label="Files, light theme"><img loading="lazy" src="shots/light-files.jpg" alt=""></button>
-      <button type="button" data-full="shots/dark-files.jpg" data-caption="Files — dark theme" aria-label="Files, dark theme"><img loading="lazy" src="shots/dark-files.jpg" alt=""></button>
-      <button type="button" data-full="shots/light-clock.jpg" data-caption="Notifications and calendar — light theme" aria-label="Notifications and calendar, light theme"><img loading="lazy" src="shots/light-clock.jpg" alt=""></button>
-      <button type="button" data-full="shots/dark-clock.jpg" data-caption="Notifications and calendar — dark theme" aria-label="Notifications and calendar, dark theme"><img loading="lazy" src="shots/dark-clock.jpg" alt=""></button>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Free · Open source · Ubuntu 26.04 LTS base</p>
+      <h1>Windows habits.<br>Linux freedom.<br>Zero relearning.</h1>
+      <p class="lede">Bogdanov OS (BOSS) puts the desktop you already know — Start menu, taskbar,
+      shortcuts and icons — on a fast, light Ubuntu base that stays cool, quiet and easy on
+      battery. Compatible Windows <code>.exe</code>/<code>.msi</code> apps run through Wine,
+      and a full office suite is included free.</p>
+      <p class="cta">
+        <a class="button" href="https://github.com/vv-bogdanov/boss/releases">⬇ Get the ISO</a>
+        <a class="button secondary" href="#install">Install in one command</a>
+      </p>
+      <p class="hero-note">No account, no telemetry, no subscription. Try it live from USB, or apply it over your existing Ubuntu — your settings are preserved.</p>
     </div>
-  </figure>
 
-  <h2>Install in one command (over Ubuntu)</h2>
-  <p>Already running Ubuntu Desktop 26.04 LTS (amd64)? Apply Bogdanov OS to your existing system — your user settings are preserved:</p>
-  <pre><code>curl -fsSL https://bogdanov.space/install.sh | sudo bash</code></pre>
-  <p>The script downloads the pinned release, verifies its SHA-256 checksum, installs WineHQ, the desktop shell extensions, icons, cursors, wallpapers, and the Windows-style command wrappers. Log out and back in afterwards. Re-running the command refreshes the components.</p>
+    <figure class="carousel" id="gallery" aria-label="Bogdanov OS screenshots">
+      <div class="stage"><img id="stageImg" src="shots/light-start.jpg" alt="Bogdanov OS desktop with the Start menu open, light theme" fetchpriority="high"></div>
+      <figcaption class="caption" id="stageCaption">Start menu — light theme</figcaption>
+      <div class="thumbs" id="thumbs">
+        <button type="button" data-full="shots/light-start.jpg" data-caption="Start menu — light theme" aria-label="Start menu, light theme"><img loading="lazy" src="shots/light-start.jpg" alt=""></button>
+        <button type="button" data-full="shots/dark-start.jpg" data-caption="Start menu — dark theme" aria-label="Start menu, dark theme"><img loading="lazy" src="shots/dark-start.jpg" alt=""></button>
+        <button type="button" data-full="shots/light-start-local.jpg" data-caption="Start button menu — light theme" aria-label="Start button menu, light theme"><img loading="lazy" src="shots/light-start-local.jpg" alt=""></button>
+        <button type="button" data-full="shots/dark-start-local.jpg" data-caption="Start button menu — dark theme" aria-label="Start button menu, dark theme"><img loading="lazy" src="shots/dark-start-local.jpg" alt=""></button>
+        <button type="button" data-full="shots/light-run.jpg" data-caption="Run a Command dialog — light theme" aria-label="Run dialog, light theme"><img loading="lazy" src="shots/light-run.jpg" alt=""></button>
+        <button type="button" data-full="shots/dark-run.jpg" data-caption="Run a Command dialog — dark theme" aria-label="Run dialog, dark theme"><img loading="lazy" src="shots/dark-run.jpg" alt=""></button>
+        <button type="button" data-full="shots/light-files.jpg" data-caption="Files — light theme" aria-label="Files, light theme"><img loading="lazy" src="shots/light-files.jpg" alt=""></button>
+        <button type="button" data-full="shots/dark-files.jpg" data-caption="Files — dark theme" aria-label="Files, dark theme"><img loading="lazy" src="shots/dark-files.jpg" alt=""></button>
+        <button type="button" data-full="shots/light-clock.jpg" data-caption="Notifications and calendar — light theme" aria-label="Notifications and calendar, light theme"><img loading="lazy" src="shots/light-clock.jpg" alt=""></button>
+        <button type="button" data-full="shots/dark-clock.jpg" data-caption="Notifications and calendar — dark theme" aria-label="Notifications and calendar, dark theme"><img loading="lazy" src="shots/dark-clock.jpg" alt=""></button>
+      </div>
+    </figure>
+  </div>
 
-  <h2>Install from ISO</h2>
-  <ol>
-    <li>Download the ISO and its checksum from <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a>.</li>
-    <li>Verify: <code>sha256sum -c bogdanov-os.iso.sha256</code> (stable latest-release name; versioned filenames are published alongside)</li>
-    <li>Write it to a USB drive (the drive will be erased), boot it, choose <strong>Try or Install BOSS</strong>, and use the stock Ubuntu installer.</li>
-  </ol>
+  <section id="benefits" aria-labelledby="benefits-title">
+    <h2 id="benefits-title">Lighter laptop, familiar desktop</h2>
+    <p class="section-lede">Bogdanov OS assembles stock Ubuntu components and adds only the interface layer — so switching costs you neither your habits nor your hardware headroom.</p>
+    <ul class="cards">
+      <li class="card">
+        <span class="icon" aria-hidden="true">⚡</span>
+        <h3>Fast and light</h3>
+        <p>Built on Ubuntu's minimal stock profile: a responsive desktop without a pile of extra apps slowing an older laptop down.</p>
+      </li>
+      <li class="card">
+        <span class="icon" aria-hidden="true">💾</span>
+        <h3>Less disk wasted on extras</h3>
+        <p>Existing Ubuntu components are assembled as-is, not shipped as a bundle of redundant software — free disk stays free for your files.</p>
+      </li>
+      <li class="card">
+        <span class="icon" aria-hidden="true">🔋</span>
+        <h3>Cooler, quieter, longer battery</h3>
+        <p>Less background work means the fan has less to do: a calmer, quieter laptop that goes further between charges.</p>
+      </li>
+      <li class="card">
+        <span class="icon" aria-hidden="true">🆓</span>
+        <h3>Free office suite included</h3>
+        <p>LibreOffice Writer, Calc and Impress come with the stock Ubuntu profile — documents, spreadsheets and presentations with no license or subscription.</p>
+      </li>
+      <li class="card">
+        <span class="icon" aria-hidden="true">😀</span>
+        <h3>Emoji and your shortcuts</h3>
+        <p>Super+. opens the emoji picker, and Super+E/I/V/R, Alt+Tab and friends behave the way your fingers already expect.</p>
+      </li>
+      <li class="card">
+        <span class="icon" aria-hidden="true">🖥️</span>
+        <h3>Start, taskbar, familiar icons</h3>
+        <p>Centered Start menu with pinned apps and search, a bottom taskbar with tray and clock, and icons in the style you know.</p>
+      </li>
+    </ul>
+  </section>
 
-  <h2>What you get</h2>
-  <ul>
-    <li><strong>Familiar desktop:</strong> bottom taskbar, centered Start menu with pinned apps and system tools, Super+E/I/V/R shortcuts, outline status icons.</li>
-    <li><strong>Windows apps via Wine:</strong> double-click <code>.exe</code>/<code>.msi</code>; BAT/CMD files run explicitly from the Run dialog; installed programs appear in Start.</li>
-    <li><strong>Comfortable terminal:</strong> <code>dir</code>, <code>del</code>, <code>cls</code>, <code>ipconfig</code>, <code>netstat</code>, <code>tasklist</code> and friends as wrappers (one notice suggests the native command).</li>
-    <li><strong>Stock-safe updates:</strong> Ubuntu updates (including the regular pocket) and WineHQ updates install automatically. No telemetry; accounts stay optional.</li>
-  </ul>
+  <span id="screenshots"></span>
+  <section id="install" aria-labelledby="install-title">
+    <h2 id="install-title">Install in one command (over Ubuntu)</h2>
+    <p class="section-lede">Already running Ubuntu Desktop 26.04 LTS (amd64)? Apply Bogdanov OS to your existing system — your user settings are preserved:</p>
+    <pre><code>curl -fsSL https://bogdanov.space/install.sh | sudo bash</code></pre>
+    <p>The script downloads the pinned release, verifies its SHA-256 checksum, installs WineHQ, the desktop shell extensions, icons, cursors, wallpapers, and the Windows-style command wrappers. Log out and back in afterwards. Re-running the command refreshes the components.</p>
+  </section>
 
-  <h2>Known limitations</h2>
-  <ul>
-    <li>Installer artwork and the App Center sidebar stay stock Ubuntu.</li>
-    <li>PowerShell is not bundled — install <code>pwsh</code> yourself if you need it.</li>
-    <li>The ISO is currently about 11 GB (it retains stock Ubuntu layers next to the Bogdanov OS layers). A size-squeeze decision is tracked before first publication.</li>
-  </ul>
+  <section aria-labelledby="iso-title">
+    <div class="panel">
+      <h2 id="iso-title">Or install from ISO</h2>
+      <ol>
+        <li>Download the ISO and its checksum from <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a>.</li>
+        <li>Verify: <code>sha256sum -c bogdanov-os.iso.sha256</code> (stable latest-release name; versioned filenames are published alongside)</li>
+        <li>Write it to a USB drive (the drive will be erased), boot it, choose <strong>Try or Install BOSS</strong>, and use the stock Ubuntu installer.</li>
+      </ol>
+    </div>
+  </section>
 
-  <footer>
+  <section aria-labelledby="features-title">
+    <h2 id="features-title">What you get</h2>
+    <div class="panel">
+      <ul>
+        <li><strong>Familiar desktop:</strong> bottom taskbar, centered Start menu with pinned apps and system tools, Super+E/I/V/R shortcuts, outline status icons.</li>
+        <li><strong>Windows apps via Wine:</strong> double-click <code>.exe</code>/<code>.msi</code>; BAT/CMD files run explicitly from the Run dialog; installed programs appear in Start.</li>
+        <li><strong>Comfortable terminal:</strong> <code>dir</code>, <code>del</code>, <code>cls</code>, <code>ipconfig</code>, <code>netstat</code> and friends as wrappers (one notice suggests the native command).</li>
+        <li><strong>Stock-safe updates:</strong> Ubuntu updates (including the regular pocket) and WineHQ updates install automatically. No telemetry; accounts stay optional.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Frequently asked questions</h2>
+    <details>
+      <summary>Is Bogdanov OS free?</summary>
+      <p>Yes. The project code is open source under the MIT license and is built on stock Ubuntu and WineHQ components; third-party component licenses are listed in the repository.</p>
+    </details>
+    <details>
+      <summary>Can I run Windows .exe and .msi applications?</summary>
+      <p>Compatible ordinary 32-bit and 64-bit Windows applications can be launched by double-clicking <code>.exe</code> and <code>.msi</code> files through WineHQ Stable. Compatibility depends on the individual application.</p>
+    </details>
+    <details>
+      <summary>Do I need a terminal or an account?</summary>
+      <p>Everyday use needs neither a terminal nor an account: registration is optional and the project adds no telemetry. The optional one-command install over an existing Ubuntu system is run from a terminal.</p>
+    </details>
+    <details>
+      <summary>What about office documents?</summary>
+      <p>The stock Ubuntu profile includes LibreOffice (Writer, Calc and Impress) at no cost, with no subscription required.</p>
+    </details>
+    <details>
+      <summary>Known limitations</summary>
+      <p>Installer artwork and the App Center sidebar stay stock Ubuntu. PowerShell is not bundled — install <code>pwsh</code> yourself if you need it. The ISO is currently about 11 GB (it retains stock Ubuntu layers next to the Bogdanov OS layers); a size-squeeze decision is tracked before first publication.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
     <p>MIT-licensed project code; component licenses are inventoried in the repository's <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>. Bugs and feature requests: text issues on GitHub (see <a href="https://github.com/vv-bogdanov/boss/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>); security reports via the repository's private vulnerability reporting.</p>
     <p>Ubuntu is a trademark of Canonical Ltd. This project is not affiliated with Canonical.</p>
-  </footer>
-</main>
+  </div>
+</footer>
 <script>
   const stage = document.getElementById('stageImg');
   const caption = document.getElementById('stageCaption');
   const buttons = Array.from(document.querySelectorAll('#thumbs button'));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let current = 0, timer = null;
   function show(i) {
     current = (i + buttons.length) % buttons.length;
@@ -98,11 +359,15 @@
     stage.src = b.dataset.full;
     stage.alt = b.getAttribute('aria-label');
     caption.textContent = b.dataset.caption;
-    buttons.forEach((x, j) => x.classList.toggle('active', j === current));
+    buttons.forEach((x, j) => {
+      const active = j === current;
+      x.classList.toggle('active', active);
+      x.setAttribute('aria-pressed', String(active));
+    });
   }
   function autoplay() {
     clearInterval(timer);
-    timer = setInterval(() => show(current + 1), 4500);
+    if (!reduceMotion) timer = setInterval(() => show(current + 1), 4500);
   }
   buttons.forEach((b, i) => b.addEventListener('click', () => { show(i); autoplay(); }));
   const gallery = document.getElementById('gallery');
