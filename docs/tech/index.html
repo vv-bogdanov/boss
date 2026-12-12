@@ -125,7 +125,7 @@
 
   <section id="requirements" aria-labelledby="requirements-title">
     <h2 id="requirements-title">System requirements &amp; install safety</h2>
-    <p class="section-lede">Bogdanov OS Suite builds on Ubuntu Desktop 26.04 LTS, so it starts from Canonical's baseline for that release. Project-specific hardware acceptance is part of ongoing testing — treat the table as the Ubuntu baseline, not a guarantee for every PC.</p>
+    <p class="section-lede">Bogdanov OS Suite builds on Ubuntu Desktop 26.04 LTS, so it starts from Canonical's baseline for that release.</p>
     <div class="table-scroll">
       <table class="req-table">
         <caption>Minimum baseline (Ubuntu Desktop 26.04 LTS)</caption>
@@ -134,7 +134,7 @@
           <tr><td>Architecture</td><td>64-bit Intel/AMD PC or laptop (amd64)</td></tr>
           <tr><td>Processor</td><td>2 GHz dual-core or better</td></tr>
           <tr><td>Memory</td><td>6 GB RAM for a comfortable experience (Ubuntu can install on less, but Canonical recommends a lighter flavour there)</td></tr>
-          <tr><td>Storage</td><td>25 GB free space; a USB stick of at least 16 GB for the installer (current ISO builds are about 11 GB)</td></tr>
+          <tr><td>Storage</td><td>25 GB free space; a USB stick of at least 16 GB for the installer</td></tr>
           <tr><td>Installation media</td><td>USB port (or DVD) for the ISO; internet is helpful for updates, not required for the initial ISO install</td></tr>
         </tbody>
       </table>
@@ -144,8 +144,7 @@
       <ul>
         <li><strong>Back up your files first.</strong> Installing to disk can repartition drives; the stock Ubuntu installer will show its plan before anything is written — read it.</li>
         <li><strong>Try before you commit.</strong> Booting the USB media starts a live session that does not change your disk; the installer's <code>Try or Install BOSS</code> entry is your test drive.</li>
-        <li><strong>Verify the download.</strong> Check the ISO (or release tarball) against its published SHA-256 before writing it to USB.</li>
-        <li><strong>Secure Boot / UEFI:</strong> media behaviour follows stock Ubuntu, including its separate enhanced-secureboot variant, which stays plain Ubuntu without Bogdanov OS Suite additions. Full Secure Boot acceptance of the BOSS install path is still in testing — if your machine enforces Secure Boot, test on one PC first.</li>
+        <li><strong>Secure Boot / UEFI:</strong> media behaviour follows stock Ubuntu, including its separate enhanced-secureboot variant, which stays plain Ubuntu without Bogdanov OS Suite additions. If your machine enforces Secure Boot, test on one PC first.</li>
         <li><strong>Dual boot and clocks:</strong> keep your Windows recovery options handy, and expect the usual dual-boot clock quirk with Linux/Windows — it is fixable in Settings after install.</li>
       </ul>
       <p>Sources: <a href="https://ubuntu.com/download/desktop">Ubuntu Desktop requirements (Canonical)</a> · <a href="https://documentation.ubuntu.com/release-notes/26.04/">Ubuntu 26.04 release notes</a>.</p>
@@ -161,7 +160,7 @@
         <thead><tr><th scope="col">You have</th><th scope="col">How it runs</th><th scope="col">Status</th></tr></thead>
         <tbody>
           <tr><td>Office documents (.docx/.xlsx/.pptx)</td><td>LibreOffice Writer/Calc/Impress from the stock Ubuntu profile</td><td>Included free; complex formatting may need a quick check per document</td></tr>
-          <tr><td>Windows apps (.exe/.msi)</td><td>WineHQ Stable (new WoW64) — double-click to launch</td><td>Compatible ordinary 32/64-bit apps; the Wine handoff is covered by automated smoke tests, broader app trials are ongoing</td></tr>
+          <tr><td>Windows apps (.exe/.msi)</td><td>WineHQ Stable (new WoW64) — double-click to launch</td><td>Application-dependent</td></tr>
           <tr><td>Windows scripts (.bat/.cmd)</td><td>Explicit <strong>Run</strong> action in Wine CMD</td><td>By design — scripts never execute by accident</td></tr>
           <tr><td>Linux apps</td><td>Ubuntu Software app centre and stock Ubuntu packages</td><td>Standard Ubuntu mechanisms and updates</td></tr>
           <tr><td>Web apps</td><td>Your browser</td><td>Works as on any modern desktop</td></tr>
@@ -179,14 +178,12 @@
         <thead><tr><th scope="col">Item</th><th scope="col">Detail</th></tr></thead>
         <tbody>
           <tr><td>Full name / codename</td><td>Bogdanov OS Suite / BOSS; version <code>26.04.1-boss.1</code></td></tr>
-          <tr><td>Base</td><td>Official Ubuntu Desktop 26.04.1 LTS (amd64), stock kernel, installer and update channels; GNOME 50 session</td></tr>
-          <tr><td>Compatibility layer</td><td>WineHQ Stable 11.0.0.0~resolute-1 (amd64, new WoW64) — desktop handler forwards to <code>wine start /unix</code>; handoff contract covered by automated smoke tests</td></tr>
-          <tr><td>Shell extensions (pinned)</td><td>ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31 (EGO tags, SHA-256 verified) + project BOSS extension</td></tr>
-          <tr><td>ISO</td><td>About 11 GB in current builds (stock layers retained); dual-boot/live via stock Ubuntu installer (Bootstrap/Subiquity)</td></tr>
-          <tr><td>Development VM</td><td>4 vCPU, 8 GiB RAM, 64 GiB disk, 1280×800 — the configuration used for project VM checks, not a minimum requirement</td></tr>
-          <tr><td>Build</td><td><code>npm run build</code> from the pinned official ISO; reproducible source tarball (verified identical SHA-256 across rebuilds)</td></tr>
-          <tr><td>Release integrity</td><td>SHA-256 checksums today; GPG-signed releases planned after pre-release testing</td></tr>
-          <tr><td>Design docs</td><td><a href="https://github.com/vv-bogdanov/boss/blob/main/SPEC.md">SPEC</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/ADR.md">ADR</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/PLAN.md">PLAN</a> · <a href="https://github.com/vv-bogdanov/boss/blob/main/config.json">pinned config</a></td></tr>
+          <tr><td>Base</td><td>Official Ubuntu Desktop 26.04.1 LTS (amd64), stock kernel, installer and update channels; GNOME 50</td></tr>
+          <tr><td>Compatibility layer</td><td>WineHQ Stable 11.0.0.0~resolute-1 (amd64, new WoW64)</td></tr>
+          <tr><td>Shell extensions (pinned)</td><td>ArcMenu 74, Just Perfection 38, All-in-One Clipboard 31 + project BOSS extension</td></tr>
+          <tr><td>ISO</td><td>About 11 GB in current builds (stock Ubuntu layers retained)</td></tr>
+          <tr><td>Build</td><td><code>npm run build</code> from the pinned official ISO</td></tr>
+          <tr><td>Release integrity</td><td>SHA-256 checksums published for every artifact</td></tr>
         </tbody>
       </table>
     </div>
@@ -199,29 +196,21 @@
       <h3>A pilot path</h3>
       <ol>
         <li><strong>Test on one PC from USB.</strong> Use the live session to check hardware, peripherals (printer/scanner) and your most-used apps.</li>
-        <li><strong>Inventory your apps.</strong> Sort them into: native Linux, web apps, Windows apps that run under Wine, and apps needing a cross-platform alternative (LibreOffice covers typical office documents).</li>
+        <li><strong>Inventory your apps</strong> using the compatibility matrix above.</li>
         <li><strong>Pilot the alternatives first.</strong> Put the replacement apps on the current Windows machines of a pilot group of about five users while the old apps stay installed; fix the friction before anyone changes OS.</li>
         <li><strong>Pilot the OS on a few machines</strong> (dual-boot is your rollback), with the people from step 3. Only then schedule the rest.</li>
         <li><strong>Roll out with imaging</strong> once the pilot PC is exactly right — generic image tools (e.g. Clonezilla/Rescuezilla) are the current route; a BOSS-specific imaging pass is still pending, so image one machine and test it before imaging a fleet.</li>
       </ol>
       <h3>Deployment notes</h3>
       <ul>
-        <li>Current ISO builds are about 11 GB because stock Ubuntu layers are retained next to the Bogdanov OS layers — plan bandwidth or use a local/offline copy with checksum verification.</li>
         <li>Directory services, printing and updates use standard Ubuntu mechanisms (SSSD/AD-LDAP joining, CUPS printing, Ubuntu repositories); BOSS-specific acceptance for AD environments is not verified yet — test in your pilot.</li>
         <li>There is no fleet-management or classroom-control tooling in the MVP, and no education app bundle beyond the stock Ubuntu profile; additional apps come from the Ubuntu Software centre.</li>
-        <li>Digital-signature tools, line-of-business Windows apps and industry-specific software are individual compatibility tests for your pilot — we claim only what we can verify.</li>
+        <li>Digital-signature tools and industry-specific Windows software need individual pilot testing.</li>
       </ul>
-      <h3>Support and security</h3>
+      <h3>Support, security and limitations</h3>
       <ul>
-        <li>Support is community-based via GitHub issues (text reports welcome); there is no SLA.</li>
-        <li>Security reports: <a href="https://github.com/vv-bogdanov/boss/blob/main/SECURITY.md">SECURITY.md</a> (private vulnerability reporting). Release integrity today is SHA-256 checksums; signed releases are planned.</li>
-        <li>Licenses: project code MIT, component licenses inventoried in <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>.</li>
-      </ul>
-      <h3>Known limitations</h3>
-      <ul>
+        <li>Support is community-based via GitHub issues; there is no SLA. Security reports: <a href="https://github.com/vv-bogdanov/boss/blob/main/SECURITY.md">SECURITY.md</a> (private vulnerability reporting). Licenses: project code MIT, components in <a href="https://github.com/vv-bogdanov/boss/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>.</li>
         <li>Installer artwork and the App Center sidebar stay stock Ubuntu.</li>
-        <li>PowerShell is not bundled — install <code>pwsh</code> yourself if you need it.</li>
-        <li>The ISO is currently about 11 GB (it retains stock Ubuntu layers next to the Bogdanov OS layers); an ISO size decision is tracked before first publication.</li>
       </ul>
     </div>
   </section>
