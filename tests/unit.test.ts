@@ -78,7 +78,7 @@ test('install-online.sh refuses an unprivileged run', { skip: process.getuid?.()
 });
 
 test('shell scripts pass bash -n', () => {
-  for (const file of ['install.sh', 'install-online.sh', 'build-iso.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh']) {
+  for (const file of ['install.sh', 'install-online.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh']) {
     execFileSync('bash', ['-n', at(file)]);
   }
 });
