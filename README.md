@@ -18,7 +18,7 @@ sha256sum -c bogdanov-os.iso.sha256
 Or install over your existing Ubuntu Desktop 26.04 LTS (amd64) in one command:
 
 ```bash
-curl -fsSL https://vv-bogdanov.github.io/boss/install.sh | sudo bash
+curl -fsSL https://bogdanov.space/install.sh | sudo bash
 ```
 
 Then log out and back in. What you get:
@@ -46,7 +46,7 @@ Or install Bogdanov OS over your existing Ubuntu Desktop 26.04 LTS
 (amd64) with one command in a terminal:
 
 ```bash
-curl -fsSL https://vv-bogdanov.github.io/boss/install.sh | sudo bash
+curl -fsSL https://bogdanov.space/install.sh | sudo bash
 ```
 
 On a stock profile without curl, download the same URL with python3
