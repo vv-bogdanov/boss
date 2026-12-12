@@ -27,20 +27,24 @@ on:
         default: hosted
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux"]') || 'ubuntu-26.04' }}
     timeout-minutes: 180
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: ".nvmrc"
           cache: npm
@@ -133,23 +137,52 @@ jobs:
           } >> release-notes.md
 
       - name: Upload ISO artifact (7 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bogdanov-os-${{ steps.version.outputs.version }}-iso
           path: output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso
           retention-days: 7
           if-no-files-found: error
 
-      - name: Draft GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload release assets for draft job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          draft: true
-          tag_name: ${{ github.ref_name }}
-          name: Bogdanov OS ${{ steps.version.outputs.version }}
-          body_path: release-notes.md
-          files: |
+          name: bogdanov-os-${{ steps.version.outputs.version }}-assets
+          path: |
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz.sha256
             output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso.sha256
             output/bogdanov-os.iso.sha256
             output/build.json
+            release-notes.md
+          retention-days: 7
+          if-no-files-found: error
+
+  # Draft creation is the only step needing a write token; it runs
+  # in its own job so the (read-only) build job never holds it.
+  release:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bogdanov-os-${{ needs.build.outputs.version }}-assets
+          path: release-assets
+
+      - name: Draft GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          draft: true
+          tag_name: ${{ github.ref_name }}
+          name: Bogdanov OS ${{ needs.build.outputs.version }}
+          body_path: release-assets/release-notes.md
+          files: |
+            release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-source.tar.gz
+            release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-source.tar.gz.sha256
+            release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-amd64.iso.sha256
+            release-assets/**/bogdanov-os.iso.sha256
+            release-assets/**/build.json
