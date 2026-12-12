@@ -67,7 +67,7 @@ def resolve(text):
     """Turn Run-dialog input into an execution plan (see module docstring)."""
     stripped = text.strip()
     if not stripped:
-        return {"kind": "error", "message": "Enter a command."}
+        return {"kind": "error", "message": ""}
     try:
         argv = shlex.split(stripped)
     except ValueError:
@@ -147,8 +147,10 @@ class RunDialog(Adw.ApplicationWindow):
                          margin_top=18, margin_bottom=2, margin_start=18, margin_end=18)
         header.pack_start(Gtk.Image(icon_name="com.devolutions.remotedesktopmanager", pixel_size=24, margin_start=11))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.append(Gtk.Label(label="Open:", valign=Gtk.Align.CENTER))
+        open_label = Gtk.Label(label=GLib.dgettext("gtk40", "_Open"), valign=Gtk.Align.CENTER, use_mnemonic=True)
+        row.append(open_label)
         self._entry = Gtk.Entry(hexpand=True, valign=Gtk.Align.CENTER)
+        open_label.set_mnemonic_widget(self._entry)
         self._entry.connect("activate", lambda _entry: self._run())
         self._entry.connect("notify::text", self._on_entry_text)
         entry_keys = Gtk.EventControllerKey()
@@ -182,13 +184,14 @@ class RunDialog(Adw.ApplicationWindow):
         # margin and the window's bottom shadow, the visual inset
         # below the buttons equals the 34px entry-to-buttons gap
         # (layout spacing 12px + top margin 22px).
-        ok = Gtk.Button(label=GLib.dgettext("gtk40", "_OK"), sensitive=False)
+        ok = Gtk.Button(label=GLib.dgettext("gtk40", "_OK").replace("_", ""), sensitive=False)
         ok.add_css_class("suggested-action")
         self._ok_button = ok
         ok.connect("clicked", lambda _button: self._run())
-        cancel = Gtk.Button(label=GLib.dgettext("gtk40", "_Cancel"))
+        cancel = Gtk.Button(label=GLib.dgettext("gtk40", "_Cancel").replace("_", ""))
         cancel.connect("clicked", lambda _button: self.close())
-        browse = Gtk.Button(label=GLib.dgettext("gtk40", "Browse…"))
+        browse = Gtk.Button(icon_name="folder-open-symbolic")
+        browse.set_tooltip_text(GLib.dgettext("gtk40", "_Open").replace("_", ""))
         browse.connect("clicked", lambda _button: self._browse())
         size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         for button in (ok, cancel, browse):
@@ -267,7 +270,7 @@ class RunDialog(Adw.ApplicationWindow):
 
     def _browse(self):
         chooser = Gtk.FileChooserNative(
-            title=GLib.dgettext("gtk40", "Open"),
+            title=GLib.dgettext("gtk40", "_Open").replace("_", ""),
             action=Gtk.FileChooserAction.OPEN,
             accept_label=GLib.dgettext("gtk40", "_Open"),
             cancel_label=GLib.dgettext("gtk40", "_Cancel"),
@@ -294,7 +297,8 @@ class RunDialog(Adw.ApplicationWindow):
             return
         plan = resolve(text)
         if plan["kind"] == "error":
-            self._fail(plan["message"])
+            if plan["message"]:
+                self._fail(plan["message"])
             return
         ok, message = execute(plan)
         if not ok:
