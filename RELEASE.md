@@ -46,6 +46,13 @@ From STEP.md, the items that must be current before a public release:
    warns and skips; no manual uploads.
 4. `npm run check` green on the exact tree being tagged; host
    provisioned via `npm run setup`.
+5. Clean-clone rehearsal (added after the first tag run failed):
+   in an empty directory, `git clone --depth 1 --branch v<version>
+   <repo-url> .` must succeed — this repo is SHA-256 object format,
+   so `actions/checkout` shallow/SHA fetches fail on it and the
+   workflow clones explicitly. Also keep the workflow's hosted tool
+   list and `npm run setup` packages in sync (a missing
+   `gir1.2-gtk-4.0` broke the first run's Run-dialog tests).
 
 ## Cutting a release
 

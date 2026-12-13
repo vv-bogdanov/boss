@@ -83,6 +83,19 @@ export async function runChecks(): Promise<void> {
     if (!releaseTxt.includes(pkg.version)) throw new Error(`overlay release.txt does not mention ${pkg.version}.`);
     const lock = JSON.parse(await readFile(at('package-lock.json'), 'utf8')) as { version?: string };
     if (lock.version !== pkg.version) throw new Error(`package-lock.json version does not match package.json (${pkg.version}).`);
+    const pinMatch = online.match(/^TARBALL_SHA256="\$\{BOGDANOV_TARBALL_SHA256:-([0-9a-f]*)\}"$/m);
+    if (!pinMatch) throw new Error('install.sh TARBALL_SHA256 assignment line missing or malformed.');
+    const pin = pinMatch[1];
+    if (pin) {
+      const tagCheck = spawnSync('git', ['tag', '--points-at', 'HEAD'], { encoding: 'utf8' });
+      const tags = (tagCheck.stdout ?? '').split('\n').map(tag => tag.trim());
+      if (tags.includes(`v${pkg.version}`)) {
+        const pkgRun = spawnSync('bash', [at('scripts/package-source.sh')], { encoding: 'utf8', cwd: root });
+        if (pkgRun.status !== 0) throw new Error(`package-source failed during pin verification: ${(pkgRun.stderr ?? '').slice(-500)}`);
+        const builtSha = (await readFile(at('output', `bogdanov-os-${pkg.version}-source.tar.gz.sha256`), 'utf8')).split(/\s+/)[0];
+        if (builtSha !== pin) throw new Error(`pinned tarball sha ${pin} != built ${builtSha} (repin after the last tree change).`);
+      }
+    }
   });
 
   await step('desktop entries', async () => {
