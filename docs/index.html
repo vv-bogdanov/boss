@@ -171,6 +171,7 @@
   .install-card p { margin: 0; color: var(--muted); }
   .install-card ol { margin: 0; padding-left: 1.3rem; color: var(--muted); }
   .install-card .button { justify-content: center; margin-top: auto; }
+  .install-card .card-links { text-align: center; }
   .term {
     position: relative; background: #101828; color: #eef2fa; border-radius: 14px;
     padding: 2.8rem 1rem .9rem; overflow-x: auto;
@@ -249,7 +250,6 @@
         <a class="button" href="https://get.bogdanov.space/boss.iso">⬇ Download ISO</a>
         <a class="button secondary" href="#install-ubuntu">Install on Ubuntu</a>
       </p>
-      <p><small><a href="https://get.bogdanov.space/boss.iso.sha256">boss.iso.sha256</a> · <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a></small></p>
       <p class="hero-note">Free forever · No account, no telemetry, no subscription · Try it live from USB before installing.<br><a href="https://get.bogdanov.space/boss.iso.sha256">boss.iso.sha256</a> · <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a></p>
     </div>
 
@@ -323,7 +323,7 @@
           <li>Boot from USB, try the live desktop, then choose <strong>Try or Install BOSS</strong>.</li>
         </ol>
         <a class="button" href="https://get.bogdanov.space/boss.iso">⬇ Download ISO — free</a>
-        <p><small><a href="https://get.bogdanov.space/boss.iso.sha256">boss.iso.sha256</a> · <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a></small></p>
+        <p class="card-links"><small><a href="https://get.bogdanov.space/boss.iso.sha256">boss.iso.sha256</a> · <a href="https://github.com/vv-bogdanov/boss/releases">GitHub Releases</a></small></p>
       </div>
       <div class="install-card" id="install-ubuntu">
         <span class="icon" aria-hidden="true" style="font-size:2rem">🐧</span>
@@ -335,6 +335,7 @@
         </div>
         <p>Paste into a terminal, log out and back in — done. Re-running the same command refreshes everything to the latest release.</p>
         <a class="button secondary" href="#faq">Questions? Read the FAQ</a>
+        <p class="card-links"><small><a href="https://bogdanov.space/install.sh">install.sh</a> · <a href="tech/">Technical details</a></small></p>
       </div>
     </div>
   </section>
