@@ -29,10 +29,21 @@ mkdir -p output
 # empty before archiving: the extracted copy runs in apply mode and
 # never reads the pin, and normalizing keeps the checksum stable
 # whether or not the pin commit has landed yet. Sorted entries,
-# commit-time mtimes, fixed ownership and a headerless gzip stream
+# release-date mtimes, fixed ownership and a headerless gzip stream
 # keep the bytes identical. Override the timestamp with
 # SOURCE_DATE_EPOCH.
-epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
+# Epoch: the release date from CHANGELOG.md (stable across the pin
+# commit itself), falling back to HEAD commit time, then 0.
+if [[ -z ${SOURCE_DATE_EPOCH:-} ]]; then
+  release_date=$(sed -n "s/^## \[$version\] - \([0-9-]*\).*/\1/p" CHANGELOG.md | head -1)
+  if [[ -n $release_date ]]; then
+    epoch=$(date -u -d "$release_date" +%s)
+  else
+    epoch=$(git log -1 --format=%ct 2>/dev/null || echo 0)
+  fi
+else
+  epoch=$SOURCE_DATE_EPOCH
+fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 git archive HEAD | tar -x -C "$stage"

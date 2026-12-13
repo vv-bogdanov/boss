@@ -7,7 +7,7 @@ project versions releases as `<ubuntu-version>-boss.<n>`
 
 ## [Unreleased]
 
-## [26.04.1-boss.1] - 2026-12-11
+## [26.04.1-boss.1] - 2026-12-13
 
 First pre-release line (not yet published; final Live/installed
 acceptance deferred to pre-release testing).
