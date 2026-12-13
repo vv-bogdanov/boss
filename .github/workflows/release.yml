@@ -231,3 +231,7 @@ jobs:
             release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-amd64.iso.sha256
             release-assets/**/boss.iso.sha256
             release-assets/**/build.json
+            release-assets/**/bogdanov-os_${{ needs.build.outputs.version }}_amd64.deb
+            release-assets/**/Packages
+            release-assets/**/Packages.gz
+            release-assets/**/Release
