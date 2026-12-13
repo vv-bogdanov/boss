@@ -59,6 +59,8 @@ verify_root() {
   check_ext_version just-perfection-desktop@just-perfection
   check_ext_version all-in-one-clipboard@NiffirgkcaJ.github.com
   grep -q '"uuid": "boss@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json" || fail 'boss metadata'
+  test -x "$r/opt/OpenCode/ai.opencode" || fail 'opencode desktop binary'
+  grep -q '^Exec=/opt/OpenCode/ai.opencode' "$r/usr/share/applications/ai.opencode.desktop.desktop" || fail 'opencode desktop entry'
   test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
   for wrapper in taskmgr cmd cmd.exe explorer notepad regedit control diskmgmt.msc appwiz.cpl tracert ipconfig dir cls copy move ren md rd findstr where ver path tasklist calc edit del erase netstat route arp boss-alias-notice; do
     test -x "$r/usr/local/bin/$wrapper" || fail "$wrapper wrapper missing"

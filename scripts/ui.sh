@@ -127,6 +127,15 @@ fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/L
   '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986' 'all-in-one-clipboard-LICENSE.txt'
 echo "[timing] ui extensions vendoring: $(( $(date +%s) - ui_t0 ))s"
 
+# OpenCode Desktop: pinned official .deb (ADR-072), installed via
+# apt so its GTK dependencies resolve from Ubuntu repositories.
+# The SHA-256 is the release's published SHA256SUMS entry.
+fetch 'https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-desktop-linux-amd64.deb' \
+  "$stage_root/opencode-desktop.deb" \
+  '9c0b7bb8da25c628a7dec41779d242b0fc330a6577238e29d382eb636324d3f2' 'opencode-desktop.deb'
+chroot "$target" apt-get install -y --no-install-recommends "/var/tmp/bogdanov-ui/opencode-desktop.deb"
+rm -f -- "$stage_root/opencode-desktop.deb"
+
 # BOSS itself, copied from the single source of truth in extensions/
 # (the dev loader/watcher in scripts/boss-watch.ts is host-only).
 boss_dest="$target/usr/share/gnome-shell/extensions/boss@bogdanov-os"
@@ -427,6 +436,7 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tjust-perfection-desktop@just-perfection 38 (EGO tag 79677)\n'
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
   printf 'extension\tboss@bogdanov-os (repo extensions/boss@bogdanov-os)\n'
+  printf 'application\topencode-desktop 2.5.1 (official .deb, SHA-256 verified, dock-pinned)\n'
   printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
   printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'
