@@ -1,112 +1,72 @@
-# Bogdanov OS
+<h1 align="center">BOSS</h1>
+<p align="center"><strong>Bogdanov OS Suite</strong> — Windows habits. Linux freedom.</p>
 
-Bogdanov OS is an Ubuntu Desktop LTS project that brings familiar Windows workflows to GNOME and aims to run compatible Windows apps through Wine.
+<p align="center">
+  <a href="https://bogdanov.space"><img alt="Website: up" src="https://img.shields.io/website?url=https%3A%2F%2Fbogdanov.space%2F&amp;label=website"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/vv-bogdanov/boss"></a>
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/vv-bogdanov/boss">
+  <a href="https://bogdanov.space/download/bogdanov-os.iso"><img alt="Download ISO" src="https://img.shields.io/badge/Download%20ISO-bogdanov.space-2563eb"></a>
+</p>
 
-**Early development.** The project pins Ubuntu Desktop 26.04.1 LTS (amd64). The build targets WineHQ Stable with new WoW64, EXE/MSI file associations, the assembled COOKBOOK UI (extensions, BOSS Start, icons, cursors, wallpapers) and BOSS branding in GRUB/os-release. The current ISO passes 72 post-build checks and an autoinstall fresh-install VM run; full manual acceptance and real EXE/MSI trials are still pending (see STEP.md). Bottles is not used.
+<p align="center">A free Ubuntu 26.04 LTS desktop that feels like home: Start menu, taskbar, shortcuts and icons you already know — on a light base that stays cool, quiet and easy on battery. Windows <code>.exe</code>/<code>.msi</code> apps run through Wine, LibreOffice is included, and your updates stay stock Ubuntu/WineHQ. No account, no telemetry, no subscription.</p>
 
-![Bogdanov OS desktop: BOSS welcome on the first-run screen, bottom panel, Windows-style icons](assets/screenshot-desktop.png)
+<p align="center"><img src="assets/screenshot-desktop.png" width="860" alt="Bogdanov OS Suite desktop: welcome screen, bottom panel and Windows-style icons"></p>
 
-## TL;DR
+## 💿 Download & install the ISO
 
-Install on a fresh machine (write the ISO to USB, boot it, use the stock installer):
+**[⬇ Download bogdanov-os.iso](https://bogdanov.space/download/bogdanov-os.iso)** (about 11 GB) · then:
 
 ```bash
-# after downloading bogdanov-os.iso (stable latest-release name; see Install below)
-sha256sum -c bogdanov-os.iso.sha256
+sha256sum -c bogdanov-os.iso.sha256   # verify the download
 ```
 
-Or install over your existing Ubuntu Desktop 26.04 LTS (amd64) in one command:
+1. Write the ISO to a USB stick (16 GB or larger).
+2. Boot from USB — try the live desktop first, nothing on your disk changes.
+3. Choose **Try or Install BOSS** and follow the stock Ubuntu installer.
+
+Needs a 64-bit PC or laptop with 6 GB RAM and 25 GB free disk ([details](https://bogdanov.space/tech/#requirements)).
+
+## 🐧 Install over your Ubuntu
+
+On Ubuntu Desktop 26.04 LTS (amd64), apply Bogdanov OS Suite in place — your files and settings are preserved:
 
 ```bash
 curl -fsSL https://bogdanov.space/install.sh | sudo bash
 ```
 
-Then log out and back in. What you get:
+No `curl`? Download the script with python3, inspect it, and run `sudo bash install.sh` instead. Log out and back in afterwards; re-running the command refreshes everything to the latest release.
 
-- Familiar Windows workflows on GNOME: bottom taskbar with a Start button and system-tools menu, Super+R Run dialog, Super+E/I/V shortcuts, centered Start menu.
-- Windows apps through WineHQ Stable: double-click `.exe`/`.msi`, BAT/CMD via the Run dialog, menu entries for installed programs.
-- Comfortable terminal: `dir`, `del`, `cls`, `ipconfig`, `netstat` and friends work as Windows-style wrappers (with a one-time notice suggesting the native command).
-- Stock-safe updates: Ubuntu (including the `-updates` pocket) and WineHQ updates install automatically; no telemetry, account optional.
+## ✨ What you get
 
-## Install
+- 🖥️ **Familiar desktop** — centered Start menu, bottom taskbar, Super+E/I/V/R shortcuts, Super+. emoji picker
+- 🍷 **Windows apps via Wine** — double-click `.exe`/`.msi`; BAT/CMD via an explicit Run action
+- 🆓 **Free office suite** — LibreOffice Writer, Calc and Impress, no license or subscription
+- ⌨️ **Comfortable terminal** — `dir`, `del`, `cls`, `ipconfig`, `netstat` and friends as Windows-style wrappers
+- 🔄 **Stock-safe updates** — Ubuntu (including `-updates`) and WineHQ updates install automatically
 
-Public releases are not published yet. A local build produces
-`output/bogdanov-os-26.04.1-boss.1-amd64.iso` with a `.sha256` checksum file next
-to it.
+Known limits are short: installer artwork and the App Center sidebar stay stock Ubuntu, and PowerShell is not bundled — details on the [technical page](https://bogdanov.space/tech/).
 
-1. Verify the download: `sha256sum -c bogdanov-os.iso.sha256` (the unversioned
-   stable name always points at the latest release; versioned filenames such
-   as `bogdanov-os-26.04.1-boss.1-amd64.iso` are published alongside it).
-2. Write the ISO to a USB drive with a standard imaging tool. The drive
-   will be erased.
-3. Boot from the USB drive, choose "Try or Install BOSS" in the GRUB
-   menu, and use the stock Ubuntu installer.
+## 🔨 Build from source
 
-Or install Bogdanov OS over your existing Ubuntu Desktop 26.04 LTS
-(amd64) with one command in a terminal:
+Needs an Ubuntu 26.04 amd64 host with Node.js 24, Docker, ~100 GB free disk and KVM for VM runs:
 
 ```bash
-curl -fsSL https://bogdanov.space/install.sh | sudo bash
-```
-
-On a stock profile without curl, download the same URL with python3
-to a file, inspect it, and run `sudo bash install.sh` instead. The
-script downloads the pinned release tarball, verifies its SHA-256
-checksum, and applies Bogdanov OS to the running system (WineHQ,
-extensions, icons, wrappers, branding). Your user settings are
-preserved; log out and back in afterwards for the desktop changes to
-take effect. Running the same command again refreshes the Bogdanov
-components to the pinned release. (Publishing the release tarball and
-filling in the pinned checksum in `install.sh` is part of the
-release process in [STEP.md](STEP.md).)
-
-Known limitations of the current build: the installer artwork and the
-App Center sidebar are stock Ubuntu; PowerShell is not included (install
-it yourself through Ubuntu's software sources if needed); the ISO is
-currently about 11 GB because it retains the stock Ubuntu layers next to
-the layered Bogdanov OS roots.
-
-## Build from source
-
-Use an Ubuntu 26.04 amd64 host with Node.js 24, npm, an internet connection, and about 100 GB free for source files, root filesystems, the ISO, and a VM. Builds require access to a running Docker daemon; root filesystem operations run in its private mount namespace. VM testing requires hardware virtualization and read/write access to `/dev/kvm`. A graphical session is needed for the VM viewer.
-
-```bash
-nvm install          # If you use nvm
-nvm use
+nvm install && nvm use   # if you use nvm
 npm ci
-npm run setup        # Install host packages and check the environment
-npm run build        # Verify the Ubuntu ISO and write the build to output/
-npm run vm:installer # Open the built ISO for manual installation
-npm run vm:desktop   # Or install automatically and open the installed GNOME VM
+npm run setup            # host packages and environment check (uses sudo)
+npm run build            # verify the official ISO, build into output/
+npm run vm:desktop       # boot the result in a VM
 ```
 
-If Node.js 24 is already installed, start at `npm ci`. Run the build as your regular user. The setup command uses `sudo` to install host packages, including Docker. Configure Docker daemon access on the host before building; the build reports an actionable error if it cannot connect.
+All commands, VM profiles and troubleshooting: [development workflow](PLAN.md#development-workflow).
 
-| Command | Purpose |
-| --- | --- |
-| `npm run doctor` | Check host tools, KVM access, and SPICE. |
-| `npm run preload` | Download and verify the official Ubuntu ISO. |
-| `npm test` | Run project tests, including EXE/MSI forwarding contracts to Wine. |
-| `npm run vm:start -- --profile manual` | Boot the manually installed VM from its disk. |
+## 📚 Documentation
 
-The tests use a stand-in for Wine. See the [development workflow](PLAN.md#development-workflow) for VM controls, the separate theme VM, and troubleshooting.
+[SPEC](SPEC.md) · [PLAN](PLAN.md) · [ADR](ADR.md) · [COOKBOOK](COOKBOOK.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [Third-party licenses](THIRD_PARTY_LICENSES.md) · [Website](https://bogdanov.space) · [Technical details](https://bogdanov.space/tech/)
 
-The automatic VM uses `bogdanov` / `bogdanov` and keeps its disk between runs. Use `-- --fresh` for a new installation; the old VM directory is archived. Test credentials and automatic login are confined to the VM seed, outside the product ISO.
+## 🤝 Contributing
 
-`npm run build` reuses customized root filesystems when project inputs match. Use `npm run build -- --fresh` to rebuild them with current stable packages. Installed systems receive Ubuntu updates automatically (stock unattended-upgrades, including the regular updates pocket) and Wine updates through the official WineHQ APT source, which the image adds to unattended-upgrades; build manifests record the package versions.
+Bug reports and feature requests as text issues — see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports via the private reporting in [SECURITY.md](SECURITY.md). Pull requests are not accepted at this stage.
 
-## Documentation
-
-- [Specification](SPEC.md) · MVP requirements
-- [Development plan](PLAN.md) · Roadmap, workflows, and engineering notes
-- [Architecture decisions](ADR.md) · Accepted product and technical decisions
-- [GNOME cookbook](COOKBOOK.md) · Local desktop recipes and rollback steps
-- [Working agreements](AGENTS.md) · Contribution and verification rules
-- [Contributing](CONTRIBUTING.md) · How to report bugs and request features
-- [Third-party licenses](THIRD_PARTY_LICENSES.md) · Components, licenses, and source links
-- [Application research](research/topapps/README.md) · Windows app download snapshots and future candidates
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md): bug reports and feature requests
-as text issues. Pull requests are not accepted at this stage.
+---
+<sub>Bogdanov OS Suite (BOSS) is an independent project, not affiliated with or endorsed by Microsoft or Canonical. Microsoft, Windows and Ubuntu are trademarks of their respective owners; names are used only to describe compatibility and workflows.</sub>
