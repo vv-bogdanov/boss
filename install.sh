@@ -23,7 +23,7 @@ TARBALL_URL="${BOGDANOV_TARBALL_URL:-https://github.com/vv-bogdanov/boss/release
 # RELEASE_VERSION at release time (see scripts/package-source.sh,
 # which prints the checksum; the tarball build normalizes this line
 # out, so pinning never changes the tarball being pinned).
-TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-48814a17f62e0e728158ffbb7b78ad09727507a353e14bdd4bc10d3db646341d}"
+TARBALL_SHA256="${BOGDANOV_TARBALL_SHA256:-0b14256c00a58db4ff778cd35ccc3170cc0827d76961e05e4849cd3c912c5444}"
 
 _script_source="${BASH_SOURCE[0]:-}"
 if [[ -n $_script_source && -f $_script_source ]]; then
