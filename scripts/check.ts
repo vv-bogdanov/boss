@@ -61,7 +61,8 @@ export async function runChecks(): Promise<void> {
 
   await step('shellcheck', async () => {
     if (!await findBinary('shellcheck')) throw new Error('shellcheck missing. Run npm run setup.');
-    run('shellcheck', shellScripts.map(file => at(file)));
+    // -x follows `source` directives (scripts/pins.sh via ui.sh).
+    run('shellcheck', ['-x', ...shellScripts.map(file => at(file))]);
   });
 
   await step('python (pyflakes + compile)', async () => {
