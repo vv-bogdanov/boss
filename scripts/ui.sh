@@ -24,6 +24,9 @@ if [[ $live == 1 && $target != / ]] || [[ $live != 1 && ( $target == / || ! -f $
   exit 2
 fi
 
+# shellcheck source=scripts/pins.sh
+source "$script_dir/pins.sh"
+
 stage_root="$target/var/tmp/bogdanov-ui"
 trap 'rm -rf -- "$stage_root"' EXIT
 
@@ -118,23 +121,28 @@ install_extension() {
 }
 
 ui_t0=$(date +%s)
-install_extension 'arcmenu@arcmenu.com' 75483 'ef414c90dcb5f2b0c6ccb5f8e59fd9963c584789d3d8d26740ddb731100c4b40'
-install_extension 'just-perfection-desktop@just-perfection' 79677 'ed221318cc0b652d7aabad9dbdebe9f2c4e6e13003b37b601b8c6556fb8294c3'
-install_extension 'all-in-one-clipboard@NiffirgkcaJ.github.com' 75818 '0ea9ce32f02320fc70ac40342b7b361d78dca608b90fa485e0e15f50b928ab23'
+install_extension 'arcmenu@arcmenu.com' "$ARCMENU_TAG" "$ARCMENU_SHA"
+install_extension 'just-perfection-desktop@just-perfection' "$JUSTPERFECTION_TAG" "$JUSTPERFECTION_SHA"
+install_extension 'all-in-one-clipboard@NiffirgkcaJ.github.com' "$AIO_TAG" "$AIO_SHA"
 # The AIO EGO zip ships no LICENSE; install the pinned upstream GPL-3 text.
 fetch 'https://raw.githubusercontent.com/NiffirgkcaJ/all-in-one-clipboard/main/LICENSE' \
   "$target/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" \
-  '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986' 'all-in-one-clipboard-LICENSE.txt'
+  "$AIO_LICENSE_SHA" 'all-in-one-clipboard-LICENSE.txt'
 echo "[timing] ui extensions vendoring: $(( $(date +%s) - ui_t0 ))s"
 
 # OpenCode Desktop: pinned official .deb (ADR-072), installed via
 # apt so its GTK dependencies resolve from Ubuntu repositories.
 # The SHA-256 is the release's published SHA256SUMS entry.
-fetch 'https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-desktop-linux-amd64.deb' \
-  "$stage_root/opencode-desktop.deb" \
-  '9c0b7bb8da25c628a7dec41779d242b0fc330a6577238e29d382eb636324d3f2' 'opencode-desktop.deb'
-chroot "$target" apt-get install -y --no-install-recommends "/var/tmp/bogdanov-ui/opencode-desktop.deb"
-rm -f -- "$stage_root/opencode-desktop.deb"
+# BOSS_UI_SKIP_APT=1 (deb postinst context: apt cannot nest inside
+# a dpkg maintainer script) skips this step; the bogdanov-os deb
+# does not own OpenCode, which self-updates via its own updater.
+if [[ ${BOSS_UI_SKIP_APT:-0} != 1 ]]; then
+  fetch "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-desktop-linux-amd64.deb" \
+    "$stage_root/opencode-desktop.deb" \
+    "$OPENCODE_DEB_SHA" 'opencode-desktop.deb'
+  chroot "$target" apt-get install -y --no-install-recommends "/var/tmp/bogdanov-ui/opencode-desktop.deb"
+  rm -f -- "$stage_root/opencode-desktop.deb"
+fi
 
 # BOSS itself, copied from the single source of truth in extensions/
 # (the dev loader/watcher in scripts/boss-watch.ts is host-only).
@@ -175,7 +183,7 @@ PY
 # The upstream installer creates Win11 + Win11-dark under
 # /usr/share/icons; COOKBOOK fixups are then applied on top.
 ui_t0=$(date +%s)
-win11_sha='358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a'
+win11_sha=$WIN11_SHA
 # Bump when the fixup/alias logic below changes: the shared tree cache
 # is keyed by tarball SHA plus this version.
 icons_cache_version=5
@@ -192,9 +200,9 @@ if [[ -n $icons_cache_dir && -f $icons_cache_dir/Win11/index.theme && -f $icons_
     cp -a -- "$icons_cache_dir/$theme" "$target/usr/share/icons/$theme"
   done
 else
-win11_archive="$stage_root/Win11-a5b460a.tar.gz"
-fetch 'https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/a5b460a407da143b32f19a503d7fcebb3edf2371' \
-  "$win11_archive" "$win11_sha" 'Win11-a5b460a.tar.gz'
+win11_archive="$stage_root/Win11-$WIN11_SHORT.tar.gz"
+fetch "https://codeload.github.com/yeyushengfan258/Win11-icon-theme/tar.gz/$WIN11_COMMIT" \
+  "$win11_archive" "$win11_sha" "Win11-$WIN11_SHORT.tar.gz"
 unpack_tar "$win11_archive" "$stage_root/win11"
 rm -f -- "$win11_archive"
 win11_src=$(echo "$stage_root"/win11/Win11-icon-theme-*)
@@ -400,32 +408,11 @@ echo "[timing] ui logos+distributor+fallback: $(( $(date +%s) - ui_t0 ))s"
 # with the deferred boot-screen phase.
 schemas="$target/usr/share/glib-2.0/schemas"
 mkdir -p -- "$schemas"
-cat > "$schemas/99_bogdanov.gschema.override" <<'EOF'
-# Bogdanov schema overrides (higher number wins over Ubuntu 10_* defaults).
-[org.gnome.desktop.interface:GNOME-Greeter]
-cursor-theme='yaru-white'
-
-[org.gnome.desktop.interface]
-font-name='Noto Sans 11'
-monospace-font-name='Noto Sans Mono 11'
-
-[org.gnome.desktop.background:ubuntu]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
-
-[org.gnome.desktop.screensaver:ubuntu]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
-
-[org.gnome.desktop.background:GNOME-Greeter]
-picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
-
-[org.gnome.login-screen]
-logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
-
-[org.gnome.Ptyxis.Profile]
-palette='gnome'
-EOF
+# Tracked source of truth lives in overlay/; install.sh's overlay
+# copy (or the bogdanov-os deb payload) may already have placed it.
+if [[ -f $repo_dir/overlay/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override ]]; then
+  cp -- "$repo_dir/overlay/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" "$schemas/99_bogdanov.gschema.override"
+fi
 chroot "$target" glib-compile-schemas /usr/share/glib-2.0/schemas
 chroot "$target" dconf update
 

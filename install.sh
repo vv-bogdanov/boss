@@ -143,7 +143,7 @@ while IFS= read -r -d '' source; do
   mkdir -p -- "$(dirname -- "$destination")"
   overwrite=0
   case $relative in
-    usr/local/bin/*|usr/libexec/*|usr/share/bogdanov-os/*|usr/share/applications/bogdanov-wine.desktop|usr/share/applications/org.bogdanov.RunDialog.desktop|usr/share/backgrounds/bogdanov-wallpaper-*|usr/share/pixmaps/boss-*|usr/share/pixmaps/distributor-logo*|usr/share/keyrings/bogdanov-*|etc/apt/sources.list.d/bogdanov-*|etc/apt/apt.conf.d/90-bogdanov-*|etc/default/grub.d/20-bogdanov.cfg|etc/dconf/db/local.d/00-bogdanov-ui|etc/dconf/profile/user|etc/dconf/profile/ubuntu) overwrite=1 ;;
+    usr/local/bin/*|usr/libexec/*|usr/share/bogdanov-os/*|usr/share/applications/bogdanov-wine.desktop|usr/share/applications/org.bogdanov.RunDialog.desktop|usr/share/backgrounds/bogdanov-wallpaper-*|usr/share/pixmaps/boss-*|usr/share/pixmaps/distributor-logo*|usr/share/keyrings/bogdanov-*|usr/share/glib-2.0/schemas/99_bogdanov.gschema.override|etc/apt/sources.list.d/bogdanov-*|etc/apt/apt.conf.d/90-bogdanov-*|etc/default/grub.d/20-bogdanov.cfg|etc/dconf/db/local.d/00-bogdanov-ui|etc/dconf/profile/user|etc/dconf/profile/ubuntu) overwrite=1 ;;
   esac
   if [[ ! -e $destination && ! -L $destination || $relative == usr/share/applications/bogdanov-wine.desktop || $relative == usr/share/bogdanov-os/* || ( $live == 1 && $overwrite == 1 ) ]]; then
     cp -- "$source" "$destination"

@@ -1,0 +1,24 @@
+# Bogdanov schema overrides (higher number wins over Ubuntu 10_* defaults).
+[org.gnome.desktop.interface:GNOME-Greeter]
+cursor-theme='yaru-white'
+
+[org.gnome.desktop.interface]
+font-name='Noto Sans 11'
+monospace-font-name='Noto Sans Mono 11'
+
+[org.gnome.desktop.background:ubuntu]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
+
+[org.gnome.desktop.screensaver:ubuntu]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+
+[org.gnome.desktop.background:GNOME-Greeter]
+picture-uri='file:///usr/share/backgrounds/bogdanov-wallpaper-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/bogdanov-wallpaper-dark.jpg'
+
+[org.gnome.login-screen]
+logo='/usr/share/pixmaps/boss-logo-text-dark.svg'
+
+[org.gnome.Ptyxis.Profile]
+palette='gnome'
