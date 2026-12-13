@@ -199,6 +199,12 @@ repository (outside MVP scope, ADR-006) and without new modules.
       builtin workaround — no modules installed for these now (`del`/
       `erase` → `rm` and `netstat`/`route`/`arp` → `ss`/`ip` aliases are
       done, no modules needed).
+- [ ] Online-installer support for the latest interim Ubuntu
+      (planned post-MVP, user decision 2026-12-12; ISO stays
+      LTS-only): parameterize `ui.sh` extension pins per GNOME
+      Shell major version, relax the 26.04/resolute guards in
+      `install.sh`/`verify_root` to a supported-release list, test
+      script installation on the interim release in a VM.
 - [ ] Build-time Ubuntu upgrades (planned for the second release,
       user decision 2026-12-12): in `components.sh` run
       `apt-get upgrade -y` with kernel packages held
