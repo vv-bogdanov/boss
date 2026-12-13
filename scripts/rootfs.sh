@@ -74,7 +74,7 @@ verify_root() {
   for ext in arcmenu@arcmenu.com just-perfection-desktop@just-perfection all-in-one-clipboard@NiffirgkcaJ.github.com boss@bogdanov-os; do
     test -f "$r/usr/share/gnome-shell/extensions/$ext/schemas/gschemas.compiled" || fail "schemas not compiled: $ext"
   done
-  test -e "$r/usr/share/icons/yaru-white/cursors/default" || fail 'cursor symlink'
+  test -e "$r/usr/share/icons/Yaru-White/cursors/default" || fail 'cursor symlink'
   test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-light.jpg" || fail 'wallpaper light'
   test -s "$r/usr/share/backgrounds/bogdanov-wallpaper-dark.jpg" || fail 'wallpaper dark'
   grep -q 'boss-logo-text-dark.svg' "$r/usr/share/glib-2.0/schemas/99_bogdanov.gschema.override" || fail 'login-screen logo override'

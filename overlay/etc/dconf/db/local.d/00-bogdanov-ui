@@ -3,8 +3,7 @@
 # Values follow COOKBOOK.md steps 7, 14, 17, 20-22, 24-26.
 
 [org/gnome/desktop/interface]
-cursor-theme='yaru-white'
-cursor-size=32
+cursor-theme='Yaru-White'
 clock-show-date=false
 clock-show-weekday=false
 gtk-theme='Yaru-blue'

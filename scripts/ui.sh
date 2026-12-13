@@ -172,7 +172,7 @@ chroot "$target" glib-compile-schemas '/usr/share/gnome-shell/extensions/boss@bo
 # copied: Ubuntu already ships it under the same name. cp -a preserves
 # the themes' symlinks (default, hashed names, resize arrows), which
 # the overlay copy in install.sh would skip.
-for theme in yaru-white 'Yaru Inverted'; do
+for theme in Yaru-White Yaru-Inverted; do
   destination="$target/usr/share/icons/$theme"
   rm -rf -- "$destination"
   mkdir -p -- "$(dirname -- "$destination")"
@@ -442,7 +442,7 @@ chroot "$target" dconf update
 
 mkdir -p -- "$target/usr/share/bogdanov-os"
 {
-  printf 'cursor-theme\tyaru-white size32 (boss-cursor)\n'
+  printf 'cursor-theme\tYaru-White (boss-cursor), stock size 24\n'
   printf 'extension\tarcmenu@arcmenu.com 74 (EGO tag 75483)\n'
   printf 'extension\tjust-perfection-desktop@just-perfection 38 (EGO tag 79677)\n'
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'

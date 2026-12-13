@@ -18,7 +18,7 @@ components. Our own code and build tooling are MIT-licensed (see
 | Grand Theft Focus (idea attribution) | BOSS reimplementation | MIT (BOSS code) | https://extensions.gnome.org/extension/5410/grand-theft-focus/ | Original BOSS implementation; the idea is credited in `extension.js` |
 | Win11 icon theme | commit `a5b460a` | GPL-3.0 | https://github.com/yeyushengfan258/Win11-icon-theme | `COPYING` in the installed `Win11`/`Win11-dark` themes |
 | Yaru themes and cursors (Ubuntu base) | Ubuntu 26.04 | GPL-3.0 / CC-BY-SA per component notices | https://ubuntu.com/legal | Notices inside the installed themes |
-| Cursor themes in `boss-cursor/` | yaru-white, Yaru Inverted | CC-BY-SA-4.0 | See `boss-cursor/README.md` | `LICENSE_CCBYSA` and `THIRD-PARTY-NOTICE.txt` in each theme |
+| Cursor themes in `boss-cursor/` | Yaru-White, Yaru-Inverted | CC-BY-SA-4.0 | See `boss-cursor/README.md` | `LICENSE_CCBYSA` and `THIRD-PARTY-NOTICE.txt` in each theme |
 | Ubuntu Sans font | Ubuntu base | Ubuntu Font Licence 1.0 | https://ubuntu.com/legal/fonts | Font license files in the font directories |
 | Noto Sans / Noto Sans Mono | Ubuntu base packages | SIL Open Font License 1.1 | https://openfontlicense.org | License files in the font directories |
 

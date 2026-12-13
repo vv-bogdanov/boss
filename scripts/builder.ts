@@ -23,7 +23,7 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
     if (entry.isFile()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
   }
   // ui.sh copies these cursor themes (including symlinks) into the target.
-  for (const theme of ['yaru-white', 'Yaru Inverted']) {
+  for (const theme of ['Yaru-White', 'Yaru-Inverted']) {
     for (const entry of await readdir(at('boss-cursor', 'themes', theme), { recursive: true, withFileTypes: true })) {
       if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
     }

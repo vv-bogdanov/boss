@@ -35,7 +35,7 @@ mkdir -p "$pkg/DEBIAN" "$lib/scripts" "$lib/extensions" "$lib/boss-cursor/themes
 cp -- scripts/ui.sh scripts/pins.sh "$lib/scripts/"
 chmod 755 "$lib/scripts/ui.sh"
 cp -a -- extensions/boss@bogdanov-os "$lib/extensions/"
-cp -a -- boss-cursor/themes/yaru-white boss-cursor/themes/'Yaru Inverted' "$lib/boss-cursor/themes/"
+cp -a -- boss-cursor/themes/Yaru-White boss-cursor/themes/Yaru-Inverted "$lib/boss-cursor/themes/"
 cp -- assets/icons/emblem-symbolic-link.svg "$lib/assets/icons/"
 
 cat > "$pkg/DEBIAN/control" <<EOF
