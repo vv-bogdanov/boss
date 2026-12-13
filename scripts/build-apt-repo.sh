@@ -5,7 +5,7 @@
 #   deb [signed-by=/usr/share/keyrings/bogdanov-apt.asc] \
 #       https://github.com/vv-bogdanov/boss/releases/latest/download ./
 # The Release file is UNSIGNED until the signing-key process lands
-# (post-testing, YubiKey; see STEP.md). Do not wire this source into
+# (post-testing, YubiKey; see RELEASE.md). Do not wire this source into
 # installed systems before then; local mechanics tests may use
 # [trusted=yes] explicitly.
 set -euo pipefail

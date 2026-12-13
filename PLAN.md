@@ -32,6 +32,73 @@ The build resolves the stock Casper layer chains and applies the same `install.s
 
 The ISO retains the upstream images and enhanced-secureboot variants, so it is still larger than stock. Wine integration currently targets the ordinary minimal/standard installation and Live session. Enhanced-secureboot remains the original Ubuntu environment, without project additions; TPM-backed installation, Secure Boot, and hardware acceptance need separate verification. The layered roots retain the upstream languages and bypass language-pruning layers that carry an obsolete package database. Pruning retained stock layers remains a later size decision.
 
+## Release checklist (merged from STEP.md, 2026-12-13)
+
+STEP.md is removed; its remaining open items live here. Completed
+items are recorded in Decision history below and in git history.
+
+- [ ] Full pre-release acceptance: manual GUI installer click-through,
+      Live visual check, real EXE/MSI trials through Wine, physical
+      shortcut recheck. (Partial 2026-12-11: clean rebuild + verify
+      72/72, autoinstall install + installed-desktop boot passed with
+      serial markers and screenshot; layered chain resolves in both
+      Casper and Subiquity.)
+- [ ] ISO size decision (<10 GB for free-tier hosting, deferred
+      2026-12-12, nothing cut): compression alone saves only ~0.24 GB
+      (zstd-19 vs 3 on the base: 3,746,430,976 -> 3,537,387,520 bytes
+      in 4 min vs 8 s; stock xz still wins on the base layer);
+      removing `/pool` (1,288,305,210 bytes of offline driver debs)
+      plus zstd-19 lands ~9.8 GB at the cost of offline nvidia/broadcom
+      installs; dropping enhanced-secureboot with its stock parents
+      saves ~4.05 GB (to ~7.3 GB) but ends the Secure Boot variant.
+      R2 overage at the current size is ~$0.02/month.
+- [ ] ISO hosting: Cloudflare R2 bucket `bogdanov` with custom domain
+      `get.bogdanov.space` (created 2026-12-13); wire the automated
+      upload (scoped secrets) into the release workflow and smoke
+      the published URLs before first public tag.
+- [ ] Signing/publication: deferred until after pre-release testing
+      (YubiKey available; process TBD). Until then checksum-only.
+      This also gates the APT wiring (source + unattended origin)
+      for the deb infrastructure below.
+- [ ] Annotation: `TARBALL_SHA256` pin in `install.sh` must be set
+      from the reproducible tarball before the first tag (the
+      release workflow fails closed while it is empty).
+- [ ] Phase 2 APT wiring (after signing): add the `bogdanov-os` apt
+      source (flat `releases/latest/download` repo) to installed
+      systems and its origin to unattended-upgrades. Deb build +
+      repo index generation already exist (`scripts/build-deb.sh`,
+      `scripts/build-apt-repo.sh`) and are container-tested;
+      OpenCode Desktop is deliberately NOT in the deb (it
+      self-updates via its electron generic updater).
+- [ ] Build-time Ubuntu upgrades (second release): `apt-get upgrade`
+      in build roots with kernel packages held (`apt-mark hold`),
+      released afterwards; live online installer untouched.
+- [ ] Online-installer support for the latest interim Ubuntu
+      (post-MVP): parameterize extension pins per GNOME Shell major
+      version, relax the 26.04/resolute guards to a supported-release
+      list, test script installation on the interim release in a VM.
+      ISO stays LTS-only (ADR-001).
+- [ ] SBOM generation from in-image `packages.txt`/`ui.txt` manifests
+      for publication with each release.
+- [ ] Pin maintenance runbook: how to bump ArcMenu/Just
+      Perfection/All-in-One Clipboard/Win11/OpenCode pins per Ubuntu
+      point release (single source: `scripts/pins.sh`).
+- [ ] Deferred by decision (not v1 scope): Plymouth theme proper and
+      installer artwork stay stock (the first-run welcome raccoon is
+      a gnome-initial-setup builtin resource that theme overrides
+      cannot replace, verified in a VM); App Center sidebar stays
+      stock; USB commands post-MVP; Zorin-style interception
+      post-MVP; `tree`/`snippingtool` packages and the `type`
+      builtin workaround need no modules now.
+
+Runner notes (self-hosted option): the tag workflow defaults to the
+free hosted `ubuntu-26.04` runner (disk-checked >=80 GB). The
+self-hosted runner `SAT` is configured on the dev host with system
+labels only; install/start its service when needed
+(`sudo ./svc.sh install && sudo ./svc.sh start` in `~/actions-runner`),
+dispatch from the tag ref with `runner: self-hosted`. Manual steps
+only; the token from the GitHub web UI is never committed.
+
 ## Visual verification in VMs
 
 All profiles share the same QEMU launcher. Use QEMU/KVM directly with a separate SPICE viewer. Keep VM disks, UEFI state, screenshots, logs, and runtime metadata under the Git-ignored `vm/` directory. Track the scenario source. When a command fails or is cancelled, release its resources and preserve existing VM disks.
@@ -88,7 +155,7 @@ Verify the OS with `build`, `vm:installer`, `vm:desktop`, and visual acceptance.
 
 - The PoC targets WineHQ Stable from its official Ubuntu 26.04 repository, the EXE/MSI desktop handler, a local `/etc/os-release` override with dpkg diversion, GRUB distribution text, and media branding. Keep recommended Wine dependencies, new WoW64, standard per-user configuration, and APT updates. Bottles is excluded at this stage. The interface theme is assembled; remaining visual/release acceptance is deferred until pre-release. Branding inventory and step-by-step rebranding plan: [rebranding COOKBOOK](rebranding/COOKBOOK.md).
 - Baseline Live check (2026-12-09, STEP Phase 0): the build succeeds and the Live desktop works, but ubuntu-desktop-bootstrap autostart crashes with a generic error in the built ISO while the stock ISO installer works in the same VM configuration. Ruled out in-guest: live user/hostname and os-release NAME. Casper derives live HOST/USERNAME from the first word of `.disk/info` (flavour), overriding `casper.conf`; `scripts/media.py` now pins `hostname=ubuntu username=ubuntu` on the kernel command line to keep the stock live identity independent of media branding text. Resolved 2026-12-10: the crash was our custom `.disk/info` first line (`Bogdanov OS PoC — …`) breaking ubuntu-desktop-bootstrap parsing — with the stock `.disk/info` bind-mounted in a running guest the installer opens normally; `scripts/media.py` now preserves the stock file verbatim. Also fixed from user feedback on the Live VM: Just Perfection `panel-size=48`/`panel-icon-size=16` and ArcMenu `position-in-panel='Center'` in the dconf defaults (panel height and centered Start menu were missing).
-- STEP PoC UI build executed (2026-12-09, phases 0–7 in [STEP.md](STEP.md)): `scripts/ui.sh` applies skel CSS, dconf system defaults (with `/etc/dconf/profile/{user,ubuntu}` — minimal roots ship no profile reading system-db:local), pinned GNOME extensions (ArcMenu 74/Just Perfection 38/All-in-One Clipboard 31 from EGO tags, SHA-256 verified), BOSS, `yaru-white` cursors size 32 and Win11 icons with COOKBOOK fixups. A previous ISO was visually checked in Live and an Autoinstall-installed VM (`vm/desktop`). Fixed along the way: seed ISO in `scripts/autoinstall.ts` attaches as `ide.1` (a second default IDE CD collided with the install CD). The GUI installer issue was resolved 2026-12-10 by preserving stock `.disk/info`. Known limits: App Center sidebar stays stock; cursor on the GDM screen was not visually captured.
+- STEP PoC UI build executed (2026-12-09, phases 0–7 in [PLAN.md release checklist](#release-checklist-merged-from-stepmd-2026-12-13)): `scripts/ui.sh` applies skel CSS, dconf system defaults (with `/etc/dconf/profile/{user,ubuntu}` — minimal roots ship no profile reading system-db:local), pinned GNOME extensions (ArcMenu 74/Just Perfection 38/All-in-One Clipboard 31 from EGO tags, SHA-256 verified), BOSS, `yaru-white` cursors size 32 and Win11 icons with COOKBOOK fixups. A previous ISO was visually checked in Live and an Autoinstall-installed VM (`vm/desktop`). Fixed along the way: seed ISO in `scripts/autoinstall.ts` attaches as `ide.1` (a second default IDE CD collided with the install CD). The GUI installer issue was resolved 2026-12-10 by preserving stock `.disk/info`. Known limits: App Center sidebar stays stock; cursor on the GDM screen was not visually captured.
 - WineHQ's Resolute metadata lists `winehq-stable` / `wine-stable` 11.0.0.0~resolute-1 for amd64, with both Windows architectures and only the 64-bit Unix backend. The package list and contents were inspected; this alone is not an installation or application compatibility result. Verify the WineHQ signing key and APT signatures before installation. [Official source](https://dl.winehq.org/wine-builds/ubuntu/dists/resolute/winehq-resolute.sources)
 - The current ISO installs WineHQ Stable 11.0.0.0~resolute-1. The [desktop handler](overlay/usr/share/applications/bogdanov-wine.desktop) forwards files to `wine start /unix`; `npm test` checks the handoff contract. A prior WinSCP/MSI trial used a separate VM with Wine 10 and is not evidence of compatibility on this ISO.
 - A previous agent environment had `no-new-privileges` set and lacked a visible system SPICE module. VM trials used official SPICE packages unpacked under `original/tools/root`. Use the commands below only if those packages are already unpacked and `doctor` reports missing SPICE. On a normal host, use `npm run setup`.
@@ -156,7 +223,7 @@ The development profile has Super+E for Files, Super+I for Settings, Super+R for
 
 Goal: one `npm run build` produces a Live ISO whose desktop already looks and behaves like the development-host COOKBOOK profile — CSS, GNOME settings, extensions, BOSS, Win11 icons and the `yaru-white` cursor — checked first in the Live VM, then for the installed user. Rebranding (names outside the existing PoC minimum, logos, wallpapers, Plymouth/GDM) is deferred to [rebranding COOKBOOK](rebranding/COOKBOOK.md).
 
-Canonical step plan: [STEP.md](STEP.md) — baseline build, inventory/pins, CSS via skel, extensions + dconf defaults, BOSS, cursors from `boss-cursor/`, Win11 icons, and the Live/installed acceptance gates. One commit per phase after the baseline gate.
+Canonical step plan: [PLAN.md release checklist](#release-checklist-merged-from-stepmd-2026-12-13) — baseline build, inventory/pins, CSS via skel, extensions + dconf defaults, BOSS, cursors from `boss-cursor/`, Win11 icons, and the Live/installed acceptance gates. One commit per phase after the baseline gate.
 
 ## Post-MVP ideas
 
@@ -191,9 +258,9 @@ and a release-version consistency step in `npm run check`
 
 Proposed later, only if the trigger hits:
 
-- SBOM publication from in-image manifests (already in STEP.md).
+- SBOM publication from in-image manifests (already in the release checklist above).
 - Release signing/attestation together with the phase-2 APT repo
-  (STEP.md); until then checksum-only.
+  (see ADR-070/071); until then checksum-only.
 - Move `COOKBOOK.md`/`rebranding/`/`research/` under `docs/` only if
   the root markdown count keeps growing (GitHub renders root
   README/CONTRIBUTING/SECURITY/LICENSE specially; keep those).
@@ -241,7 +308,7 @@ Proposed later, only if the trigger hits:
 - 2026-12-11 · Static-check gate added (user decision: maximum set, blocking preflight, no git hook): `npm run check` (`scripts/check.ts`) runs tsc strict, Biome lint (dev-only `@biomejs/biome`, lint preset recommended; fixes applied to existing TS: typed `readJson` default, QMP message typing, loop refactor, unused imports), the test suite, ShellCheck on all shell scripts (findings fixed; two intentional SC2016 sites carry disable comments), pyflakes (`pyflakes3` from apt — Ruff is not packaged for Ubuntu 26.04) + syntax compile for `media.py`/`delta.py`, and `desktop-file-validate` on overlay entries. Build preflight runs the same checks and blocks before customization; `npm run setup` now installs shellcheck/pyflakes3/desktop-file-utils on the host. All checks pass locally (tools fetched to a temp dir for verification; system-wide install rides `npm run setup`).
 - 2026-12-11 · BOS Run simplified per STEP.md: existing path → matched GUI app → otherwise the typed line runs unchanged in a new interactive Bash window, so Ubuntu `command-not-found` hints (for example for `pwsh`) appear in the terminal instead of a Run-dialog error. Windows aliases live in `/usr/local/bin` wrappers (`taskmgr`, TTY-aware `cmd`/`cmd.exe`, `tracert`, `ipconfig`, and the existing SPEC §8 wrappers); the BOSS PowerShell stub was removed and no installed systems required migration. GUI wrappers carry a `# bos-gui-alias` marker so Run launches them detached without opening a terminal; console wrappers have no marker and keep the Bash fallback.
 - 2026-12-09 · STEP.md PoC UI build completed phases 0–7: the built ISO boots Live and Autoinstalls to a desktop with the COOKBOOK UI (CSS, dconf defaults, extensions, BOS, icons, cursors) for Live and the installed user; GUI installer autostart in the built ISO remains a known baseline defect (stock ISO works in the same VM), Autoinstall is unaffected.
-- 2026-12-09 · PoC UI defaults (see [STEP.md](STEP.md)): cursor `yaru-white` at size 32 (stock 24 is too small); Tiling Shell is not included in the OS — Win+arrows use stock Mutter tiling; All-in-One Clipboard vendoring is license-clean (upstream GPL-3.0, verified 2026-12-09; the EGO zip ships no LICENSE, so the build installs the GPL text alongside the extension).
+- 2026-12-09 · PoC UI defaults (see [PLAN.md release checklist](#release-checklist-merged-from-stepmd-2026-12-13)): cursor `yaru-white` at size 32 (stock 24 is too small); Tiling Shell is not included in the OS — Win+arrows use stock Mutter tiling; All-in-One Clipboard vendoring is license-clean (upstream GPL-3.0, verified 2026-12-09; the EGO zip ships no LICENSE, so the build installs the GPL text alongside the extension).
 - 2026-12-09 · Legacy references to the previous non-Ubuntu base removed from the repository. Ubuntu Desktop 26.04.1 LTS with GNOME (ADR-001) is the sole base; no results from any earlier base carry over.
 - 2026-12-09 · The BOS variant stylesheets now make the status bar and Ubuntu Dock follow the selected light or dark theme instead of Yaru's dark `#131313` in both modes. The lock screen panel stays transparent with white buttons. Visual verification on the development host is required after publishing a new revision.
 - 2026-12-08 · ADR-065 now includes the lock-screen status bar. The existing local bridge moved into BOS to retain the bottom position across lock and unlock with one integration.

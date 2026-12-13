@@ -104,7 +104,7 @@ PY
 }
 
 # Pinned GNOME Shell extensions that Ubuntu APT does not carry
-# (versions and hashes recorded in STEP.md Phase 1; version_tag is the
+# (versions and hashes pinned in scripts/pins.sh; version_tag is the
 # internal EGO pk for that release on shell 50).
 install_extension() {
   local uuid=$1 tag=$2 sha=$3
@@ -410,7 +410,7 @@ cp -- "$target/usr/share/pixmaps/boss-logo.svg" \
 # them by name. Note: the gnome-initial-setup welcome page (360px
 # icon) uses a GResource built into its binary and wins over the
 # theme — verified in a VM 2026-12-11, the stock raccoon there is a
-# documented limitation (see STEP.md), not fixed by these copies.
+# documented limitation (see PLAN.md), not fixed by these copies.
 cp -- "$target/usr/share/pixmaps/boss-logo.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/ubuntu-mascot-light.svg"
 cp -- "$target/usr/share/pixmaps/boss-logo.svg" \

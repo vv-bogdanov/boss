@@ -1,7 +1,7 @@
 # Pinned third-party versions/hashes shared by scripts/ui.sh (ISO
 # and online installs) and scripts/build-deb.sh (APT package).
 # Sourced, not executed. Bump per the pin maintenance runbook in
-# PLAN.md/STEP.md; install_extension EGO tags are per Shell version.
+# PLAN.md; install_extension EGO tags are per Shell version.
 ARCMENU_TAG=75483
 ARCMENU_SHA=ef414c90dcb5f2b0c6ccb5f8e59fd9963c584789d3d8d26740ddb731100c4b40
 JUSTPERFECTION_TAG=79677
