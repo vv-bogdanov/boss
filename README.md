@@ -43,6 +43,7 @@ No `curl`? Download the script with python3, inspect it, and run `sudo bash inst
 - 🆓 **Free office suite** — LibreOffice Writer, Calc and Impress, no license or subscription
 - ⌨️ **Comfortable terminal** — `dir`, `del`, `cls`, `ipconfig`, `netstat` and friends as Windows-style wrappers
 - 🔄 **Stock-safe updates** — Ubuntu (including `-updates`) and WineHQ updates install automatically
+- 🤖 **AI agent on board** — OpenCode Desktop is preinstalled and pinned on the dock: ask it to tune settings, install programs, fix problems or write scripts (bring your own provider key); it updates itself independently — details on the [website](https://bogdanov.space/#opencode-title)
 
 Known limits are short: installer artwork and the App Center sidebar stay stock Ubuntu, and PowerShell is not bundled — details on the [technical page](https://bogdanov.space/tech/).
 
