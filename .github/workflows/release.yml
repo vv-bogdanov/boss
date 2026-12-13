@@ -126,6 +126,30 @@ jobs:
           fi
           echo "pinned checksum ok: $built"
 
+      # Publish the ISO to Cloudflare R2 (bucket `bogdanov`, custom
+      # domain get.bogdanov.space): versioned object plus the stable
+      # latest alias via a server-side copy. Skipped with a warning
+      # until the R2 API-token secrets are configured (RELEASE.md).
+      - name: Upload ISO to Cloudflare R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: bogdanov
+        run: |
+          if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then
+            echo "::warning::R2 secrets not set; skipping ISO upload (see RELEASE.md)"
+            exit 0
+          fi
+          command -v aws >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq awscli; }
+          version=${{ steps.version.outputs.version }}
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.app"
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
+          aws s3 cp "output/bogdanov-os-${version}-amd64.iso" "s3://${R2_BUCKET}/releases/${version}/bogdanov-os-${version}-amd64.iso" --endpoint-url "$endpoint"
+          aws s3api copy-object --bucket "$R2_BUCKET" --key bogdanov-os.iso --copy-source "${R2_BUCKET}/releases/${version}/bogdanov-os-${version}-amd64.iso" --endpoint-url "$endpoint"
+          aws s3 cp output/bogdanov-os.iso.sha256 "s3://${R2_BUCKET}/bogdanov-os.iso.sha256" --endpoint-url "$endpoint"
+          aws s3 cp "output/bogdanov-os-${version}-amd64.iso.sha256" "s3://${R2_BUCKET}/releases/${version}/bogdanov-os-${version}-amd64.iso.sha256" --endpoint-url "$endpoint"
+
       - name: Release notes from CHANGELOG
         run: |
           version=${{ steps.version.outputs.version }}
@@ -141,7 +165,7 @@ jobs:
             cat "output/bogdanov-os-${version}-amd64.iso.sha256"
             echo '```'
             echo ""
-            echo "The ISO itself exceeds GitHub's 2 GiB release-asset limit; it is attached to this workflow run as a 7-day artifact until external ISO storage is connected."
+            echo "Download the ISO from https://get.bogdanov.space/bogdanov-os.iso (stable latest alias) or releases/${version}/bogdanov-os-${version}-amd64.iso, and verify with bogdanov-os.iso.sha256. It also rides this workflow run as a 7-day artifact."
           } >> release-notes.md
 
       - name: Upload ISO artifact (7 days)

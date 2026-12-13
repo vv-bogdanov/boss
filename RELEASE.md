@@ -26,17 +26,24 @@ From STEP.md, the items that must be current before a public release:
    Live desktop check, fresh installed VM (manual GUI installer +
    autoinstall), real EXE/MSI trials through Wine, physical
    shortcut recheck. (Partial autoinstall acceptance passed
-   2026-12-11; the rest is tracked in STEP.md.)
-2. ISO size decision (STEP.md "Decision deferred"): squeeze under
+   2026-12-11; the rest is tracked in PLAN.md's release checklist.)
+2. ISO size decision (PLAN.md release checklist): squeeze under
    10 GB for free-tier hosting, or accept the ~11.3 GB image on
    paid-by-the-gigabyte object storage. Deferred 2026-12-12 by
    owner decision: keep the current ~11.3 GB image for now; revisit
-   with the measured options in STEP.md before the first public tag.
+   with the measured options in PLAN.md before the first public tag.
 3. ISO hosting: public Cloudflare R2 bucket `bogdanov` with custom
    domain `get.bogdanov.space` (created 2026-12-13; GitHub Release
    assets are limited to < 2 GiB per file on every plan, so the ISO
    itself never goes there). Upload is automated from the release
-   workflow (to be wired with scoped secrets) — no manual uploads.
+   workflow ("Upload ISO to Cloudflare R2" step: versioned object
+   plus the stable `bogdanov-os.iso` alias via server-side copy)
+   once these repo secrets exist — create an R2 API token (R2
+   dashboard → Manage API tokens → Object Read & Write scoped to
+   bucket `bogdanov`), then add GitHub repo secrets
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID`
+   (account ID is on the R2 overview page). Without them the step
+   warns and skips; no manual uploads.
 4. `npm run check` green on the exact tree being tagged; host
    provisioned via `npm run setup`.
 
