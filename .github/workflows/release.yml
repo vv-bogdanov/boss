@@ -74,7 +74,7 @@ jobs:
         if: ${{ inputs.runner != 'self-hosted' }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools python3 curl gnupg ubuntu-keyring shellcheck pyflakes3 desktop-file-utils initramfs-tools dpkg-dev apt-utils gir1.2-gtk-4.0 libgtk-4-1
+          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools python3 curl gnupg ubuntu-keyring shellcheck pyflakes3 desktop-file-utils initramfs-tools dpkg-dev apt-utils gir1.2-gtk-4.0 libgtk-4-1 gir1.2-adw-1 libadwaita-1-0 gir1.2-pango-1.0
 
       - name: Tag must match package.json version
         id: version
