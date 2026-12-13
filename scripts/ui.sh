@@ -144,6 +144,21 @@ if [[ ${BOSS_UI_SKIP_APT:-0} != 1 ]]; then
   rm -f -- "$stage_root/opencode-desktop.deb"
 fi
 
+# Wine Mono/Gecko first-run components: placing the official MSIs
+# under /usr/share/wine/{mono,gecko} makes wineboot install them
+# silently into new prefixes instead of prompting the user to
+# download them on first `wine`/`wine cmd` use.
+mkdir -p -- "$target/usr/share/wine/mono" "$target/usr/share/wine/gecko"
+fetch "https://dl.winehq.org/wine/wine-mono/$WINE_MONO_VERSION/wine-mono-$WINE_MONO_VERSION-x86.msi" \
+  "$target/usr/share/wine/mono/wine-mono-$WINE_MONO_VERSION-x86.msi" \
+  "$WINE_MONO_SHA" "wine-mono-$WINE_MONO_VERSION-x86.msi"
+fetch "https://dl.winehq.org/wine/wine-gecko/$WINE_GECKO_VERSION/wine-gecko-$WINE_GECKO_VERSION-x86_64.msi" \
+  "$target/usr/share/wine/gecko/wine-gecko-$WINE_GECKO_VERSION-x86_64.msi" \
+  "$WINE_GECKO_X64_SHA" "wine-gecko-$WINE_GECKO_VERSION-x86_64.msi"
+fetch "https://dl.winehq.org/wine/wine-gecko/$WINE_GECKO_VERSION/wine-gecko-$WINE_GECKO_VERSION-x86.msi" \
+  "$target/usr/share/wine/gecko/wine-gecko-$WINE_GECKO_VERSION-x86.msi" \
+  "$WINE_GECKO_X86_SHA" "wine-gecko-$WINE_GECKO_VERSION-x86.msi"
+
 # BOSS itself, copied from the single source of truth in extensions/
 # (the dev loader/watcher in scripts/boss-watch.ts is host-only).
 boss_dest="$target/usr/share/gnome-shell/extensions/boss@bogdanov-os"
@@ -433,6 +448,7 @@ mkdir -p -- "$target/usr/share/bogdanov-os"
   printf 'extension\tall-in-one-clipboard@NiffirgkcaJ.github.com 31 (EGO tag 75818, GPL-3 LICENSE installed)\n'
   printf 'extension\tboss@bogdanov-os (repo extensions/boss@bogdanov-os)\n'
   printf 'application\topencode-desktop 2.5.1 (official .deb, SHA-256 verified, dock-pinned)\n'
+  printf 'wine-components\tmono 11.3.0 + gecko 2.47.4 (dl.winehq.org MSI, SHA-256 verified, silent first-run install)\n'
   printf 'icons\tWin11+Win11-dark a5b460a (GPL-3) + Yaru-blue aliases + COOKBOOK fixups\n'
   printf 'wallpapers\tbogdanov-wallpaper-light.jpg + bogdanov-wallpaper-dark.jpg (1672x941 JPEG q95)\n'
   printf 'logos\tboss-logo.svg + boss-logo-text{,-dark}.svg in pixmaps, PNGs generated at build (187x72); stock ubuntu-logo* paths diverted to same content\n'

@@ -141,6 +141,10 @@ try {
   check('BOSS run dialog helper present', catSquash(squash, 'usr/libexec/boss-run-dialog').toString().includes('--self-test'));
   check('OpenCode Desktop entry present', catSquash(squash, 'usr/share/applications/ai.opencode.desktop.desktop').toString().includes('Exec=/opt/OpenCode/ai.opencode'));
   check('OpenCode pinned on dock', catSquash(squash, 'etc/dconf/db/local.d/00-bogdanov-ui').toString().includes('ai.opencode.desktop.desktop'));
+  for (const msi of ['usr/share/wine/mono/wine-mono-11.3.0-x86.msi', 'usr/share/wine/gecko/wine-gecko-2.47.4-x86_64.msi', 'usr/share/wine/gecko/wine-gecko-2.47.4-x86.msi']) {
+    const listing = spawnSync('unsquashfs', ['-l', layerPaths[0] as string, msi], { encoding: 'utf8' });
+    check(`wine component ${msi.split('/').pop()} in image`, listing.status === 0 && listing.stdout.includes(msi));
+  }
   for (const wrapper of ['boss-alias-notice', 'taskmgr', 'cmd', 'cmd.exe', 'explorer', 'notepad', 'regedit', 'control', 'diskmgmt.msc', 'appwiz.cpl', 'tracert', 'ipconfig', 'dir', 'cls', 'copy', 'move', 'ren', 'md', 'rd', 'findstr', 'where', 'ver', 'path', 'tasklist', 'calc', 'edit', 'del', 'erase', 'netstat', 'route', 'arp']) {
     const body = catSquash(squash, `usr/local/bin/${wrapper}`).toString();
     check(`wrapper ${wrapper} in ISO`, body.startsWith('#!/bin/sh'));

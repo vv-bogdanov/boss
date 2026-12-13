@@ -14,3 +14,11 @@ WIN11_SHORT=a5b460a
 WIN11_SHA=358479b3113a96604eecf6a94ee099f72e8d46431242c7766c80c51db8bc981a
 OPENCODE_VERSION=2.5.1
 OPENCODE_DEB_SHA=9c0b7bb8da25c628a7dec41779d242b0fc330a6577238e29d382eb636324d3f2
+# Wine first-run components (dl.winehq.org). Placed under
+# /usr/share/wine/{mono,gecko} so wineboot installs them silently
+# into new prefixes instead of download-prompting the user.
+WINE_MONO_VERSION=11.3.0
+WINE_MONO_SHA=df2dfc1665c2511882e7cabd56eafd0c0a3d94e5a7e86f969277f6c189d418d3
+WINE_GECKO_VERSION=2.47.4
+WINE_GECKO_X64_SHA=e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f
+WINE_GECKO_X86_SHA=26cecc47706b091908f7f814bddb074c61beb8063318e9efc5a7f789857793d6

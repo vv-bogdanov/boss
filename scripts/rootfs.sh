@@ -3,6 +3,9 @@
 set -euo pipefail
 umask 022
 cd /work
+# Pinned versions/hashes shared with ui.sh (verify gates below).
+# shellcheck source=scripts/pins.sh
+source "$(dirname -- "$0")/pins.sh"
 cleanup() { umount -R /work/root 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -60,6 +63,9 @@ verify_root() {
   check_ext_version all-in-one-clipboard@NiffirgkcaJ.github.com
   grep -q '"uuid": "boss@bogdanov-os"' "$r/usr/share/gnome-shell/extensions/boss@bogdanov-os/metadata.json" || fail 'boss metadata'
   test -x "$r/opt/OpenCode/ai.opencode" || fail 'opencode desktop binary'
+  test -s "$r/usr/share/wine/mono/wine-mono-$WINE_MONO_VERSION-x86.msi" || fail 'wine mono MSI'
+  test -s "$r/usr/share/wine/gecko/wine-gecko-$WINE_GECKO_VERSION-x86_64.msi" || fail 'wine gecko x86_64 MSI'
+  test -s "$r/usr/share/wine/gecko/wine-gecko-$WINE_GECKO_VERSION-x86.msi" || fail 'wine gecko x86 MSI'
   grep -q '^Exec=/opt/OpenCode/ai.opencode' "$r/usr/share/applications/ai.opencode.desktop.desktop" || fail 'opencode desktop entry'
   test -f "$r/usr/share/gnome-shell/extensions/all-in-one-clipboard@NiffirgkcaJ.github.com/LICENSE" || fail 'aio LICENSE missing'
   for wrapper in taskmgr cmd cmd.exe explorer notepad regedit control diskmgmt.msc appwiz.cpl tracert ipconfig dir cls copy move ren md rd findstr where ver path tasklist calc edit del erase netstat route arp boss-alias-notice; do

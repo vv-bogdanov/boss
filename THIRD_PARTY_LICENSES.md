@@ -9,6 +9,7 @@ components. Our own code and build tooling are MIT-licensed (see
 | --- | --- | --- | --- | --- |
 | Ubuntu Desktop base system | 26.04.1 LTS (amd64) | Various free licenses (mostly GPL/LGPL); Ubuntu terms apply | https://ubuntu.com/legal | Per-package texts in `/usr/share/doc` |
 | WineHQ Stable (Wine) | 11.0.0.0~resolute-1 | LGPL-2.1-or-later | https://www.winehq.org/license (official WineHQ APT repository) | `/usr/share/doc/wine*` |
+| Wine Mono / Wine Gecko (first-run components) | mono 11.3.0, gecko 2.47.4 (official MSIs from dl.winehq.org, SHA-256 pinned in `scripts/pins.sh`) | LGPL-2.1-or-later (Mono) / MPL-1.1/GPL-2.0/LGPL-2.1 tri-license (Gecko) | https://dl.winehq.org/wine/wine-mono/ , https://dl.winehq.org/wine/wine-gecko/ | Installed by Wine into each user prefix at first run; license texts inside the MSIs |
 | OpenCode Desktop | 2.5.1 (pinned official .deb, SHA-256 verified in `scripts/ui.sh`) | MIT | https://github.com/anomalyco/opencode | `/opt/OpenCode/LICENSE.electron.txt` and the package's own notices |
 | ArcMenu | 74 (EGO tag 75483) | GPL-2.0 | https://extensions.gnome.org/extension/3628/arcmenu/ | `LICENSE` in the installed extension |
 | Just Perfection | 38 (EGO tag 79677) | GPL-3.0 | https://extensions.gnome.org/extension/4228/just-perfection-desktop/ | `LICENSE` in the installed extension |
