@@ -154,9 +154,15 @@ while read -r kind leaf; do
     mksquashfs /work/delta-dir "casper/$kind.squashfs" "${squash_opts[@]}"
     rsync -aHAX --delete "${rsync_excludes[@]}" root/ /work/prev-root/
   fi
+  # Retain the merged root snapshot for the overlay-only refresh
+  # fast path (scripts/refresh-overlay.sh); prev-root == merged now.
+  mkdir -p "/work/snapshots/$kind"
+  rsync -aHAX "${rsync_excludes[@]}" /work/prev-root/ "/work/snapshots/$kind/"
   echo "[timing] root $kind squashfs: $(( $(date +%s) - root_t0 ))s"
   umount root
   rm -rf upper overlay-work
 done < /work/roots.txt
+# Overlay file manifest for the refresh fast path's deletion diff.
+(cd /project/overlay && find . -type f ! -path './*__pycache__*' ! -name '*.pyc' | sort) > /work/overlay-manifest.txt
 python3 /project/scripts/media.py finish
-chown -R "$1:$2" /work/casper /work/grub /work/disk-info /work/sources.json /work/casper-uuid-generic
+chown -R "$1:$2" /work/casper /work/grub /work/disk-info /work/sources.json /work/casper-uuid-generic /work/snapshots /work/overlay-manifest.txt

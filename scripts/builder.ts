@@ -4,7 +4,7 @@ import path from 'node:path';
 import { at, config, exists, json, readJson, root, run, sha256 } from './common.ts';
 
 export interface RootMeta { sha256: string; size: number; mtimeMs: number }
-export interface RootsStamp { key: string; completedAt?: string; roots?: Record<string, RootMeta> }
+export interface RootsStamp { key: string; keyNonOverlay?: string; completedAt?: string; roots?: Record<string, RootMeta> }
 
 export async function prepareBuilder() {
   try { await run('docker', ['info', '--format', '{{.ServerVersion}}'], { capture: true }); }
@@ -33,11 +33,19 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
     if (entry.isFile() || entry.isSymbolicLink()) inputs.push(path.relative(root, path.join(entry.parentPath, entry.name)));
   }
   const hash = createHash('sha256').update(config.iso.sha256);
-  for (const file of inputs.sort()) hash.update(file).update(await readFile(at(file)));
+  const hashNonOverlay = createHash('sha256').update(config.iso.sha256);
+  for (const file of inputs.sort()) {
+    const content = await readFile(at(file));
+    hash.update(file).update(content);
+    if (!file.startsWith('overlay/')) hashNonOverlay.update(file).update(content);
+  }
   const key = hash.digest('hex');
+  const nonOverlayKey = hashNonOverlay.digest('hex');
   const stamp = path.join(work, 'completed.json');
+  let prevStamp: RootsStamp | null = null;
   if (!fresh && await exists(stamp) && await exists(path.join(work, 'casper/install-sources.yaml'))) {
     const prev = await readJson<RootsStamp>(stamp).catch(() => null);
+    prevStamp = prev;
     const prevRoots = prev?.key === key ? prev.roots : undefined;
     let rootsOk = Boolean(prevRoots);
     if (prevRoots) {
@@ -54,6 +62,19 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
     }
     console.log('[verify] roots stamp mismatch (inputs or root files changed), rebuilding');
   }
+  // Overlay-only fast path: non-overlay inputs unchanged but
+  // overlay/** changed and merged-root snapshots from the last full
+  // build survive -> refresh them instead of reinstalling roots.
+  let refresh = false;
+  if (!fresh && prevStamp?.keyNonOverlay && prevStamp.keyNonOverlay === nonOverlayKey && prevStamp.key !== key) {
+    try {
+      const sources = await readJson<{ roots?: Record<string, string> }>(path.join(work, 'sources.json'));
+      const kinds = Object.keys(sources.roots ?? {});
+      refresh = kinds.length > 0
+        && await exists(path.join(work, 'overlay-manifest.txt'))
+        && (await Promise.all(kinds.map(kind => exists(path.join(work, 'snapshots', kind))))).every(Boolean);
+    } catch { refresh = false; }
+  }
   await rm(stamp, { force: true });
   const imageStart = Date.now();
   await prepareBuilder();
@@ -61,9 +82,16 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
   const getuid = process.getuid;
   const getgid = process.getgid;
   if (!getuid || !getgid) throw new Error('POSIX getuid/getgid are unavailable on this platform.');
-  await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
-    '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
-    'bash', '/project/scripts/rootfs.sh', String(getuid()), String(getgid())]);
+  if (refresh) {
+    console.log('[timing] overlay-only change: refreshing roots from snapshots');
+    await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
+      '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
+      'bash', '/project/scripts/refresh-overlay.sh', String(getuid()), String(getgid())]);
+  } else {
+    await run('docker', [...containerArgs(), '--mount', `type=bind,source=${tree},target=/source,readonly`,
+      '--mount', `type=bind,source=${work},target=/work`, 'bogdanov-builder:local',
+      'bash', '/project/scripts/rootfs.sh', String(getuid()), String(getgid())]);
+  }
   const roots: Record<string, RootMeta> = {};
   for (const entry of await readdir(path.join(work, 'casper'))) {
     if (!/^bogdanov-.*\.squashfs$/.test(entry)) continue;
@@ -71,7 +99,7 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
     const st = await stat(file);
     roots[entry] = { sha256: await sha256(file), size: st.size, mtimeMs: st.mtimeMs };
   }
-  await json(stamp, { key, completedAt: new Date().toISOString(), roots });
+  await json(stamp, { key, keyNonOverlay: nonOverlayKey, completedAt: new Date().toISOString(), roots });
   return work;
 }
 export async function installComponents(directory: string): Promise<void> {
