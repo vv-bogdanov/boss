@@ -199,6 +199,14 @@ repository (outside MVP scope, ADR-006) and without new modules.
       builtin workaround — no modules installed for these now (`del`/
       `erase` → `rm` and `netstat`/`route`/`arp` → `ss`/`ip` aliases are
       done, no modules needed).
+- [ ] Build-time Ubuntu upgrades (planned for the second release,
+      user decision 2026-12-12): in `components.sh` run
+      `apt-get upgrade -y` with kernel packages held
+      (`apt-mark hold` on `linux-generic-hwe-*`/`linux-image-*`/
+      `linux-modules-*`, released after) so `/casper/vmlinuz` stays
+      matched to its modules; live-script mode stays untouched.
+      Until then the ISO ships frozen stock package versions and
+      updates apply on first boot via unattended-upgrades.
 - [ ] Pre-release acceptance (started 2026-12-11): clean rebuild +
       verify 72/72 done; autoinstall fresh-install VM passed
       (`BOGDANOV_INSTALL_COMPLETE`/`BOGDANOV_DESKTOP_READY` markers,
