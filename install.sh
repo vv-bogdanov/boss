@@ -150,8 +150,17 @@ while IFS= read -r -d '' source; do
   fi
 done < <(find "$script_dir/overlay" -type f -print0)
 phase_t0=$(date +%s)
-chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
-echo "[timing] apt-get update: $(( $(date +%s) - phase_t0 ))s"
+# Skip the index refresh when lists are <60 min old AND already
+# include the WineHQ repo (just added by the overlay copy above):
+# in builder runs the apt lists are bind-mounted/shared across the
+# three roots, so only the first root pays the update.
+apt_lists="$target/var/lib/apt/lists"
+if [[ -d $apt_lists ]] && [[ -n $(find "$apt_lists" -maxdepth 1 -name '*_Packages' -mmin -60 -print -quit 2>/dev/null) && -n $(find "$apt_lists" -maxdepth 1 -name '*winehq*' -print -quit 2>/dev/null) ]]; then
+  echo "[timing] apt-get update: skipped (fresh lists incl. WineHQ)"
+else
+  chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
+  echo "[timing] apt-get update: $(( $(date +%s) - phase_t0 ))s"
+fi
 phase_t0=$(date +%s)
 chroot "$target" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --install-recommends \
   winehq-stable desktop-file-utils baobab gnome-shell-extension-manager resources librsvg2-bin

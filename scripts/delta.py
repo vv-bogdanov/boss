@@ -21,6 +21,7 @@ import os
 import shutil
 import stat
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 EXCLUDE_TOP = {"dev", "proc", "sys", "run", "tmp"}
 
@@ -74,6 +75,12 @@ class DeltaBuilder:
         self.whiteouts = 0
         self.dir_meta = []  # (rel, child stat) applied after all copies
         self.hardlinks = {}  # (dev, ino) -> delta rel of first copy
+        # Two-phase hashing: phase 1 collects same-size regular-file
+        # pairs, phase 2 compares them in parallel (hashlib releases
+        # the GIL on large reads), then the copy walk reuses results.
+        self.defer_hash = False
+        self.hash_candidates = []  # (rel, parent_path, child_path)
+        self.hash_equal = {}  # rel -> bool
 
     def ensure_ancestors(self, rel):
         parts = rel.split(os.sep)[:-1]
@@ -194,7 +201,16 @@ class DeltaBuilder:
                     self.copy_symlink(child_rel, c_st)
             elif stat.S_ISREG(c_st.st_mode):
                 p_path = os.path.join(parent_dir, name)
-                if p_st is None or not stat.S_ISREG(p_st.st_mode) or not content_equal(p_path, p_st, entry.path, c_st) or not meta_equal(p_st, c_st, p_path, entry.path):
+                if p_st is not None and stat.S_ISREG(p_st.st_mode) and p_st.st_size == c_st.st_size:
+                    if self.defer_hash:
+                        self.hash_candidates.append((child_rel, p_path, entry.path))
+                        continue
+                    equal = self.hash_equal.get(child_rel)
+                    if equal is None:
+                        equal = content_equal(p_path, p_st, entry.path, c_st)
+                    if not equal or not meta_equal(p_st, c_st, p_path, entry.path):
+                        self.copy_file(child_rel, c_st)
+                else:
                     self.copy_file(child_rel, c_st)
             elif stat.S_ISFIFO(c_st.st_mode) or stat.S_ISCHR(c_st.st_mode) or stat.S_ISBLK(c_st.st_mode):
                 if p_st is None or stat.S_IFMT(p_st.st_mode) != stat.S_IFMT(c_st.st_mode) or getattr(p_st, "st_rdev", 0) != getattr(c_st, "st_rdev", 0) or not meta_equal(p_st, c_st, os.path.join(parent_dir, name), entry.path):
@@ -232,6 +248,13 @@ class DeltaBuilder:
 
     def build(self):
         os.makedirs(self.delta, exist_ok=True)
+        self.defer_hash = True
+        self.walk_child()
+        self.defer_hash = False
+        if self.hash_candidates:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for rel, equal in pool.map(lambda c: (c[0], hash_file(c[1]) == hash_file(c[2])), self.hash_candidates):
+                    self.hash_equal[rel] = equal
         self.walk_child()
         self.walk_parent()
         self.finish_dirs()
