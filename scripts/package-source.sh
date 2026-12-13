@@ -62,7 +62,7 @@ for entry in raw.split(b'\0'):
     path = path_b.decode()
     if path == 'review' or path.startswith('review/'):
         continue
-    items.append((path, int(mode_s, 8), oid.decode()))
+    items.append((path, int(mode_s, 8), oid))
 items.sort(key=lambda x: x[0])
 with open(f'output/{name}', 'wb') as fh:
     gz = gzip.GzipFile(filename='', mode='wb', fileobj=fh, mtime=0)
