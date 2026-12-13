@@ -40,13 +40,17 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          # Full fetch: shallow checkout on tag pushes fetches by
-          # raw SHA, which this repo's server rejects ("couldn't
-          # find remote ref <sha>"); depth 0 fetches by ref name.
-          fetch-depth: 0
+      # Explicit clone instead of actions/checkout: this repo is
+      # stored in SHA-256 object format and checkout's sha1-init
+      # repository fails negotiation ("mismatched algorithms" /
+      # "couldn't find remote ref <sha>"). A plain clone negotiates
+      # the object format with the server correctly.
+      - name: Clone tagged tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+          git log -1 --oneline
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
