@@ -21,3 +21,6 @@ __pycache__/
 
 # IDE project files
 /.idea/
+
+# Wrangler local state/cache
+.wrangler/
