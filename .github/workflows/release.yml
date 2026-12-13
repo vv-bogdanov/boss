@@ -135,9 +135,9 @@ jobs:
           echo "pinned checksum ok: $built"
 
       # Publish the ISO to Cloudflare R2 (bucket `bogdanov`, custom
-      # domain get.bogdanov.space): versioned object plus the stable
-      # latest alias via a server-side copy. Skipped with a warning
-      # until the R2 API-token secrets are configured (RELEASE.md).
+      # domain get.bogdanov.space): single stable `boss.iso` object,
+      # overwritten each release. Skipped with a warning until the
+      # R2 API-token secrets are configured (RELEASE.md).
       - name: Upload ISO to Cloudflare R2
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
