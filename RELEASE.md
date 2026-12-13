@@ -32,11 +32,11 @@ From STEP.md, the items that must be current before a public release:
    paid-by-the-gigabyte object storage. Deferred 2026-12-12 by
    owner decision: keep the current ~11.3 GB image for now; revisit
    with the measured options in STEP.md before the first public tag.
-3. ISO hosting connected: public Cloudflare R2 bucket for release
-   ISOs (GitHub Release assets are limited to < 2 GiB per file on
-   every plan, so the ISO itself never goes there). Precondition
-   in progress (2026-12-12): domain nameservers are being migrated
-   to Cloudflare; connect R2 after propagation.
+3. ISO hosting: public Cloudflare R2 bucket `bogdanov` with custom
+   domain `get.bogdanov.space` (created 2026-12-13; GitHub Release
+   assets are limited to < 2 GiB per file on every plan, so the ISO
+   itself never goes there). Upload is automated from the release
+   workflow (to be wired with scoped secrets) — no manual uploads.
 4. `npm run check` green on the exact tree being tagged; host
    provisioned via `npm run setup`.
 
@@ -61,8 +61,8 @@ From STEP.md, the items that must be current before a public release:
 6. **Review the draft.** Download the artifact, confirm its SHA-256
    matches the draft's checksum asset and `output/build.json`.
 7. **Publish the ISO to R2** under `releases/<version>/` plus the
-   stable latest alias `bogdanov-os.iso` (same object; the stable
-   `bogdanov-os.iso.sha256` from the build verifies it), add the
+   stable latest alias `boss.iso` (same object; the stable
+   `boss.iso.sha256` from the build verifies it), add the
    download URLs to the draft release notes, then un-draft
    (publish) the release in the GitHub UI.
 8. **Smoke the published artifacts:** the one-liner from the tag

@@ -5,7 +5,7 @@
   <a href="https://bogdanov.space"><img alt="Website: up" src="https://img.shields.io/website?url=https%3A%2F%2Fbogdanov.space%2F&amp;label=website"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/vv-bogdanov/boss"></a>
   <img alt="Last commit" src="https://img.shields.io/github/last-commit/vv-bogdanov/boss">
-  <a href="https://bogdanov.space/download/bogdanov-os.iso"><img alt="Download ISO" src="https://img.shields.io/badge/Download%20ISO-bogdanov.space-2563eb"></a>
+  <a href="https://get.bogdanov.space/boss.iso"><img alt="Download ISO" src="https://img.shields.io/badge/Download%20ISO-get.bogdanov.space-2563eb"></a>
 </p>
 
 <p align="center">A free Ubuntu 26.04 LTS desktop that feels like home: Start menu, taskbar, shortcuts and icons you already know — on a light base that stays cool, quiet and easy on battery. Windows <code>.exe</code>/<code>.msi</code> apps run through Wine, LibreOffice is included, and your updates stay stock Ubuntu/WineHQ. No account, no telemetry, no subscription.</p>
@@ -14,10 +14,10 @@
 
 ## 💿 Download & install the ISO
 
-**[⬇ Download bogdanov-os.iso](https://bogdanov.space/download/bogdanov-os.iso)** (about 11 GB) · then:
+**[⬇ Download boss.iso](https://get.bogdanov.space/boss.iso)** (about 11 GB) · then:
 
 ```bash
-sha256sum -c bogdanov-os.iso.sha256   # verify the download
+sha256sum -c boss.iso.sha256   # verify the download
 ```
 
 1. Write the ISO to a USB stick (16 GB or larger).
