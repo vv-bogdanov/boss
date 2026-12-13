@@ -44,19 +44,60 @@ if [[ -z ${SOURCE_DATE_EPOCH:-} ]]; then
 else
   epoch=$SOURCE_DATE_EPOCH
 fi
-stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
-git archive HEAD | tar -x -C "$stage"
-python3 - "$stage/install.sh" <<'PY'
-import pathlib, re, sys
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-path.write_text(re.sub(
-    r'(TARBALL_SHA256="\$\{BOGDANOV_TARBALL_SHA256:-)[0-9a-f]*', r'\1', text, count=1))
+# Written with Python tarfile directly from git objects: no
+# git-archive or GNU-tar version variance between environments
+# (a CI/local byte mismatch between git/tar builds broke a pinned
+# checksum on the first tag run). Directory entries are
+# synthesized in sorted order; modes come from the git tree.
+python3 - "$name" "$epoch" <<'PY'
+import gzip, io, re, subprocess, sys, tarfile
+name, epoch = sys.argv[1], int(sys.argv[2])
+raw = subprocess.check_output(['git', 'ls-tree', '-r', '-z', 'HEAD'])
+items = []
+for entry in raw.split(b'\0'):
+    if not entry:
+        continue
+    meta, path_b = entry.split(b'\t', 1)
+    mode_s, _typ, oid = meta.decode().split()
+    path = path_b.decode()
+    if path == 'review' or path.startswith('review/'):
+        continue
+    items.append((path, int(mode_s, 8), oid.decode()))
+items.sort(key=lambda x: x[0])
+with open(f'output/{name}', 'wb') as fh:
+    gz = gzip.GzipFile(filename='', mode='wb', fileobj=fh, mtime=0)
+    tf = tarfile.open(fileobj=gz, mode='w', format=tarfile.GNU_FORMAT)
+    dirs = set()
+    for path, mode, oid in items:
+        cur = ''
+        for part in path.split('/')[:-1]:
+            cur += part + '/'
+            if cur not in dirs:
+                dirs.add(cur)
+                ti = tarfile.TarInfo(cur)
+                ti.type = tarfile.DIRTYPE
+                ti.mode = 0o755
+                ti.mtime = epoch; ti.uid = ti.gid = 0; ti.uname = ti.gname = ''
+                tf.addfile(ti)
+        ti = tarfile.TarInfo(path)
+        ti.mtime = epoch; ti.uid = ti.gid = 0; ti.uname = ti.gname = ''
+        if mode == 0o120000:
+            ti.type = tarfile.SYMTYPE
+            ti.linkname = subprocess.check_output(['git', 'cat-file', '-p', oid]).decode().strip()
+            ti.mode = 0o777
+            tf.addfile(ti)
+        else:
+            data = subprocess.check_output(['git', 'cat-file', '-p', oid])
+            if path == 'install.sh':
+                text = data.decode()
+                text = re.sub(r'(TARBALL_SHA256="\$\{BOGDANOV_TARBALL_SHA256:-)[0-9a-f]*', r'\1', text, count=1)
+                data = text.encode()
+            ti.size = len(data)
+            ti.mode = 0o755 if mode & 0o100 else 0o644
+            tf.addfile(ti, io.BytesIO(data))
+    tf.close()
+    gz.close()
 PY
-tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \
-    --exclude='./review' \
-    -cf - -C "$stage" . | gzip -n > "output/$name"
 (cd output && sha256sum "$name" > "$name.sha256")
 echo "Wrote output/$name"
 cat "output/$name.sha256"
