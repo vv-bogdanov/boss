@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,10 @@ test('delta.py builds an overlay delta reproducing the child tree', () => {
   writeFileSync(path.join(child, 'sub', 'kept.txt'), 'kept\n');
   symlinkSync('same.txt', path.join(parent, 'link'));
   symlinkSync('same.txt', path.join(child, 'link'));
+  // New hardlinked pair in child only: exercises the hardlink path
+  // in copy_file (second name must link to the first copy).
+  writeFileSync(path.join(child, 'hard-a.bin'), 'hardlinked payload\n');
+  linkSync(path.join(child, 'hard-a.bin'), path.join(child, 'hard-b.bin'));
 
   execFileSync('python3', [at('scripts/delta.py'), parent, child, delta]);
 
@@ -33,6 +37,9 @@ test('delta.py builds an overlay delta reproducing the child tree', () => {
   assert.equal(readFileSync(path.join(delta, 'changed.txt'), 'utf8'), 'new\n');
   assert.equal(readFileSync(path.join(delta, 'added.txt'), 'utf8'), 'added\n');
   assert.equal(readFileSync(path.join(delta, 'sub', 'kept.txt'), 'utf8'), 'kept\n');
+  assert.equal(readFileSync(path.join(delta, 'hard-a.bin'), 'utf8'), 'hardlinked payload\n');
+  assert.equal(readFileSync(path.join(delta, 'hard-b.bin'), 'utf8'), 'hardlinked payload\n');
+  assert.equal(lstatSync(path.join(delta, 'hard-a.bin')).ino, lstatSync(path.join(delta, 'hard-b.bin')).ino);
   // Deletions become whiteouts: char device 0,0 as root, or the loud
   // fallback marker file when run unprivileged.
   for (const rel of ['deleted.txt', path.join('sub', 'gone.txt')]) {

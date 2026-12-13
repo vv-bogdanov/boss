@@ -75,10 +75,12 @@ class DeltaBuilder:
         self.whiteouts = 0
         self.dir_meta = []  # (rel, child stat) applied after all copies
         self.hardlinks = {}  # (dev, ino) -> delta rel of first copy
-        # Two-phase hashing: phase 1 collects same-size regular-file
-        # pairs, phase 2 compares them in parallel (hashlib releases
-        # the GIL on large reads), then the copy walk reuses results.
-        self.defer_hash = False
+        # Two-phase hashing: a collection pass gathers same-size
+        # regular-file pairs, they are compared in parallel
+        # (hashlib releases the GIL on large reads), then the copy
+        # walk reuses the results. The collection pass copies
+        # nothing — deferring only same-size files while copying
+        # the rest immediately would double-copy those in phase 2.
         self.hash_candidates = []  # (rel, parent_path, child_path)
         self.hash_equal = {}  # rel -> bool
 
@@ -202,9 +204,6 @@ class DeltaBuilder:
             elif stat.S_ISREG(c_st.st_mode):
                 p_path = os.path.join(parent_dir, name)
                 if p_st is not None and stat.S_ISREG(p_st.st_mode) and p_st.st_size == c_st.st_size:
-                    if self.defer_hash:
-                        self.hash_candidates.append((child_rel, p_path, entry.path))
-                        continue
                     equal = self.hash_equal.get(child_rel)
                     if equal is None:
                         equal = content_equal(p_path, p_st, entry.path, c_st)
@@ -246,11 +245,26 @@ class DeltaBuilder:
             if os.path.isdir(target) and not os.path.islink(target):
                 self.apply_meta(target, st)
 
+    def collect_candidates(self, rel=""):
+        child_dir = os.path.join(self.child, rel) if rel else self.child
+        parent_dir = os.path.join(self.parent, rel) if rel else self.parent
+        for entry in os.scandir(child_dir):
+            name = entry.name
+            if not rel and name in EXCLUDE_TOP:
+                continue
+            child_rel = os.path.join(rel, name) if rel else name
+            c_st = entry.stat(follow_symlinks=False)
+            if stat.S_ISDIR(c_st.st_mode) and not entry.is_symlink():
+                self.collect_candidates(child_rel)
+            elif stat.S_ISREG(c_st.st_mode):
+                p_path = os.path.join(parent_dir, name)
+                p_st = lstat_or_none(p_path)
+                if p_st is not None and stat.S_ISREG(p_st.st_mode) and p_st.st_size == c_st.st_size:
+                    self.hash_candidates.append((child_rel, p_path, entry.path))
+
     def build(self):
         os.makedirs(self.delta, exist_ok=True)
-        self.defer_hash = True
-        self.walk_child()
-        self.defer_hash = False
+        self.collect_candidates()
         if self.hash_candidates:
             with ThreadPoolExecutor(max_workers=8) as pool:
                 for rel, equal in pool.map(lambda c: (c[0], hash_file(c[1]) == hash_file(c[2])), self.hash_candidates):
