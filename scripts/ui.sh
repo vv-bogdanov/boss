@@ -348,6 +348,13 @@ done
 # the BOSS content at the stock paths as well.
 divert_pixmap() {
   local stock_path=$1 source_file=$2
+  # Minimal targets may lack the stock file entirely (e.g. deb
+  # postinst on a stripped system): just place our file.
+  if [[ ! -e $target$stock_path && ! -L $target$stock_path ]]; then
+    mkdir -p -- "$(dirname -- "$target$stock_path")"
+    cp -- "$source_file" "$target$stock_path"
+    return 0
+  fi
   local truename
   truename=$(chroot "$target" dpkg-divert --truename "$stock_path")
   case "$truename" in
@@ -393,7 +400,9 @@ cp -- "$target/usr/share/pixmaps/boss-logo.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/ubuntu-mascot-light.svg"
 cp -- "$target/usr/share/pixmaps/boss-logo.svg" \
   "$target/usr/share/icons/Yaru/scalable/places/ubuntu-mascot-dark.svg"
-chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru
+# Icon cache is cosmetic: tolerate a missing theme index on
+# stripped targets instead of failing the whole install/postinst.
+chroot "$target" gtk-update-icon-cache -f /usr/share/icons/Yaru || true
 chroot "$target" rsvg-convert -w 128 -h 128 \
   /usr/share/pixmaps/boss-logo.svg \
   -o /usr/share/plymouth/themes/spinner/bgrt-fallback.png

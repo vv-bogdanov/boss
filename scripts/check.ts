@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { at, exists, root } from './common.ts';
 
-const shellScripts = ['install.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh'];
+const shellScripts = ['install.sh', 'scripts/components.sh', 'scripts/rootfs.sh', 'scripts/ui.sh', 'scripts/package-source.sh', 'scripts/build-deb.sh', 'scripts/build-apt-repo.sh'];
 const pythonScripts = ['scripts/media.py', 'scripts/delta.py'];
 
 function run(command: string, args: string[]): void {

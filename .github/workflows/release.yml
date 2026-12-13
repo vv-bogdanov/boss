@@ -66,7 +66,7 @@ jobs:
         if: ${{ inputs.runner != 'self-hosted' }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools python3 curl gnupg ubuntu-keyring shellcheck pyflakes3 desktop-file-utils initramfs-tools
+          sudo apt-get install -y -qq --no-install-recommends xorriso squashfs-tools python3 curl gnupg ubuntu-keyring shellcheck pyflakes3 desktop-file-utils initramfs-tools dpkg-dev apt-utils
 
       - name: Tag must match package.json version
         id: version
@@ -101,6 +101,14 @@ jobs:
 
       - name: Package source tarball
         run: npm run package:source
+
+      # APT metapackage + flat repo index for draft assets. The
+      # Release file is unsigned until the signing-key process lands
+      # (post-testing); systems are NOT wired to this repo yet.
+      - name: Build APT package and repository index
+        run: |
+          bash scripts/build-deb.sh
+          bash scripts/build-apt-repo.sh
 
       - name: Pinned tarball checksum must match the built tarball
         run: |
@@ -154,6 +162,10 @@ jobs:
             output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso.sha256
             output/bogdanov-os.iso.sha256
             output/build.json
+            output/apt-repo/bogdanov-os_${{ steps.version.outputs.version }}_amd64.deb
+            output/apt-repo/Packages
+            output/apt-repo/Packages.gz
+            output/apt-repo/Release
             release-notes.md
           retention-days: 7
           if-no-files-found: error
