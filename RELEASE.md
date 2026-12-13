@@ -36,8 +36,8 @@ From STEP.md, the items that must be current before a public release:
    domain `get.bogdanov.space` (created 2026-12-13; GitHub Release
    assets are limited to < 2 GiB per file on every plan, so the ISO
    itself never goes there). Upload is automated from the release
-   workflow ("Upload ISO to Cloudflare R2" step: versioned object
-   plus the stable `bogdanov-os.iso` alias via server-side copy)
+   workflow ("Upload ISO to Cloudflare R2" step: single stable
+   `boss.iso` object, overwritten each release)
    once these repo secrets exist — create an R2 API token (R2
    dashboard → Manage API tokens → Object Read & Write scoped to
    bucket `bogdanov`), then add GitHub repo secrets
@@ -74,11 +74,10 @@ From STEP.md, the items that must be current before a public release:
    the source tarball, checksums, and build manifest.
 6. **Review the draft.** Download the artifact, confirm its SHA-256
    matches the draft's checksum asset and `output/build.json`.
-7. **Publish the ISO to R2** under `releases/<version>/` plus the
-   stable latest alias `boss.iso` (same object; the stable
-   `boss.iso.sha256` from the build verifies it), add the
-   download URLs to the draft release notes, then un-draft
-   (publish) the release in the GitHub UI.
+7. **Publish the ISO to R2** as the single stable `boss.iso`
+   object (overwritten each release; `boss.iso.sha256` from the
+   build verifies it), add the download URL to the draft release
+   notes, then un-draft (publish) the release in the GitHub UI.
 8. **Smoke the published artifacts:** the one-liner from the tag
    (`curl -fsSL https://raw.githubusercontent.com/vv-bogdanov/boss/<tag>/install.sh | sudo bash`
    in a disposable Ubuntu 26.04 VM), the R2 ISO URL, and

@@ -156,8 +156,8 @@ jobs:
           # Only the stable latest object is kept in R2 (owner
           # decision 2026-12-13): overwritten each release; the
           # versioned checksum stays in the draft release assets.
-          aws s3 cp "output/bogdanov-os-${version}-amd64.iso" "s3://${R2_BUCKET}/bogdanov-os.iso" --endpoint-url "$endpoint"
-          aws s3 cp output/bogdanov-os.iso.sha256 "s3://${R2_BUCKET}/bogdanov-os.iso.sha256" --endpoint-url "$endpoint"
+          aws s3 cp "output/bogdanov-os-${version}-amd64.iso" "s3://${R2_BUCKET}/boss.iso" --endpoint-url "$endpoint"
+          aws s3 cp output/boss.iso.sha256 "s3://${R2_BUCKET}/boss.iso.sha256" --endpoint-url "$endpoint"
 
       - name: Release notes from CHANGELOG
         run: |
@@ -174,7 +174,7 @@ jobs:
             cat "output/bogdanov-os-${version}-amd64.iso.sha256"
             echo '```'
             echo ""
-            echo "Download the ISO from https://get.bogdanov.space/bogdanov-os.iso (stable latest alias) or releases/${version}/bogdanov-os-${version}-amd64.iso, and verify with bogdanov-os.iso.sha256. It also rides this workflow run as a 7-day artifact."
+            echo "Download the ISO from https://get.bogdanov.space/boss.iso (stable latest), and verify with boss.iso.sha256. It also rides this workflow run as a 7-day artifact."
           } >> release-notes.md
 
       - name: Upload ISO artifact (7 days)
@@ -193,7 +193,7 @@ jobs:
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz
             output/bogdanov-os-${{ steps.version.outputs.version }}-source.tar.gz.sha256
             output/bogdanov-os-${{ steps.version.outputs.version }}-amd64.iso.sha256
-            output/bogdanov-os.iso.sha256
+            output/boss.iso.sha256
             output/build.json
             output/apt-repo/bogdanov-os_${{ steps.version.outputs.version }}_amd64.deb
             output/apt-repo/Packages
@@ -229,5 +229,5 @@ jobs:
             release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-source.tar.gz
             release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-source.tar.gz.sha256
             release-assets/**/bogdanov-os-${{ needs.build.outputs.version }}-amd64.iso.sha256
-            release-assets/**/bogdanov-os.iso.sha256
+            release-assets/**/boss.iso.sha256
             release-assets/**/build.json
