@@ -201,13 +201,13 @@ export default class LockPanelBridge {
 
     // The effect follows the style variant actually in effect on the
     // lock screen (the unlock-dialog session mode resolves dark even
-    // when the desktop is light): light glyphs get a dark shadow,
-    // dark glyphs get a light glow.
+    // when the desktop is light): dark variant gets a glow around its
+    // icons, light variant gets a shadow.
     _applyLockPanelStyle() {
         if (Main.panel.has_style_class_name('boss-lock-panel'))
             return;
         const variant = Main.getStyleVariant();
-        const effect = variant === 'light' ? 'boss-lock-glow' : 'boss-lock-shadow';
+        const effect = variant === 'light' ? 'boss-lock-shadow' : 'boss-lock-glow';
         Main.panel.add_style_class_name('boss-lock-panel');
         Main.panel.add_style_class_name(effect);
         this._record(`lock: style variant ${variant || '(none)'} -> ${effect}`);

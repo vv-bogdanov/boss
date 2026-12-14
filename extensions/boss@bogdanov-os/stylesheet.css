@@ -39,8 +39,8 @@
 /* Lock screen, while the bridge holds the bottom panel: transparent bar.
    The bridge adds boss-lock-glow or boss-lock-shadow from the style
    variant actually in effect on the lock screen (unlock-dialog resolves
-   dark even when the desktop is light): light glyphs get a dark shadow,
-   dark glyphs get a light glow, so the halo contrasts with the glyphs. */
+   dark even when the desktop is light): dark variant gets a glow around
+   its icons, light variant gets a shadow. */
 #panel.boss-lock-panel {
     background-color: transparent !important;
     box-shadow: none !important;
