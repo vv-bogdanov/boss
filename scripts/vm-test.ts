@@ -3,6 +3,7 @@ import path from 'node:path';
 import { at, config, exists, json, readJson, run, sha256, waitFor, type CliOptions } from './common.ts';
 import { checkedBuild, extract, sourceIso } from './iso.ts';
 import { firmware, profileDirectory, qemuArguments, running, stopVm } from './vm.ts';
+import { Qmp } from './qmp.ts';
 import { devPasswordHash } from './autoinstall.ts';
 
 // Automated acceptance for the online installer (install.sh over a
@@ -49,6 +50,30 @@ export async function waitSsh(): Promise<void> {
       return false;
     }
   }, { timeout: 10 * 60_000, interval: 5000, label: 'guest SSH (fixture authorized key)' });
+}
+
+// Wait for an autoinstall to finish: its completion marker on the
+// serial log is the success signal. Guest poweroff after install can
+// hang for many minutes under QEMU (snap unmounts, rcu stalls), so
+// after the marker allow a grace period and then quit via QMP — the
+// install itself is already complete and synced by then.
+async function waitInstallDone(directory: string, marker: string): Promise<void> {
+  const serialFile = path.join(directory, 'serial.log');
+  const markerSeen = async (): Promise<boolean> =>
+    await exists(serialFile) && (await readFile(serialFile, 'utf8')).includes(marker);
+  await waitFor(async () => !await running(directory) || await markerSeen(), {
+    timeout: 45 * 60_000, interval: 5000, label: `autoinstall completion marker; inspect ${serialFile}`,
+  });
+  if (!await markerSeen()) throw new Error(`Installer exited without its completion marker. See ${serialFile}.`);
+  if (await running(directory)) {
+    try {
+      await waitFor(async () => !await running(directory), { timeout: 10 * 60_000, interval: 5000, label: 'guest poweroff after install' });
+    } catch {
+      const qmp = await Qmp.connect(path.join(directory, 'qmp.sock'));
+      try { await qmp.command('quit'); } finally { qmp.close(); }
+      await waitFor(async () => !await running(directory), { timeout: 60_000, interval: 2000, label: 'QEMU quit' });
+    }
+  }
 }
 
 async function boot(directory: string, args: string[]): Promise<void> {
@@ -111,9 +136,7 @@ export async function fixtureVm(options: Partial<CliOptions> = {}): Promise<void
     '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0');
   console.log('Building stock fixture (autoinstall, ~10-15 min)...');
   await boot(directory, args);
-  await waitFor(async () => !await running(directory), { timeout: 45 * 60_000, interval: 5000, label: 'stock autoinstall; inspect vm/tests/fixture/serial.log' });
-  const serial = await readFile(path.join(directory, 'serial.log'), 'utf8');
-  if (!serial.split(/\r?\n/).includes(FIXTURE_MARKER)) throw new Error('Fixture install exited without its completion marker. See vm/tests/fixture/serial.log.');
+  await waitInstallDone(directory, FIXTURE_MARKER);
   await rename(path.join(directory, 'serial.log'), path.join(directory, 'install-serial.log'));
   await json(stateFile, { stage: 'ready', installedAt: new Date().toISOString() });
   await chmod(disk, 0o444);
@@ -271,9 +294,7 @@ export async function isoTestVm(): Promise<void> {
     '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0');
   console.log('Installing built ISO via autoinstall (~10-15 min)...');
   await boot(directory, args);
-  await waitFor(async () => !await running(directory), { timeout: 45 * 60_000, interval: 5000, label: 'ISO autoinstall; inspect vm/tests/iso/serial.log' });
-  const serial = await readFile(path.join(directory, 'serial.log'), 'utf8');
-  if (!serial.split(/\r?\n/).includes(marker)) throw new Error('ISO install exited without its completion marker. See vm/tests/iso/serial.log.');
+  await waitInstallDone(directory, marker);
   await rename(path.join(directory, 'serial.log'), path.join(directory, 'install-serial.log'));
   let failed = false;
   let resultLog = '';
