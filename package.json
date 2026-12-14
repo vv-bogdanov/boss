@@ -28,6 +28,7 @@
     "vm:installer": "node scripts/cli.ts vm:installer",
     "vm:desktop": "node scripts/cli.ts vm:desktop",
     "vm:fixture": "node scripts/cli.ts vm:fixture",
+    "vm:script-test": "node scripts/cli.ts vm:script-test",
     "vm:start": "node scripts/cli.ts vm:start",
     "vm:console": "node scripts/cli.ts vm:console",
     "vm:shell": "node scripts/cli.ts vm:shell",

@@ -1,6 +1,6 @@
 import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, run, waitFor, type CliOptions } from './common.ts';
+import { at, config, exists, json, readJson, run, sha256, waitFor, type CliOptions } from './common.ts';
 import { extract, sourceIso } from './iso.ts';
 import { firmware, profileDirectory, qemuArguments, running, stopVm } from './vm.ts';
 import { devPasswordHash } from './autoinstall.ts';
@@ -144,4 +144,66 @@ export async function bootRunVm(): Promise<string> {
 
 export async function stopRunVm(): Promise<void> {
   await stopVm(RUN_PROFILE);
+}
+
+function scpTo(local: string, remote: string): Promise<string> {
+  return run('scp', ['-i', SSH_KEY, '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
+    '-P', String(SSH_PORT), local, `bogdanov@127.0.0.1:${remote}`]);
+}
+
+// Full online-installer acceptance over a stock Ubuntu: build the
+// source tarball from HEAD, apply it to the fixture overlay via the
+// standalone bootstrap path (file:// URL + test pin), reboot, and run
+// scripts/guest-checks.sh in the guest. The overlay disk is deleted
+// on success (or kept with --keep / on failure for inspection).
+export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<void> {
+  try {
+    await run('git', ['diff', '--quiet', 'HEAD', '--'], { capture: true });
+  } catch {
+    throw new Error('Working tree is dirty; commit first (the test tarball is built from HEAD).');
+  }
+  await run('bash', [at('scripts', 'package-source.sh')]);
+  const { version } = await readJson<{ version: string }>(at('package.json'));
+  const tarballName = `bogdanov-os-${version}-source.tar.gz`;
+  const tarball = at('output', tarballName);
+  if (!await exists(tarball)) throw new Error(`Source tarball missing after packaging: ${tarball}`);
+  const tarballSha = await sha256(tarball);
+  const directory = await bootRunVm();
+  const disk = path.join(directory, 'disk.qcow2');
+  const keep = Boolean(options.keep);
+  let failed = false;
+  let resultLog = '';
+  try {
+    await scpTo(tarball, `/tmp/${tarballName}`);
+    await scpTo(at('install.sh'), '/tmp/boss-install.sh');
+    await scpTo(at('scripts', 'guest-checks.sh'), '/tmp/guest-checks.sh');
+    console.log('Applying BOSS installer over stock Ubuntu (standalone tarball path)...');
+    await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file:///tmp/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash /tmp/boss-install.sh`);
+    console.log('Rebooting guest...');
+    await sshRun(`printf '%s\\n' bogdanov | sudo -S reboot`, true).catch(() => undefined);
+    await waitSsh();
+    await waitFor(async () => {
+      try {
+        await sshRun('pgrep -u bogdanov -x gnome-shell', true);
+        return true;
+      } catch {
+        return false;
+      }
+    }, { timeout: 300_000, interval: 5000, label: 'guest GNOME session' });
+    await sshRun('sleep 10');
+    const rcOut = await sshRun('bash /tmp/guest-checks.sh > /tmp/guest-checks.log 2>&1; echo rc=$?', true);
+    resultLog = await sshRun('cat /tmp/guest-checks.log', true).catch(() => '');
+    console.log(resultLog);
+    const rc = Number(rcOut.match(/rc=(\d+)/)?.[1] ?? -1);
+    if (rc !== 0) throw new Error(`guest checks failed (rc=${rc}); log kept in ${directory}`);
+    console.log('vm:script-test PASSED');
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    if (resultLog) await writeFile(path.join(directory, 'guest-checks.log'), resultLog).catch(() => undefined);
+    await stopRunVm().catch(() => undefined);
+    if (!keep && !failed) await rm(disk, { force: true });
+    if (failed) console.log(`Overlay disk kept for inspection: ${disk}`);
+  }
 }
