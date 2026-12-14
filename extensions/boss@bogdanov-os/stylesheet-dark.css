@@ -13,3 +13,11 @@
 #dashtodockContainer #dash .dash-separator {
     background-color: rgba(255, 255, 255, 0.3) !important;
 }
+
+/* Lock screen transparency, duplicated here so it survives variant
+   sheet switches (see stylesheet.css for the halo rules). */
+#panel.boss-lock-panel.boss-lock-shadow,
+#panel.boss-lock-panel.boss-lock-glow {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}

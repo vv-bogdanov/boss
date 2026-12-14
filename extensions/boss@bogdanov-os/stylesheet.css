@@ -42,23 +42,26 @@
    (unlock-dialog resolves dark even when the desktop is light): light
    glyphs on the dark variant get a dark shadow halo, dark glyphs on
    the light variant get a light glow halo. */
-#panel.boss-lock-panel {
+#panel.boss-lock-panel.boss-lock-shadow,
+#panel.boss-lock-panel.boss-lock-glow {
     background-color: transparent !important;
     box-shadow: none !important;
 }
 
+/* Halo in the lock panel's own variant color (#131313 dark / #f1f1f1
+   light), so icons stay readable on the transparent bar. */
 #panel.boss-lock-panel.boss-lock-shadow StIcon {
-    icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    icon-shadow: 0 1px 3px rgba(19, 19, 19, 0.85);
 }
 
 #panel.boss-lock-panel.boss-lock-shadow StLabel {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 3px rgba(19, 19, 19, 0.85);
 }
 
 #panel.boss-lock-panel.boss-lock-glow StIcon {
-    icon-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+    icon-shadow: 0 0 6px rgba(241, 241, 241, 0.9);
 }
 
 #panel.boss-lock-panel.boss-lock-glow StLabel {
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+    text-shadow: 0 0 6px rgba(241, 241, 241, 0.8);
 }

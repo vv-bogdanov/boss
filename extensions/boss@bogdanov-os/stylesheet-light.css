@@ -139,4 +139,10 @@
 }
 
 /* Lock-screen glow/shadow is chosen by the bridge from the style variant
-   in effect (see stylesheet.css), not from this sheet. */
+   in effect (see stylesheet.css), not from this sheet. Transparency is
+   duplicated here so it survives variant sheet switches. */
+#panel.boss-lock-panel.boss-lock-shadow,
+#panel.boss-lock-panel.boss-lock-glow {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}

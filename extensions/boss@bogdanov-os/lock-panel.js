@@ -28,6 +28,7 @@ export default class LockPanelBridge {
         this._panelHeightBeforeLock = null;
         this._bannerOffset = 0;
         this._unlockNotifOffset = 0;
+        this._panelBgLogged = null;
         this._syncing = false;
         this._connections = [];
         this._menus = new Set();
@@ -216,6 +217,7 @@ export default class LockPanelBridge {
     }
 
     _clearLockPanelStyle() {
+        this._panelBgLogged = null;
         for (const name of ['boss-lock-panel', 'boss-lock-glow', 'boss-lock-shadow']) {
             if (Main.panel.has_style_class_name(name))
                 Main.panel.remove_style_class_name(name);
@@ -275,6 +277,11 @@ export default class LockPanelBridge {
             this._applyBannerOffset();
             this._applyUnlockNotificationOffset();
             this._applyLockPanelStyle();
+            const bgNow = Main.panel.get_theme_node?.()?.get_background_color?.()?.to_string();
+            if (bgNow && bgNow !== this._panelBgLogged) {
+                this._panelBgLogged = bgNow;
+                this._record(`lock: panel bg settled ${bgNow}`);
+            }
             const target = this._target();
             if (target && !this._atTarget())
                 Main.layoutManager.panelBox.set_position(target.x, target.y);
