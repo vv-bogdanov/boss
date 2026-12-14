@@ -35,3 +35,20 @@
     -st-icon-style: symbolic;
     color: inherit;
 }
+
+/* Lock screen, while the bridge holds the bottom panel: transparent bar.
+   Dark-variant icons are light, so a soft white glow keeps them readable
+   over the blurred lock background. The light variant sheet overrides
+   this with a dark shadow (its icons are dark). */
+#panel.boss-lock-panel {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+#panel.boss-lock-panel StIcon {
+    icon-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+}
+
+#panel.boss-lock-panel StLabel {
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+}

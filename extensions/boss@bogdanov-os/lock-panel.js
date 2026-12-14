@@ -27,6 +27,7 @@ export default class LockPanelBridge {
         this._holding = false;
         this._panelHeightBeforeLock = null;
         this._bannerOffset = 0;
+        this._unlockNotifOffset = 0;
         this._syncing = false;
         this._connections = [];
         this._menus = new Set();
@@ -148,12 +149,58 @@ export default class LockPanelBridge {
     }
 
     _clearBannerOffset() {
-        if (!this._bannerOffset)
+        if (this._bannerOffset) {
+            this._bannerOffset = 0;
+            const bin = Main.messageTray?._bannerBin;
+            if (bin)
+                bin.translation_y = 0;
+        }
+        if (this._unlockNotifOffset) {
+            this._unlockNotifOffset = 0;
+            const box = this._findUnlockNotifications();
+            if (box)
+                box.translation_y = 0;
+        }
+    }
+
+    // Lock-screen balloons are not MessageTray banners: the unlock
+    // dialog shows its own notification box at the bottom of the
+    // dialog layout, over the held panel. Shift that box up by the
+    // panel height plus the standard 4px banner margin.
+    _findUnlockNotifications() {
+        const visit = actor => {
+            if (actor?.name === 'unlockDialogNotifications')
+                return actor;
+            for (const child of actor?.get_children?.() ?? []) {
+                const found = visit(child);
+                if (found)
+                    return found;
+            }
+            return null;
+        };
+        return visit(global.stage);
+    }
+
+    _applyUnlockNotificationOffset() {
+        const box = this._findUnlockNotifications();
+        if (!box)
             return;
-        this._bannerOffset = 0;
-        const bin = Main.messageTray?._bannerBin;
-        if (bin)
-            bin.translation_y = 0;
+        const offset = Main.panel.height + 4;
+        if (this._unlockNotifOffset === offset)
+            return;
+        this._unlockNotifOffset = offset;
+        box.translation_y = -offset;
+        this._record(`lock: unlock notification offset ${offset}px`);
+    }
+
+    _applyLockPanelStyle() {
+        if (!Main.panel.has_style_class_name('boss-lock-panel'))
+            Main.panel.add_style_class_name('boss-lock-panel');
+    }
+
+    _clearLockPanelStyle() {
+        if (Main.panel.has_style_class_name('boss-lock-panel'))
+            Main.panel.remove_style_class_name('boss-lock-panel');
     }
 
     _target() {
@@ -198,6 +245,7 @@ export default class LockPanelBridge {
                 // Just Perfection owns the height again; nothing to restore.
                 this._panelHeightBeforeLock = null;
                 this._clearBannerOffset();
+                this._clearLockPanelStyle();
                 this._menus.clear();
                 this._record('unlock: handed panel back to Just Perfection');
             }
@@ -206,6 +254,8 @@ export default class LockPanelBridge {
                 return;
             this._applyPanelHeight();
             this._applyBannerOffset();
+            this._applyUnlockNotificationOffset();
+            this._applyLockPanelStyle();
             const target = this._target();
             if (target && !this._atTarget())
                 Main.layoutManager.panelBox.set_position(target.x, target.y);
@@ -239,6 +289,7 @@ export default class LockPanelBridge {
         }
         this._menus.clear();
         this._clearBannerOffset();
+        this._clearLockPanelStyle();
         if (this._panelHeightBeforeLock !== null) {
             Main.panel.height = this._panelHeightBeforeLock;
             this._panelHeightBeforeLock = null;
@@ -279,6 +330,16 @@ export default class LockPanelBridge {
             justPerfectionState: jp?.state ?? null,
             bottomRequested: this._requested(),
             panel: {x: box.x, y: box.y, width: box.width, height: box.height},
+            banner: (() => {
+                const bin = Main.messageTray?._bannerBin;
+                return bin ? {yAlign: bin.get_y_align(), y: bin.y, height: bin.height,
+                    translationY: bin.translation_y, visible: bin.visible} : null;
+            })(),
+            unlockNotifications: (() => {
+                const found = this._findUnlockNotifications();
+                return found ? {y: found.y, height: found.height,
+                    translationY: found.translation_y, visible: found.visible} : null;
+            })(),
             workAreas: Main.layoutManager.monitors.map(monitor => {
                 const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
                 return {monitor: monitor.index, x: area.x, y: area.y,
@@ -305,6 +366,7 @@ export default class LockPanelBridge {
         if (this._holding)
             this._restoreStockPanel(this._locked());
         this._clearBannerOffset();
+        this._clearLockPanelStyle();
         this._holding = false;
         this._jpSettings = null;
     }
