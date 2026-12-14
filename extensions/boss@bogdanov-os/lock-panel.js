@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 
@@ -25,6 +26,7 @@ export default class LockPanelBridge {
         this._enabled = true;
         this._holding = false;
         this._panelHeightBeforeLock = null;
+        this._bannerOffset = 0;
         this._syncing = false;
         this._connections = [];
         this._menus = new Set();
@@ -123,6 +125,37 @@ export default class LockPanelBridge {
         Main.panel.height = size;
     }
 
+    // While locked, Just Perfection's bottom banner placement persists
+    // into the unlock dialog, but the banner does not account for the
+    // bottom panel, so balloons overlap the panel strip. Shift the
+    // banner bin up by the held panel height. Translation only, so the
+    // show/hide tweens are untouched, and only in bottom mode: banners
+    // anchored at the top have nothing to do with the bottom panel.
+    _applyBannerOffset() {
+        const bin = Main.messageTray?._bannerBin;
+        if (!bin)
+            return;
+        if (bin.get_y_align() !== Clutter.ActorAlign.END) {
+            this._clearBannerOffset();
+            return;
+        }
+        const offset = Main.panel.height;
+        if (!offset || this._bannerOffset === offset)
+            return;
+        this._bannerOffset = offset;
+        bin.translation_y = -offset;
+        this._record(`lock: notification banner offset ${offset}px`);
+    }
+
+    _clearBannerOffset() {
+        if (!this._bannerOffset)
+            return;
+        this._bannerOffset = 0;
+        const bin = Main.messageTray?._bannerBin;
+        if (bin)
+            bin.translation_y = 0;
+    }
+
     _target() {
         const monitor = Main.layoutManager.primaryMonitor;
         const height = Main.layoutManager.panelBox.height;
@@ -164,6 +197,7 @@ export default class LockPanelBridge {
                 this._holding = false;
                 // Just Perfection owns the height again; nothing to restore.
                 this._panelHeightBeforeLock = null;
+                this._clearBannerOffset();
                 this._menus.clear();
                 this._record('unlock: handed panel back to Just Perfection');
             }
@@ -171,6 +205,7 @@ export default class LockPanelBridge {
             if (!this._holding)
                 return;
             this._applyPanelHeight();
+            this._applyBannerOffset();
             const target = this._target();
             if (target && !this._atTarget())
                 Main.layoutManager.panelBox.set_position(target.x, target.y);
@@ -203,6 +238,7 @@ export default class LockPanelBridge {
             }
         }
         this._menus.clear();
+        this._clearBannerOffset();
         if (this._panelHeightBeforeLock !== null) {
             Main.panel.height = this._panelHeightBeforeLock;
             this._panelHeightBeforeLock = null;
@@ -268,6 +304,7 @@ export default class LockPanelBridge {
         this._dbus = null;
         if (this._holding)
             this._restoreStockPanel(this._locked());
+        this._clearBannerOffset();
         this._holding = false;
         this._jpSettings = null;
     }
