@@ -1,7 +1,7 @@
 import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { at, config, exists, json, readJson, run, sha256, waitFor, type CliOptions } from './common.ts';
-import { extract, sourceIso } from './iso.ts';
+import { checkedBuild, extract, sourceIso } from './iso.ts';
 import { firmware, profileDirectory, qemuArguments, running, stopVm } from './vm.ts';
 import { devPasswordHash } from './autoinstall.ts';
 
@@ -132,6 +132,13 @@ export async function bootRunVm(): Promise<string> {
   const disk = path.join(directory, 'disk.qcow2');
   await rm(disk, { force: true });
   await run('qemu-img', ['create', '-f', 'qcow2', '-F', 'qcow2', '-b', base, disk]);
+  await bootWithSsh(directory);
+  return directory;
+}
+
+// Boot an existing disk in a test profile directory (no install CD)
+// with SSH forwarded to SSH_PORT, and wait until SSH answers.
+async function bootWithSsh(directory: string): Promise<void> {
   const fw = await firmware();
   if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
   await rm(path.join(directory, 'serial.log'), { force: true });
@@ -139,7 +146,26 @@ export async function bootRunVm(): Promise<string> {
     .map(arg => arg === 'user,id=net0' ? `user,id=net0,hostfwd=tcp:127.0.0.1:${SSH_PORT}-:22` : arg);
   await boot(directory, args);
   await waitSsh();
-  return directory;
+}
+
+// Inject guest-checks.sh, wait for the graphical session, run the
+// checks in the guest and return their exit code and log.
+async function runGuestChecks(): Promise<{ rc: number; log: string }> {
+  const testDir = '/home/bogdanov/boss-test';
+  await sshRun(`mkdir -p ${testDir}`);
+  await scpTo(at('scripts', 'guest-checks.sh'), `${testDir}/guest-checks.sh`);
+  await waitFor(async () => {
+    try {
+      await sshRun('pgrep -u bogdanov -x gnome-shell', true);
+      return true;
+    } catch {
+      return false;
+    }
+  }, { timeout: 300_000, interval: 5000, label: 'guest GNOME session' });
+  await sshRun('sleep 10');
+  const rcOut = await sshRun(`bash ${testDir}/guest-checks.sh > ${testDir}/guest-checks.log 2>&1; echo rc=$?`, true);
+  const log = await sshRun(`cat ${testDir}/guest-checks.log`, true).catch(() => '');
+  return { rc: Number(rcOut.match(/rc=(\d+)/)?.[1] ?? -1), log };
 }
 
 export async function stopRunVm(): Promise<void> {
@@ -180,25 +206,14 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
     await sshRun(`mkdir -p ${testDir}`);
     await scpTo(tarball, `${testDir}/${tarballName}`);
     await scpTo(at('install.sh'), `${testDir}/boss-install.sh`);
-    await scpTo(at('scripts', 'guest-checks.sh'), `${testDir}/guest-checks.sh`);
     console.log('Applying BOSS installer over stock Ubuntu (standalone tarball path)...');
     await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file://${testDir}/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash ${testDir}/boss-install.sh`);
     console.log('Rebooting guest...');
     await sshRun(`printf '%s\\n' bogdanov | sudo -S reboot`, true).catch(() => undefined);
     await waitSsh();
-    await waitFor(async () => {
-      try {
-        await sshRun('pgrep -u bogdanov -x gnome-shell', true);
-        return true;
-      } catch {
-        return false;
-      }
-    }, { timeout: 300_000, interval: 5000, label: 'guest GNOME session' });
-    await sshRun('sleep 10');
-    const rcOut = await sshRun(`bash ${testDir}/guest-checks.sh > ${testDir}/guest-checks.log 2>&1; echo rc=$?`, true);
-    resultLog = await sshRun(`cat ${testDir}/guest-checks.log`, true).catch(() => '');
+    const { rc, log } = await runGuestChecks();
+    resultLog = log;
     console.log(resultLog);
-    const rc = Number(rcOut.match(/rc=(\d+)/)?.[1] ?? -1);
     if (rc !== 0) throw new Error(`guest checks failed (rc=${rc}); log kept in ${directory}`);
     console.log('vm:script-test PASSED');
   } catch (error) {
@@ -209,5 +224,73 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
     await stopRunVm().catch(() => undefined);
     if (!keep && !failed) await rm(disk, { force: true });
     if (failed) console.log(`Overlay disk kept for inspection: ${disk}`);
+  }
+}
+
+// ISO acceptance: autoinstall the built ISO to a fresh disk (with SSH
+// in the seed, unlike the manual desktop profile), boot the installed
+// system and run the same guest checks as vm:script-test.
+export async function isoTestVm(): Promise<void> {
+  const directory = profileDirectory('tests/iso');
+  const disk = path.join(directory, 'disk.qcow2');
+  await mkdir(directory, { recursive: true });
+  if (await running(directory)) throw new Error('iso-test VM is already running. Stop it first.');
+  const image = await checkedBuild();
+  await rm(disk, { force: true });
+  const pubkey = await ensureSshKey();
+  const seedDir = at('vm', 'tests', 'iso-seed');
+  await mkdir(seedDir, { recursive: true });
+  const marker = `BOGDANOV_ISO_TEST_INSTALLED ${image.sha256}`;
+  const cloud = { autoinstall: {
+    version: 1, locale: 'en_US.UTF-8', keyboard: { layout: 'us' }, timezone: 'Asia/Tashkent',
+    source: { id: 'ubuntu-desktop-minimal', search_drivers: false },
+    identity: { hostname: 'bogdanov-boss', username: 'bogdanov', realname: 'Bogdanov OS', password: devPasswordHash },
+    ssh: { 'install-server': true, 'authorized-keys': [pubkey] },
+    storage: { layout: { name: 'direct', match: { path: '/dev/vda' } } },
+    'refresh-installer': { update: false }, shutdown: 'poweroff',
+    'late-commands': [
+      ['sh', '-c', "printf '[daemon]\\nAutomaticLoginEnable=true\\nAutomaticLogin=bogdanov\\n' > /target/etc/gdm3/custom.conf"],
+      ['sh', '-c', `printf '\\n${marker}\\n' > /dev/ttyS0`],
+    ],
+    'user-data': {
+      runcmd: [['sh', '-ec', `timeout 240 sh -c 'until pgrep -u "$(id -u bogdanov)" -x gnome-shell >/dev/null; do sleep 2; done'; . /etc/os-release; test "$NAME" = 'Bogdanov OS'; wine --version`]],
+    },
+  } };
+  await writeFile(path.join(seedDir, 'user-data'), `#cloud-config\n${JSON.stringify(cloud, null, 2)}\n`);
+  await writeFile(path.join(seedDir, 'meta-data'), `instance-id: bogdanov-iso-test-${image.sha256}\nlocal-hostname: bogdanov-boss\n`);
+  const seed = path.join(seedDir, 'seed.iso');
+  await run('xorriso', ['-as', 'mkisofs', '-o', seed, '-V', 'cidata', '-J', '-r', path.join(seedDir, 'user-data'), path.join(seedDir, 'meta-data')]);
+  await run('qemu-img', ['create', '-f', 'qcow2', disk, `${config.vm.diskGiB}G`]);
+  const fw = await firmware();
+  if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
+  await rm(path.join(directory, 'serial.log'), { force: true });
+  const args = qemuArguments(directory, fw, true);
+  args.push('-kernel', at('work', 'rootfs', 'casper', 'vmlinuz'), '-initrd', at('work', 'rootfs', 'casper', 'initrd'),
+    '-append', 'boot=casper layerfs-path=bogdanov-minimal.standard.live.squashfs autoinstall ds=nocloud console=tty0 console=ttyS0,115200 ---',
+    '-drive', `if=none,id=seed,media=cdrom,readonly=on,file=${seed.replaceAll(',', ',,')}`,
+    '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0');
+  console.log('Installing built ISO via autoinstall (~10-15 min)...');
+  await boot(directory, args);
+  await waitFor(async () => !await running(directory), { timeout: 45 * 60_000, interval: 5000, label: 'ISO autoinstall; inspect vm/tests/iso/serial.log' });
+  const serial = await readFile(path.join(directory, 'serial.log'), 'utf8');
+  if (!serial.split(/\r?\n/).includes(marker)) throw new Error('ISO install exited without its completion marker. See vm/tests/iso/serial.log.');
+  await rename(path.join(directory, 'serial.log'), path.join(directory, 'install-serial.log'));
+  let failed = false;
+  let resultLog = '';
+  try {
+    await bootWithSsh(directory);
+    const { rc, log } = await runGuestChecks();
+    resultLog = log;
+    console.log(resultLog);
+    if (rc !== 0) throw new Error(`guest checks failed (rc=${rc}); log kept in ${directory}`);
+    console.log('vm:iso-test PASSED');
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    if (resultLog) await writeFile(path.join(directory, 'guest-checks.log'), resultLog).catch(() => undefined);
+    await stopVm('tests/iso').catch(() => undefined);
+    if (!failed) await rm(disk, { force: true });
+    if (failed) console.log(`iso-test disk kept for inspection: ${disk}`);
   }
 }
