@@ -1,1 +1,1 @@
-Bogdanov OS 26.04.1-boss.1 overlay
+Bogdanov OS 26.04.1-boss.2 overlay

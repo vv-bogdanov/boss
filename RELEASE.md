@@ -6,10 +6,10 @@ pre-release work) and [PLAN.md](PLAN.md) (decisions/history).
 
 ## Versioning
 
-- Format: `<ubuntu-version>-boss.<n>` (for example `26.04.1-boss.1`).
+- Format: `<ubuntu-version>-boss.<n>` (for example `26.04.1-boss.2`).
   The Ubuntu part tracks the pinned base; `<n>` increments per
   Bogdanov release on the same base.
-- Git tag: `v<version>` (for example `v26.04.1-boss.1`). Release tags
+- Git tag: `v<version>` (for example `v26.04.1-boss.2`). Release tags
   are protected by the `Protect release tags` ruleset (no deletion,
   no force-push) — see Rollback.
 - The version lives in `package.json`, is mirrored in
