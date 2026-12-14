@@ -1,0 +1,147 @@
+import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { at, config, exists, json, run, waitFor, type CliOptions } from './common.ts';
+import { extract, sourceIso } from './iso.ts';
+import { firmware, profileDirectory, qemuArguments, running, stopVm } from './vm.ts';
+import { devPasswordHash } from './autoinstall.ts';
+
+// Automated acceptance for the online installer (install.sh over a
+// stock Ubuntu) on top of the manual ISO flow. A pristine stock
+// Ubuntu disk is built once (vm:fixture) and kept read-only; every
+// vm:script-test run boots a throwaway qcow2 overlay backed by it,
+// applies the installer from a locally built source tarball, reboots
+// and runs scripts/guest-checks.sh inside the guest. Development-only:
+// the fixture, keys and test disks live under vm/ (gitignored) and
+// never enter the product ISO.
+
+export const FIXTURE_PROFILE = 'tests/fixture';
+export const RUN_PROFILE = 'tests/script';
+export const SSH_PORT = 2223;
+const SSH_KEY_DIR = at('vm', 'tests', 'keys');
+const SSH_KEY = path.join(SSH_KEY_DIR, 'id_ed25519');
+const FIXTURE_MARKER = 'BOGDANOV_FIXTURE_INSTALLED';
+
+export function fixtureDisk(): string {
+  return path.join(profileDirectory(FIXTURE_PROFILE), 'disk.qcow2');
+}
+
+async function ensureSshKey(): Promise<string> {
+  await mkdir(SSH_KEY_DIR, { recursive: true });
+  if (!await exists(SSH_KEY)) await run('ssh-keygen', ['-t', 'ed25519', '-N', '', '-f', SSH_KEY, '-q']);
+  return (await readFile(`${SSH_KEY}.pub`, 'utf8')).trim();
+}
+
+function sshArgs(): string[] {
+  return ['-i', SSH_KEY, '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
+    '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-p', String(SSH_PORT)];
+}
+
+export function sshRun(command: string, capture = false): Promise<string> {
+  return run('ssh', [...sshArgs(), 'bogdanov@127.0.0.1', command], { capture });
+}
+
+export async function waitSsh(): Promise<void> {
+  await waitFor(async () => {
+    try {
+      await sshRun('true', true);
+      return true;
+    } catch {
+      return false;
+    }
+  }, { timeout: 10 * 60_000, interval: 5000, label: 'guest SSH (fixture authorized key)' });
+}
+
+async function boot(directory: string, args: string[]): Promise<void> {
+  for (const name of ['qmp.sock', 'spice.sock', 'qemu.pid']) await rm(path.join(directory, name), { force: true });
+  await json(path.join(directory, 'launch.json'), { command: 'qemu-system-x86_64', args });
+  await run('qemu-system-x86_64', args);
+  await waitFor(() => running(directory), { timeout: 15_000, label: 'QEMU/KVM startup' });
+}
+
+// One-time pristine stock Ubuntu: autoinstall from the stock ISO
+// (ubuntu-desktop-minimal, autologin, openssh with the test key),
+// no BOSS customization. The resulting disk becomes the read-only
+// backing image for script-test overlays.
+export async function fixtureVm(options: Partial<CliOptions> = {}): Promise<void> {
+  const directory = profileDirectory(FIXTURE_PROFILE);
+  const disk = fixtureDisk();
+  const stateFile = path.join(directory, 'state.json');
+  await mkdir(directory, { recursive: true });
+  if (await running(directory)) throw new Error('Fixture VM is running. Stop it before rebuilding the fixture.');
+  if (!options.fresh && await exists(disk) && await exists(stateFile)) {
+    console.log(`Stock fixture already exists: ${disk} (use --fresh to rebuild).`);
+    return;
+  }
+  if (options.fresh) {
+    await rm(disk, { force: true });
+    await rm(stateFile, { force: true });
+  }
+  const tree = await extract();
+  const kernel = path.join(tree, 'casper', 'vmlinuz');
+  const initrd = path.join(tree, 'casper', 'initrd');
+  if (!await exists(kernel) || !await exists(initrd)) throw new Error(`Stock kernel/initrd missing under ${tree}/casper.`);
+  const pubkey = await ensureSshKey();
+  const seedDir = at('vm', 'tests', 'fixture-seed');
+  await mkdir(seedDir, { recursive: true });
+  const cloud = { autoinstall: {
+    version: 1, locale: 'en_US.UTF-8', keyboard: { layout: 'us' }, timezone: 'Asia/Tashkent',
+    source: { id: 'ubuntu-desktop-minimal', search_drivers: false },
+    identity: { hostname: 'bogdanov-stock', username: 'bogdanov', realname: 'Bogdanov', password: devPasswordHash },
+    ssh: { 'install-server': true, 'authorized-keys': [pubkey] },
+    storage: { layout: { name: 'direct', match: { path: '/dev/vda' } } },
+    'refresh-installer': { update: false }, shutdown: 'poweroff',
+    'late-commands': [
+      ['sh', '-c', "printf '[daemon]\\nAutomaticLoginEnable=true\\nAutomaticLogin=bogdanov\\n' > /target/etc/gdm3/custom.conf"],
+      ['sh', '-c', `printf '\\n${FIXTURE_MARKER}\\n' > /dev/ttyS0`],
+    ],
+  } };
+  await writeFile(path.join(seedDir, 'user-data'), `#cloud-config\n${JSON.stringify(cloud, null, 2)}\n`);
+  await writeFile(path.join(seedDir, 'meta-data'), 'instance-id: bogdanov-stock-fixture\nlocal-hostname: bogdanov-stock\n');
+  const seed = path.join(seedDir, 'seed.iso');
+  await run('xorriso', ['-as', 'mkisofs', '-o', seed, '-V', 'cidata', '-J', '-r', path.join(seedDir, 'user-data'), path.join(seedDir, 'meta-data')]);
+  if (!await exists(disk)) await run('qemu-img', ['create', '-f', 'qcow2', disk, `${config.vm.diskGiB}G`]);
+  const fw = await firmware();
+  if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
+  await rm(path.join(directory, 'serial.log'), { force: true });
+  await json(stateFile, { stage: 'installing', createdAt: new Date().toISOString() });
+  const args = qemuArguments(directory, fw, true, sourceIso);
+  args.push('-kernel', kernel, '-initrd', initrd,
+    '-append', 'boot=casper autoinstall ds=nocloud console=tty0 console=ttyS0,115200 ---',
+    '-drive', `if=none,id=seed,media=cdrom,readonly=on,file=${seed.replaceAll(',', ',,')}`,
+    '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0');
+  console.log('Building stock fixture (autoinstall, ~10-15 min)...');
+  await boot(directory, args);
+  await waitFor(async () => !await running(directory), { timeout: 45 * 60_000, interval: 5000, label: 'stock autoinstall; inspect vm/tests/fixture/serial.log' });
+  const serial = await readFile(path.join(directory, 'serial.log'), 'utf8');
+  if (!serial.split(/\r?\n/).includes(FIXTURE_MARKER)) throw new Error('Fixture install exited without its completion marker. See vm/tests/fixture/serial.log.');
+  await rename(path.join(directory, 'serial.log'), path.join(directory, 'install-serial.log'));
+  await json(stateFile, { stage: 'ready', installedAt: new Date().toISOString() });
+  await chmod(disk, 0o444);
+  console.log(`Stock fixture ready: ${disk}`);
+}
+
+// Boot a throwaway overlay backed by the fixture disk, with SSH on
+// SSH_PORT. Returns the run directory. The caller owns shutdown via
+// stopRunVm() and cleanup of the overlay disk.
+export async function bootRunVm(): Promise<string> {
+  const base = fixtureDisk();
+  if (!await exists(base)) throw new Error('Stock fixture missing. Run: npm run vm:fixture');
+  const directory = profileDirectory(RUN_PROFILE);
+  await mkdir(directory, { recursive: true });
+  if (await running(directory)) throw new Error('script-test VM is already running. Stop it first (npm run vm:stop -- --profile tests/script).');
+  const disk = path.join(directory, 'disk.qcow2');
+  await rm(disk, { force: true });
+  await run('qemu-img', ['create', '-f', 'qcow2', '-F', 'qcow2', '-b', base, disk]);
+  const fw = await firmware();
+  if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
+  await rm(path.join(directory, 'serial.log'), { force: true });
+  const args = qemuArguments(directory, fw, false)
+    .map(arg => arg === 'user,id=net0' ? `user,id=net0,hostfwd=tcp:127.0.0.1:${SSH_PORT}-:22` : arg);
+  await boot(directory, args);
+  await waitSsh();
+  return directory;
+}
+
+export async function stopRunVm(): Promise<void> {
+  await stopVm(RUN_PROFILE);
+}

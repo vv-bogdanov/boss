@@ -7,6 +7,7 @@ import { Qmp } from './qmp.ts';
 
 // Development-only credentials and cloud-init data never enter the product ISO.
 const password = '$6$bogdanov-boss$MhjozCWoQhMuC1VHqrwe4o8Tot4L0YgrzIaf4I/X1vzvV9BkZGOYRBATVRznZB2uc6hpUxWTf/fGsx3uBxnzi0';
+export const devPasswordHash = password;
 export async function desktopVm(options: Partial<CliOptions> = {}) {
   const directory = profileDirectory('desktop');
   await mkdir(directory, { recursive: true });
