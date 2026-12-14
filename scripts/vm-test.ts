@@ -174,11 +174,15 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
   let failed = false;
   let resultLog = '';
   try {
-    await scpTo(tarball, `/tmp/${tarballName}`);
-    await scpTo(at('install.sh'), '/tmp/boss-install.sh');
-    await scpTo(at('scripts', 'guest-checks.sh'), '/tmp/guest-checks.sh');
+    // Artifacts live in the home directory: guest /tmp does not survive
+    // the reboot below.
+    const testDir = '/home/bogdanov/boss-test';
+    await sshRun(`mkdir -p ${testDir}`);
+    await scpTo(tarball, `${testDir}/${tarballName}`);
+    await scpTo(at('install.sh'), `${testDir}/boss-install.sh`);
+    await scpTo(at('scripts', 'guest-checks.sh'), `${testDir}/guest-checks.sh`);
     console.log('Applying BOSS installer over stock Ubuntu (standalone tarball path)...');
-    await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file:///tmp/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash /tmp/boss-install.sh`);
+    await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file://${testDir}/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash ${testDir}/boss-install.sh`);
     console.log('Rebooting guest...');
     await sshRun(`printf '%s\\n' bogdanov | sudo -S reboot`, true).catch(() => undefined);
     await waitSsh();
@@ -191,8 +195,8 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
       }
     }, { timeout: 300_000, interval: 5000, label: 'guest GNOME session' });
     await sshRun('sleep 10');
-    const rcOut = await sshRun('bash /tmp/guest-checks.sh > /tmp/guest-checks.log 2>&1; echo rc=$?', true);
-    resultLog = await sshRun('cat /tmp/guest-checks.log', true).catch(() => '');
+    const rcOut = await sshRun(`bash ${testDir}/guest-checks.sh > ${testDir}/guest-checks.log 2>&1; echo rc=$?`, true);
+    resultLog = await sshRun(`cat ${testDir}/guest-checks.log`, true).catch(() => '');
     console.log(resultLog);
     const rc = Number(rcOut.match(/rc=(\d+)/)?.[1] ?? -1);
     if (rc !== 0) throw new Error(`guest checks failed (rc=${rc}); log kept in ${directory}`);
