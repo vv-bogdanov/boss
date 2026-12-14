@@ -24,6 +24,7 @@ export default class LockPanelBridge {
     enable() {
         this._enabled = true;
         this._holding = false;
+        this._panelHeightBeforeLock = null;
         this._syncing = false;
         this._connections = [];
         this._menus = new Set();
@@ -91,6 +92,8 @@ export default class LockPanelBridge {
         this._jpSettings = new Gio.Settings({settings_schema: schema});
         this._connect(this._jpSettings, 'changed::top-panel-position',
             () => this._sync('preference'));
+        this._connect(this._jpSettings, 'changed::panel-size',
+            () => this._sync('preference'));
     }
 
     _locked() {
@@ -101,6 +104,23 @@ export default class LockPanelBridge {
         this._ensureSettings();
         const extension = Main.extensionManager.lookup(JP_UUID);
         return Boolean(extension?.enabled && this._jpSettings?.get_int('top-panel-position') === 1);
+    }
+
+    // Just Perfection force-restores the stock panel height on lock, so
+    // the locked panel would shrink to ~36px while the desktop uses the
+    // configured panel-size (48px here). Reapply that size, exactly as
+    // Just Perfection does on the desktop (Main.panel.height = size),
+    // for as long as this bridge holds the panel. The height seen when
+    // taking the panel is remembered and restored if the bridge lets
+    // go without Just Perfection resuming (see _restoreStockPanel).
+    _applyPanelHeight() {
+        const size = this._jpSettings?.get_int('panel-size');
+        if (!size || size < 0 || size > 100 || Main.panel.height === size)
+            return;
+        if (this._panelHeightBeforeLock === null)
+            this._panelHeightBeforeLock = Main.panel.height;
+        this._record(`lock: panel height ${Main.panel.height} -> ${size}px`);
+        Main.panel.height = size;
     }
 
     _target() {
@@ -142,12 +162,15 @@ export default class LockPanelBridge {
             // re-enabling is asynchronous. Wait for JP's completed bottom placement.
             if (!locked && this._holding && jp?.state === ExtensionState.ACTIVE && this._atTarget()) {
                 this._holding = false;
+                // Just Perfection owns the height again; nothing to restore.
+                this._panelHeightBeforeLock = null;
                 this._menus.clear();
                 this._record('unlock: handed panel back to Just Perfection');
             }
 
             if (!this._holding)
                 return;
+            this._applyPanelHeight();
             const target = this._target();
             if (target && !this._atTarget())
                 Main.layoutManager.panelBox.set_position(target.x, target.y);
@@ -180,6 +203,10 @@ export default class LockPanelBridge {
             }
         }
         this._menus.clear();
+        if (this._panelHeightBeforeLock !== null) {
+            Main.panel.height = this._panelHeightBeforeLock;
+            this._panelHeightBeforeLock = null;
+        }
         const monitor = Main.layoutManager.primaryMonitor;
         if (moveToTop && monitor)
             Main.layoutManager.panelBox.set_position(monitor.x, monitor.y);
