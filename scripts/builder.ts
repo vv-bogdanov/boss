@@ -37,7 +37,14 @@ export async function customize(tree: string, { fresh = false }: { fresh?: boole
   for (const file of inputs.sort()) {
     const content = await readFile(at(file));
     hash.update(file).update(content);
-    if (!file.startsWith('overlay/')) hashNonOverlay.update(file).update(content);
+    // overlay/** and the BOSS extension are refresh-safe: refresh
+    // rsyncs overlay/ and replays ui.sh on the snapshots, and the
+    // extension install in ui.sh is post-apt and idempotent
+    // (rm -rf + copy + schema compile). Everything else ui.sh or
+    // rootfs.sh consumes (pins, scripts, cursors) stays non-overlay:
+    // refresh skips the apt sections those inputs feed.
+    if (!file.startsWith('overlay/') && !file.startsWith('extensions/boss@bogdanov-os/'))
+      hashNonOverlay.update(file).update(content);
   }
   const key = hash.digest('hex');
   const nonOverlayKey = hashNonOverlay.digest('hex');
