@@ -200,17 +200,19 @@ export default class LockPanelBridge {
     }
 
     // The effect follows the style variant actually in effect on the
-    // lock screen (the unlock-dialog session mode resolves dark even
-    // when the desktop is light): dark variant gets a glow around its
-    // icons, light variant gets a shadow.
+    // lock screen, not the desktop/user theme (the unlock-dialog
+    // session mode resolves dark even when the desktop is light):
+    // light glyphs on the dark variant get a dark shadow halo, dark
+    // glyphs on the light variant get a light glow halo.
     _applyLockPanelStyle() {
         if (Main.panel.has_style_class_name('boss-lock-panel'))
             return;
         const variant = Main.getStyleVariant();
-        const effect = variant === 'light' ? 'boss-lock-shadow' : 'boss-lock-glow';
+        const effect = variant === 'light' ? 'boss-lock-glow' : 'boss-lock-shadow';
         Main.panel.add_style_class_name('boss-lock-panel');
         Main.panel.add_style_class_name(effect);
-        this._record(`lock: style variant ${variant || '(none)'} -> ${effect}`);
+        const bg = Main.panel.get_theme_node?.()?.get_background_color?.();
+        this._record(`lock: style variant ${variant || '(none)'} -> ${effect}; panel bg ${bg?.to_string() ?? '?'}`);
     }
 
     _clearLockPanelStyle() {
@@ -345,6 +347,7 @@ export default class LockPanelBridge {
             locked: this._locked(),
             session: Main.sessionMode.currentMode,
             styleVariant: Main.getStyleVariant(),
+            panelBg: Main.panel.get_theme_node?.()?.get_background_color?.()?.to_string() ?? null,
             justPerfectionState: jp?.state ?? null,
             bottomRequested: this._requested(),
             panel: {x: box.x, y: box.y, width: box.width, height: box.height},
