@@ -138,11 +138,5 @@
     color: #292929;
 }
 
-/* Light variant on the lock screen: dark icons need a shadow, not a glow. */
-#panel.boss-lock-panel StIcon {
-    icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-}
-
-#panel.boss-lock-panel StLabel {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-}
+/* Lock-screen glow/shadow is chosen by the bridge from the style variant
+   in effect (see stylesheet.css), not from this sheet. */

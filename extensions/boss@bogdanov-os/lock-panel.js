@@ -137,7 +137,13 @@ export default class LockPanelBridge {
         if (!bin)
             return;
         if (bin.get_y_align() !== Clutter.ActorAlign.END) {
-            this._clearBannerOffset();
+            // Banner-only clear: Just Perfection flickers the alignment
+            // during the lock rebase, and that must not reset the unlock
+            // notification offset below.
+            if (this._bannerOffset) {
+                this._bannerOffset = 0;
+                bin.translation_y = 0;
+            }
             return;
         }
         const offset = Main.panel.height;
@@ -193,14 +199,25 @@ export default class LockPanelBridge {
         this._record(`lock: unlock notification offset ${offset}px`);
     }
 
+    // The effect follows the style variant actually in effect on the
+    // lock screen (the unlock-dialog session mode resolves dark even
+    // when the desktop is light): light glyphs get a dark shadow,
+    // dark glyphs get a light glow.
     _applyLockPanelStyle() {
-        if (!Main.panel.has_style_class_name('boss-lock-panel'))
-            Main.panel.add_style_class_name('boss-lock-panel');
+        if (Main.panel.has_style_class_name('boss-lock-panel'))
+            return;
+        const variant = Main.getStyleVariant();
+        const effect = variant === 'light' ? 'boss-lock-glow' : 'boss-lock-shadow';
+        Main.panel.add_style_class_name('boss-lock-panel');
+        Main.panel.add_style_class_name(effect);
+        this._record(`lock: style variant ${variant || '(none)'} -> ${effect}`);
     }
 
     _clearLockPanelStyle() {
-        if (Main.panel.has_style_class_name('boss-lock-panel'))
-            Main.panel.remove_style_class_name('boss-lock-panel');
+        for (const name of ['boss-lock-panel', 'boss-lock-glow', 'boss-lock-shadow']) {
+            if (Main.panel.has_style_class_name(name))
+                Main.panel.remove_style_class_name(name);
+        }
     }
 
     _target() {
@@ -327,6 +344,7 @@ export default class LockPanelBridge {
             holding: this._holding,
             locked: this._locked(),
             session: Main.sessionMode.currentMode,
+            styleVariant: Main.getStyleVariant(),
             justPerfectionState: jp?.state ?? null,
             bottomRequested: this._requested(),
             panel: {x: box.x, y: box.y, width: box.width, height: box.height},

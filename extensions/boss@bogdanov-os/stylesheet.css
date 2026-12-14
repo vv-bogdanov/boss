@@ -37,18 +37,27 @@
 }
 
 /* Lock screen, while the bridge holds the bottom panel: transparent bar.
-   Dark-variant icons are light, so a soft white glow keeps them readable
-   over the blurred lock background. The light variant sheet overrides
-   this with a dark shadow (its icons are dark). */
+   The bridge adds boss-lock-glow or boss-lock-shadow from the style
+   variant actually in effect on the lock screen (unlock-dialog resolves
+   dark even when the desktop is light): light glyphs get a dark shadow,
+   dark glyphs get a light glow, so the halo contrasts with the glyphs. */
 #panel.boss-lock-panel {
     background-color: transparent !important;
     box-shadow: none !important;
 }
 
-#panel.boss-lock-panel StIcon {
+#panel.boss-lock-panel.boss-lock-shadow StIcon {
+    icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#panel.boss-lock-panel.boss-lock-shadow StLabel {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#panel.boss-lock-panel.boss-lock-glow StIcon {
     icon-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
 }
 
-#panel.boss-lock-panel StLabel {
+#panel.boss-lock-panel.boss-lock-glow StLabel {
     text-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
 }
