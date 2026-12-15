@@ -1,7 +1,7 @@
-import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { at, config, exists, json, readJson, run, sha256, waitFor, type CliOptions } from './common.ts';
-import { checkedBuild, extract, sourceIso } from './iso.ts';
+import { at, config, exists, json, readJson, releaseVersion, run, sha256, waitFor, type CliOptions } from './common.ts';
+import { builtIso, checkedBuild, extract, sourceIso } from './iso.ts';
 import { firmware, profileDirectory, qemuArguments, running, stopVm } from './vm.ts';
 import { Qmp } from './qmp.ts';
 import { devPasswordHash } from './autoinstall.ts';
@@ -195,6 +195,80 @@ export async function stopRunVm(): Promise<void> {
   await stopVm(RUN_PROFILE);
 }
 
+// Pre-announce smoke (STEP.md steps 1 and 3): download the published
+// release ISO from R2 and verify it against the published checksum
+// file. Development-only artifact under output/preannounce (gitignored).
+export async function preannounceDownload(): Promise<string> {
+  const dir = at('output', 'preannounce');
+  await mkdir(dir, { recursive: true });
+  await mkdir(at('vm', 'preannounce'), { recursive: true });
+  const isoPath = path.join(dir, 'boss.iso');
+  const shaPath = path.join(dir, 'boss.iso.sha256');
+  await run('curl', ['-fsSL', '-o', shaPath, 'https://get.bogdanov.space/boss.iso.sha256']);
+  const expected = (await readFile(shaPath, 'utf8')).match(/[0-9a-f]{64}/)?.[0];
+  if (!expected) throw new Error(`No SHA-256 found in ${shaPath}`);
+  if (await exists(isoPath) && await sha256(isoPath) === expected) {
+    console.log(`Release ISO already downloaded and verified: ${isoPath}`);
+  } else {
+    console.log('Downloading published release ISO from R2 (boss.iso, ~11 GB)...');
+    const download = async (resume: boolean): Promise<void> => {
+      const args = ['-fL', '--http1.1', '--progress-bar'];
+      if (resume) args.push('-C', '-');
+      args.push('-o', isoPath, 'https://get.bogdanov.space/boss.iso');
+      await run('curl', args);
+    };
+    try {
+      await download(true);
+    } catch {
+      console.log('Resume download reported an error; verifying checksum before a full retry...');
+    }
+    if (!await exists(isoPath) || await sha256(isoPath) !== expected) {
+      await rm(isoPath, { force: true });
+      try {
+        await download(false);
+      } catch {
+        console.log('Download reported an error; verifying checksum...');
+      }
+    }
+    const actual = await sha256(isoPath);
+    if (actual !== expected) throw new Error(`ISO checksum mismatch: expected ${expected}, got ${actual}`);
+  }
+  const size = (await stat(isoPath)).size;
+  await json(at('vm', 'preannounce', 'download.json'), {
+    url: 'https://get.bogdanov.space/boss.iso', sha256: expected, size,
+    downloadedAt: new Date().toISOString(), path: isoPath,
+  });
+  console.log(`Release ISO verified: ${isoPath}\nSHA256 ${expected} (${size} bytes)`);
+  return isoPath;
+}
+
+// Host-side check for the public online-install path (STEP.md step 3):
+// the pin inside the publicly served install.sh must equal the SHA-256
+// of the published release source tarball, otherwise the guest run
+// would fail closed for the wrong reason.
+async function verifyPublicPin(): Promise<void> {
+  const dir = at('output', 'preannounce');
+  await mkdir(dir, { recursive: true });
+  await mkdir(at('vm', 'preannounce'), { recursive: true });
+  const scriptPath = path.join(dir, 'public-install.sh');
+  await run('curl', ['-fsSL', '-o', scriptPath, 'https://bogdanov.space/install.sh']);
+  const text = await readFile(scriptPath, 'utf8');
+  const pin = text.match(/TARBALL_SHA256="\$\{BOGDANOV_TARBALL_SHA256:-([0-9a-f]{64})\}"/)?.[1]
+    ?? text.match(/TARBALL_SHA256="([0-9a-f]{64})"/)?.[1];
+  if (!pin) throw new Error('No TARBALL_SHA256 pin found in the public install.sh');
+  const tarballName = `bogdanov-os-${releaseVersion}-source.tar.gz`;
+  const tarballPath = path.join(dir, tarballName);
+  if (!await exists(tarballPath) || await sha256(tarballPath) !== pin) {
+    await run('curl', ['-fL', '-o', tarballPath, `https://github.com/vv-bogdanov/boss/releases/download/v${releaseVersion}/${tarballName}`]);
+  }
+  const tarballSha = await sha256(tarballPath);
+  if (tarballSha !== pin) throw new Error(`Public pin mismatch: install.sh pins ${pin}, release tarball is ${tarballSha}`);
+  await json(at('vm', 'preannounce', 'public-pin.json'), {
+    pin, tarball: tarballName, tarballSha256: tarballSha, verifiedAt: new Date().toISOString(),
+  });
+  console.log(`Public pin verified for ${tarballName}: ${pin}`);
+}
+
 function scpTo(local: string, remote: string): Promise<string> {
   return run('scp', ['-i', SSH_KEY, '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
     '-P', String(SSH_PORT), local, `bogdanov@127.0.0.1:${remote}`]);
@@ -206,17 +280,29 @@ function scpTo(local: string, remote: string): Promise<string> {
 // scripts/guest-checks.sh in the guest. The overlay disk is deleted
 // on success (or kept with --keep / on failure for inspection).
 export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<void> {
-  try {
-    await run('git', ['diff', '--quiet', 'HEAD', '--'], { capture: true });
-  } catch {
-    throw new Error('Working tree is dirty; commit first (the test tarball is built from HEAD).');
+  // --public true (--method python for the README python3 path) runs the
+  // advertised public one-liner in the guest instead of the local
+  // tarball path below; no BOGDANOV_TARBALL_URL/SHA256 overrides are set.
+  const publicMode = options.public === true || options.public === 'true';
+  const method = options.method === 'python' ? 'python' : 'curl';
+  let tarball = '';
+  let tarballName = '';
+  let tarballSha = '';
+  if (publicMode) {
+    await verifyPublicPin();
+  } else {
+    try {
+      await run('git', ['diff', '--quiet', 'HEAD', '--'], { capture: true });
+    } catch {
+      throw new Error('Working tree is dirty; commit first (the test tarball is built from HEAD).');
+    }
+    await run('bash', [at('scripts', 'package-source.sh')]);
+    const { version } = await readJson<{ version: string }>(at('package.json'));
+    tarballName = `bogdanov-os-${version}-source.tar.gz`;
+    tarball = at('output', tarballName);
+    if (!await exists(tarball)) throw new Error(`Source tarball missing after packaging: ${tarball}`);
+    tarballSha = await sha256(tarball);
   }
-  await run('bash', [at('scripts', 'package-source.sh')]);
-  const { version } = await readJson<{ version: string }>(at('package.json'));
-  const tarballName = `bogdanov-os-${version}-source.tar.gz`;
-  const tarball = at('output', tarballName);
-  if (!await exists(tarball)) throw new Error(`Source tarball missing after packaging: ${tarball}`);
-  const tarballSha = await sha256(tarball);
   const directory = await bootRunVm();
   const disk = path.join(directory, 'disk.qcow2');
   const keep = Boolean(options.keep);
@@ -227,12 +313,32 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
     // the reboot below.
     const testDir = '/home/bogdanov/boss-test';
     await sshRun(`mkdir -p ${testDir}`);
-    await scpTo(tarball, `${testDir}/${tarballName}`);
-    await scpTo(at('install.sh'), `${testDir}/boss-install.sh`);
-    console.log('Applying BOSS installer over stock Ubuntu (standalone tarball path)...');
-    await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file://${testDir}/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash ${testDir}/boss-install.sh`);
+    if (publicMode && method === 'python') {
+      console.log('Applying BOSS installer via the advertised python3 path (public install.sh)...');
+      await sshRun(`python3 -c "import urllib.request; urllib.request.urlretrieve('https://bogdanov.space/install.sh', '${testDir}/install.sh')"`);
+      await sshRun(`printf '%s\\n' bogdanov | sudo -S env DEBIAN_FRONTEND=noninteractive bash ${testDir}/install.sh`);
+    } else if (publicMode) {
+      console.log('Applying BOSS installer via the advertised one-liner (public install.sh)...');
+      await sshRun(`printf '%s\\n' bogdanov | sudo -S bash -c 'curl -fsSL https://bogdanov.space/install.sh | DEBIAN_FRONTEND=noninteractive bash'`);
+    } else {
+      await scpTo(tarball, `${testDir}/${tarballName}`);
+      await scpTo(at('install.sh'), `${testDir}/boss-install.sh`);
+      console.log('Applying BOSS installer over stock Ubuntu (standalone tarball path)...');
+      await sshRun(`printf '%s\\n' bogdanov | sudo -S env BOGDANOV_TARBALL_URL=file://${testDir}/${tarballName} BOGDANOV_TARBALL_SHA256=${tarballSha} DEBIAN_FRONTEND=noninteractive bash ${testDir}/boss-install.sh`);
+    }
     console.log('Rebooting guest...');
     await sshRun(`printf '%s\\n' bogdanov | sudo -S reboot`, true).catch(() => undefined);
+    // SSH keeps answering until the reboot actually drops the
+    // session; without waiting for the drop, waitSsh returns against
+    // the dying guest and the next command races the shutdown.
+    await waitFor(async () => {
+      try {
+        await sshRun('true', true);
+        return false;
+      } catch {
+        return true;
+      }
+    }, { timeout: 180_000, interval: 3000, label: 'guest SSH drop on reboot' });
     await waitSsh();
     const { rc, log } = await runGuestChecks();
     resultLog = log;
@@ -253,12 +359,33 @@ export async function scriptTestVm(options: Partial<CliOptions> = {}): Promise<v
 // ISO acceptance: autoinstall the built ISO to a fresh disk (with SSH
 // in the seed, unlike the manual desktop profile), boot the installed
 // system and run the same guest checks as vm:script-test.
-export async function isoTestVm(): Promise<void> {
+export async function isoTestVm(options: Partial<CliOptions> = {}): Promise<void> {
   const directory = profileDirectory('tests/iso');
   const disk = path.join(directory, 'disk.qcow2');
   await mkdir(directory, { recursive: true });
   if (await running(directory)) throw new Error('iso-test VM is already running. Stop it first.');
-  const image = await checkedBuild();
+  // --iso <path> tests an externally produced ISO (e.g. the downloaded
+  // published release) instead of the freshly built one; kernel/initrd
+  // are extracted from that image so the boot chain matches it.
+  const externalIso = typeof options.iso === 'string'
+    ? (path.isAbsolute(options.iso) ? options.iso : at(options.iso))
+    : undefined;
+  if (externalIso && !await exists(externalIso)) throw new Error(`ISO not found: ${externalIso}`);
+  const image = externalIso ? { sha256: await sha256(externalIso) } : await checkedBuild();
+  const isoFile = externalIso ?? builtIso;
+  let kernel = at('work', 'rootfs', 'casper', 'vmlinuz');
+  let initrd = at('work', 'rootfs', 'casper', 'initrd');
+  if (externalIso) {
+    const extractDir = at('vm', 'preannounce', 'iso-extract');
+    kernel = path.join(extractDir, 'vmlinuz');
+    initrd = path.join(extractDir, 'initrd');
+    if (!await exists(kernel) || !await exists(initrd)) {
+      await rm(extractDir, { recursive: true, force: true });
+      await mkdir(extractDir, { recursive: true });
+      await run('xorriso', ['-osirrox', 'on', '-indev', externalIso,
+        '-extract', '/casper/vmlinuz', kernel, '-extract', '/casper/initrd', initrd]);
+    }
+  }
   await rm(disk, { force: true });
   const pubkey = await ensureSshKey();
   const seedDir = at('vm', 'tests', 'iso-seed');
@@ -287,8 +414,8 @@ export async function isoTestVm(): Promise<void> {
   const fw = await firmware();
   if (!await exists(path.join(directory, 'uefi.fd'))) await copyFile(fw.vars, path.join(directory, 'uefi.fd'));
   await rm(path.join(directory, 'serial.log'), { force: true });
-  const args = qemuArguments(directory, fw, true);
-  args.push('-kernel', at('work', 'rootfs', 'casper', 'vmlinuz'), '-initrd', at('work', 'rootfs', 'casper', 'initrd'),
+  const args = qemuArguments(directory, fw, true, isoFile);
+  args.push('-kernel', kernel, '-initrd', initrd,
     '-append', 'boot=casper layerfs-path=bogdanov-minimal.standard.live.squashfs autoinstall ds=nocloud console=tty0 console=ttyS0,115200 ---',
     '-drive', `if=none,id=seed,media=cdrom,readonly=on,file=${seed.replaceAll(',', ',,')}`,
     '-device', 'ide-cd,drive=seed,bus=ide.1,unit=0');

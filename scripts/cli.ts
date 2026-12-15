@@ -6,7 +6,7 @@ import { build, extract, preload } from './iso.ts';
 import { consoleVm, firmware, launch, shellVm, stopVm } from './vm.ts';
 import { installComponents } from './builder.ts';
 import { desktopVm } from './autoinstall.ts';
-import { fixtureVm, isoTestVm, scriptTestVm } from './vm-test.ts';
+import { fixtureVm, isoTestVm, preannounceDownload, scriptTestVm } from './vm-test.ts';
 import { runChecks } from './check.ts';
 
 const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io', 'shellcheck', 'pyflakes3', 'desktop-file-utils', 'gh', 'gir1.2-gtk-4.0', 'libgtk-4-1', 'gir1.2-adw-1', 'libadwaita-1-0', 'gir1.2-pango-1.0'];
@@ -87,7 +87,10 @@ try {
       await doctor(); await scriptTestVm(options);
       break;
     case 'vm:iso-test':
-      await doctor(); await isoTestVm();
+      await doctor(); await isoTestVm(options);
+      break;
+    case 'preannounce:download':
+      await preannounceDownload();
       break;
     case 'vm:start':
       await doctor(); await launch(options.profile ?? 'desktop', options);

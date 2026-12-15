@@ -21,6 +21,8 @@
     "setup": "node scripts/cli.ts setup",
     "doctor": "node scripts/cli.ts doctor",
     "preload": "node scripts/cli.ts preload",
+    "preannounce:download": "node scripts/cli.ts preannounce:download",
+    "release:publish": "bash scripts/publish-release.sh",
     "extract": "node scripts/cli.ts extract",
     "components:install": "node scripts/cli.ts components:install",
     "build": "node scripts/cli.ts build",
