@@ -3,9 +3,25 @@
 All notable changes to Bogdanov OS are recorded here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/), and the
 project versions releases as `<ubuntu-version>-boss.<n>`
-(currently `26.04.1-boss.2`).
+(currently `26.04.1-boss.3`).
 
 ## [Unreleased]
+
+## [26.04.1-boss.3] - 2026-12-15
+
+- Pre-announce smoke tooling (development-only, not shipped in the
+  ISO): download and checksum-verify the published ISO
+  (`preannounce:download`), autoinstall-test an externally downloaded
+  ISO (`vm:iso-test --iso`), and run the advertised public online
+  installer path in a clean guest (`vm:script-test --public`,
+  curl and python3 variants) with the pin verified against the
+  release tarball.
+- Release publishing helper (`release:publish`): publishes the
+  workflow draft release object itself and repairs the duplicate
+  empty-release case by transferring assets, instead of creating a
+  second empty release for the same tag.
+- STEP.md pre-announce checklist and multi-model marketing research
+  artifacts under `research/marketing/`.
 
 ## [26.04.1-boss.2] - 2026-12-14
 

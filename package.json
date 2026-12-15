@@ -1,6 +1,6 @@
 {
   "name": "bogdanov-os",
-  "version": "26.04.1-boss.2",
+  "version": "26.04.1-boss.3",
   "description": "Bogdanov OS: Ubuntu Desktop 26.04 LTS with a familiar Windows-style interface, Wine compatibility, and BOSS tooling. Host-side build CLI (TypeScript, Node 24).",
   "private": true,
   "type": "module",
