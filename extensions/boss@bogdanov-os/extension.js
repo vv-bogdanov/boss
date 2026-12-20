@@ -148,7 +148,7 @@ export default class BosExtension extends Extension {
     // Security Center tray shield: reads the GUI-written state file
     // (~/.local/state/bogdanov-os/security-status.json). Red for
     // CRITICAL/HIGH findings, amber for warnings, normal otherwise.
-    // Single click opens the local menu, double-click opens the GUI.
+    // Left-click opens the GUI; right-click opens the local menu.
     // Absent entirely when Security Center is not installed.
     _enableSecurityIndicator() {
         if (this._secIndicator || Main.panel.statusArea['bogdanov-security'])
@@ -158,23 +158,42 @@ export default class BosExtension extends Extension {
         if (!app && !Gio.File.new_for_path(SEC_BIN).query_exists(null))
             return;
 
-        const indicator = new PanelMenu.Button(0.5, 'BOSS Security Center', false);
-        this._secIcon = new St.Icon({icon_name: 'security-high', icon_size: 16});
-        indicator.add_actor(this._secIcon);
-        this._secButton = indicator.button;
+        const indicator = new PanelMenu.Button(0.5, 'BOSS Security Center', true);
+        this._secIcon = new St.Icon({
+            icon_name: 'security-high',
+            icon_size: 16,
+            reactive: true,
+        });
+        indicator.add_child(this._secIcon);
+        this._secButton = indicator;
+
+        this._secMenu = new PopupMenu.PopupMenu(indicator, 0.5, St.Side.TOP);
+        this._secMenu.actor.add_style_class_name('panel-menu');
+        Main.uiGroup.add_child(this._secMenu.actor);
+        Main.panel.menuManager.addMenu(this._secMenu);
+        this._secMenu.actor.hide();
 
         this._secStatusItem = new PopupMenu.PopupMenuItem(
             'Security status unknown — open BOSS Security Center');
         this._secStatusItem.reactive = false;
-        indicator.menu.addMenuItem(this._secStatusItem);
-        indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._secMenu.addMenuItem(this._secStatusItem);
+        this._secMenu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const openItem = new PopupMenu.PopupMenuItem('Open Security Center');
         openItem.connect('activate', () => this._launchSecurityCenter());
-        indicator.menu.addMenuItem(openItem);
+        this._secMenu.addMenuItem(openItem);
 
-        this._secButton.connect('button-press-event', (_actor, event) => {
-            if (event.get_click_count() === 2) {
+        this._secIcon.connect('button-press-event', (_icon, event) => {
+            if (event.type() !== Clutter.EventType.BUTTON_PRESS)
+                return Clutter.EVENT_PROPAGATE;
+            const button = event.get_button();
+            if (button === 1) {
+                if (this._secMenu.isOpen)
+                    this._secMenu.close();
                 this._launchSecurityCenter();
+                return Clutter.EVENT_STOP;
+            }
+            if (button === 3) {
+                this._secMenu.toggle();
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -196,6 +215,8 @@ export default class BosExtension extends Extension {
             GLib.source_remove(this._secSource);
             this._secSource = 0;
         }
+        this._secMenu?.destroy();
+        this._secMenu = null;
         this._secIndicator?.destroy();
         this._secIndicator = null;
         this._secButton = null;
@@ -230,7 +251,7 @@ export default class BosExtension extends Extension {
         const color = severity === 'high' ? '#e01b24' :
             severity === 'warning' ? '#d29a00' : null;
         this._secIcon.set_style(color ? `color: ${color};` : '');
-        this._secButton.set_tooltip_text(text);
+        this._secButton.tooltip_text = text;
         this._secStatusItem.label.set_text(text);
     }
 

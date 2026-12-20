@@ -36,6 +36,7 @@
     "vm:console": "node scripts/cli.ts vm:console",
     "vm:shell": "node scripts/cli.ts vm:shell",
     "vm:stop": "node scripts/cli.ts vm:stop",
+    "security-center:vm": "bash SecurityCenter/dev-vm.sh",
     "test": "node --test tests/*.test.ts",
     "check": "node scripts/check.ts",
     "verify": "node scripts/verify.ts",

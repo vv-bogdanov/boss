@@ -5,5 +5,10 @@ After=local-fs.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/aide --check --config /etc/aide/aide.conf
+TimeoutStartSec=3h
 Nice=19
 IOSchedulingClass=idle
+# AIDE --check is memory-hungry on a desktop image (STEP step-3 guest:
+# systemd-oomd killed gnome-shell under its pressure). Prefer killing
+# this check over the user session.
+OOMScoreAdjust=900

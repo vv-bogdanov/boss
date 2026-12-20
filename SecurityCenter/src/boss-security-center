@@ -1,467 +1,48 @@
 #!/usr/bin/env python3
-"""BOSS Security Center GUI (GTK4/Adwaita) + --self-test.
+"""BOSS Security Center GTK4/Adwaita interface.
 
-Product shape (STEP step 2): ours is only this GUI and the shipped
-settings. The GUI calls stock binaries directly (clamdscan, aide,
-ausearch, ufw, debsums, systemctl, ss, apt-get/dpkg-deb for provenance)
-and elevates fixed-argument calls via pkexec (stock polkit action).
-No helper daemon, no database: the journal plus a small user state
-file (quarantine records, tray status for the Shell extension) are
-the only state. Layout follows GNOME Settings:
-Adw.NavigationSplitView sidebar + Adw.PreferencesPage pages.
-`--self-test` prints a JSON snapshot without elevation.
+Application and page construction live here; system operations are in
+security_center_core.py and can be tested without loading GTK.
 """
-import hashlib
+import datetime
 import json
 import re
 import shutil
-import subprocess
 import sys
-import tarfile
-import tempfile
 import threading
-import time
 from pathlib import Path
 
-APP_ID = "org.bogdanov.SecurityCenter"
-QUARANTINE_DIR = Path("/var/lib/bogdanov-os/quarantine")
+from security_center_core import (
+    DEFAULT_SCHEDULE, TIMER_UNIT, WEEKDAYS,
+    load_qstate,
+    aide_check, apt_verify, audit_events, autostart_set_enabled,
+    clamav_database_status, failed_units_count, firewall_runtime_status,
+    fw_change, fw_remove_number, group_audit_events,
+    home_antivirus_status, home_history_status, home_integrity_status,
+    home_network_status, home_restart_status, home_startup_status,
+    home_updates_status, integrity_page_status, inventory_startup,
+    quarantine_file, quarantine_restore, quick_scan_paths,
+    read_status_state, record_scan_result, reset_scan_schedule,
+    run_privileged, scan_custom, scan_full, scan_quick, scan_schedule,
+    scan_timer_status, set_firewall_enabled, set_scan_schedule,
+    set_unit_enabled, signature_update, ss_listeners, stop_foreground,
+    summarize_home_checks, scan_summary, ufw_rules, unit_is_active,
+    validate_port,
+    write_status_state, self_test,
+)
 
-# Section titles mirror Windows Security/Settings vocabulary so the
-# content is familiar to Windows switchers (PLAN.md §10); keys stay stable.
+APP_ID = "org.bogdanov.SecurityCenter"
+
+# Section titles mirror the approved v1 navigation; Applications is hidden.
 SECTIONS = [
-    ("overview", "Home", "security-high"),
-    ("antivirus", "Virus and threat protection", "system-search-symbolic"),
-    ("integrity", "System integrity", "emblem-ok-symbolic"),
+    ("overview", "Home", "security-high-symbolic"),
+    ("antivirus", "Virus & threat protection", "system-search-symbolic"),
+    ("integrity", "System integrity", "emblem-system-symbolic"),
     ("startup", "Startup apps", "view-list-symbolic"),
-    ("network", "Firewall and network protection",
-     "network-workgroup-symbolic"),
-    ("applications", "Applications", "preferences-system-symbolic"),
-    ("agents", "Agents", "avatar-default-symbolic"),
+    ("network", "Firewall", "network-workgroup-symbolic"),
     ("events", "Protection history", "document-open-recent-symbolic"),
 ]
 
-
-def run(argv, timeout=180, cwd=None):
-    return subprocess.run(argv, capture_output=True, text=True,
-                          timeout=timeout, cwd=cwd)
-
-
-def run_privileged(argv, timeout=600):
-    """Elevate one fixed-argument stock-binary call via pkexec."""
-    return run(["pkexec", *argv], timeout=timeout)
-
-
-def _version(binary):
-    try:
-        out = run([binary, "--version"], timeout=10)
-        lines = (out.stdout or out.stderr).strip().splitlines()
-        return lines[0] if lines else ""
-    except Exception:  # noqa: BLE001
-        return ""
-
-
-def tool_status():
-    tools = {}
-    for name in ("clamdscan", "clamscan", "freshclam", "aide",
-                 "ausearch", "debsums", "ufw", "aa-status", "bwrap"):
-        path = shutil.which(name)
-        tools[name] = {"found": bool(path),
-                       "version": _version(name) if path else ""}
-    apparmor = {"module_loaded": Path("/sys/module/apparmor").exists()}
-    try:
-        apparmor["profiles_readable"] = len(Path(
-            "/sys/kernel/security/apparmor/profiles"
-        ).read_text().splitlines())
-    except OSError:
-        apparmor["profiles_readable"] = None
-    # ufw.conf is world-readable: no elevation needed for the state.
-    enabled = "unknown"
-    try:
-        for line in Path("/etc/ufw/ufw.conf").read_text().splitlines():
-            if line.startswith("ENABLED="):
-                enabled = line.split("=", 1)[1].strip().lower()
-    except OSError:
-        pass
-    services = {}
-    for unit in ("clamav-freshclam", "clamav-daemon", "auditd",
-                 "apparmor"):
-        try:
-            services[unit] = run(["systemctl", "is-active", unit],
-                                 timeout=10).stdout.strip()
-        except Exception:  # noqa: BLE001
-            services[unit] = "unknown"
-    return {"tools": tools, "apparmor": apparmor,
-            "firewall": {"ufw": "active" if enabled == "yes" else enabled},
-            "services": services}
-
-
-def debsums_findings():
-    if not shutil.which("debsums"):
-        return {"error": "debsums not installed"}
-    try:
-        out = run(["debsums", "-s"], timeout=300)
-        lines = [ln for ln in out.stdout.splitlines() if ln.strip()]
-        return {"lines": lines, "count": len(lines)}
-    except Exception as exc:  # noqa: BLE001
-        return {"error": str(exc)}
-
-
-def failed_units_count():
-    try:
-        out = run(["systemctl", "--failed", "--no-legend", "--plain"],
-                  timeout=30)
-        return len([ln for ln in out.stdout.splitlines() if ln.strip()])
-    except Exception:  # noqa: BLE001
-        return -1
-
-
-def aggregate_status():
-    """Overview aggregation (also feeds the tray shield state file)."""
-    tools = tool_status()
-    debs = debsums_findings()
-    reboot = Path("/var/run/reboot-required").exists()
-    failed = failed_units_count()
-    count = debs.get("count", 0)
-    if count:
-        severity, text = "high", f"{count} modified packaged file(s)"
-    elif reboot or failed > 0:
-        severity = "warning"
-        text = "Restart required after updates" if reboot else \
-            f"{failed} failed system service(s)"
-    else:
-        severity, text = "ok", "No actions needed"
-    write_status_state(severity, text)
-    return {"tools": tools, "debsums": debs, "reboot_required": reboot,
-            "failed_units": failed, "severity": severity, "text": text}
-
-
-def status_state_path(base=None):
-    root = Path(base) if base else Path.home() / ".local/state/bogdanov-os"
-    return root / "security-status.json"
-
-
-def write_status_state(severity, text, base=None):
-    path = status_state_path(base)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(
-            {"severity": severity, "text": text, "time": time.time()}))
-    except OSError:
-        pass
-
-
-# --- audit events -----------------------------------------------------------
-
-_AUDIT_MSG = re.compile(r"msg=audit\((\d+)\.\d+:(\d+)\)")
-
-
-def parse_audit_text(text, limit=100):
-    events, order = {}, []
-    for line in text.splitlines():
-        m = _AUDIT_MSG.search(line)
-        if not m:
-            continue
-        key = (m.group(1), m.group(2))
-        if key not in events:
-            events[key] = {"time": int(key[0]), "seq": key[1]}
-            order.append(key)
-        for field in ("auid", "pid", "ppid", "exe", "comm", "key"):
-            fm = re.search(rf'\b{field}="([^"]*)"', line) or \
-                re.search(rf"\b{field}=(\S+)", line)
-            if fm:
-                events[key][field] = fm.group(1)
-        pm = re.search(r'\bname="([^"]*)"', line)
-        if pm and "path" not in events[key]:
-            events[key]["path"] = pm.group(1)
-    return [events[k] for k in order[-limit:]
-            if "exe" in events[k] or "path" in events[k]]
-
-
-def audit_events(limit=200):
-    out = run_privileged(["/usr/sbin/ausearch", "-k", "bogdanov-os",
-                          "-ts", "today"])
-    events = parse_audit_text(out.stdout, limit=limit)
-    if out.returncode not in (0, 1) and not events:
-        return {"error": (out.stderr or out.stdout).strip()[:300]}
-    return {"events": events}
-
-
-# --- integrity: AIDE + provenance ------------------------------------------
-
-def aide_check():
-    out = run_privileged(["/usr/bin/aide", "--check", "--config",
-                          "/etc/aide/aide.conf"], timeout=900)
-    paths = []
-    for line in (out.stdout + out.stderr).splitlines():
-        tail = line.rsplit(":", 1)[-1].strip()
-        if tail.startswith("/") and " " not in tail:
-            paths.append(tail)
-    return {"returncode": out.returncode, "changed_guess": paths[:200],
-            "report_tail": (out.stdout + out.stderr).splitlines()[-200:]}
-
-
-def _sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def verdict_for(installed_hash, package_hash, is_conffile):
-    if installed_hash is None:
-        return "missing"
-    if package_hash is None:
-        return "not-in-package"
-    if installed_hash == package_hash:
-        return "verified-official"
-    return "modified-config" if is_conffile else "modified-unexplained"
-
-
-def apt_verify(path):
-    """Re-download the official .deb via APT and compare payloads."""
-    target = Path(path)
-    result = {"path": str(target)}
-    owner = run(["dpkg-query", "-S", str(target)], timeout=30)
-    if owner.returncode != 0:
-        return {**result, "verdict": "not-from-package"}
-    package = owner.stdout.split(":", 1)[0].strip()
-    version = run(["dpkg-query", "-W", "-f", "${Version}", package],
-                  timeout=30).stdout.strip()
-    conffiles = run(["dpkg-query", "-W", "-f", "${Conffiles}", package],
-                    timeout=30).stdout
-    is_conffile = str(target) in conffiles
-    result.update(package=package, version=version, conffile=is_conffile)
-    if not target.is_file():
-        return {**result, "verdict": "missing" if not target.exists()
-                else "not-regular-file"}
-    with tempfile.TemporaryDirectory(prefix="boss-sc-verify-") as tmp:
-        dl = run(["apt-get", "download", f"{package}={version}"],
-                 timeout=300, cwd=tmp)
-        debs = list(Path(tmp).glob("*.deb"))
-        if dl.returncode != 0 or not debs:
-            return {**result, "verdict": "unverifiable",
-                    "detail": (dl.stderr or dl.stdout).strip()[:300]}
-        member = "./" + str(target).lstrip("/")
-        package_hash = None
-        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", str(debs[0])],
-                              stdout=subprocess.PIPE) as proc:
-            with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
-                for info in tar:
-                    if info.name == member:
-                        package_hash = hashlib.sha256(
-                            tar.extractfile(info).read()).hexdigest()
-                        break
-            proc.wait()
-    installed_hash = _sha256_file(target)
-    result["verdict"] = verdict_for(installed_hash, package_hash,
-                                    is_conffile)
-    result["installed_sha256"] = installed_hash
-    result["package_sha256"] = package_hash
-    return result
-
-
-# --- quarantine (pkexec mv + user state file) -------------------------------
-
-def q_state_path(base=None):
-    root = Path(base) if base else Path.home() / ".local/state/bogdanov-os"
-    return root / "quarantine.json"
-
-
-def _load_qstate(base=None):
-    try:
-        return json.loads(q_state_path(base).read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def _save_qstate(state, base=None):
-    path = q_state_path(base)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2))
-
-
-def _move_runner(argv):
-    return run_privileged(argv, timeout=120).returncode
-
-
-def quarantine_file(path, runner=None, qdir=None, base=None):
-    runner = runner or _move_runner
-    qdir = Path(qdir or QUARANTINE_DIR)
-    target = Path(path)
-    if not target.exists():
-        raise ValueError(f"no such path: {target}")
-    stamp = time.strftime("%Y%m%dT%H%M%S")
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", target.name)[:80]
-    qid = f"{stamp}-{safe}"
-    dest = qdir / qid
-    sha = _sha256_file(target) if target.is_file() else None
-    if runner(["/usr/bin/mv", "--", str(target), str(dest)]) != 0:
-        raise OSError(f"quarantine move failed for {target}")
-    state = _load_qstate(base)
-    state[qid] = {"original": str(target.resolve()), "sha256": sha,
-                  "time": time.time(), "quarantined_to": str(dest)}
-    _save_qstate(state, base)
-    return {"id": qid, **state[qid]}
-
-
-def quarantine_restore(qid, runner=None, base=None):
-    runner = runner or _move_runner
-    state = _load_qstate(base)
-    if qid not in state:
-        raise ValueError(f"unknown quarantine id: {qid}")
-    dest = Path(state[qid]["original"])
-    if dest.exists():
-        raise ValueError(f"destination exists: {dest}")
-    if runner(["/usr/bin/mv", "--", state[qid]["quarantined_to"],
-               str(dest)]) != 0:
-        raise OSError("restore move failed")
-    del state[qid]
-    _save_qstate(state, base)
-    return {"restored": str(dest)}
-
-
-# --- autostart inventory + toggle -------------------------------------------
-
-def _sha256_short(path):
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
-    except OSError:
-        return None
-
-
-def inventory_startup(home=None):
-    home = Path(home or Path.home())
-    entries = []
-
-    def add(kind, scope, path):
-        entries.append({"kind": kind, "scope": scope, "name": path.name,
-                        "path": str(path),
-                        "sha256": _sha256_short(path)})
-
-    def glob(kind, scope, directory, pattern):
-        for path in sorted(Path(directory).glob(pattern)):
-            if path.is_file():
-                add(kind, scope, path)
-
-    glob("XDG Autostart", "system", "/etc/xdg/autostart", "*.desktop*")
-    glob("XDG Autostart", "user", home / ".config/autostart", "*.desktop*")
-    glob("systemd unit", "system", "/etc/systemd/system", "*.service")
-    glob("systemd unit", "system", "/etc/systemd/system", "*.timer")
-    glob("systemd unit", "user", home / ".config/systemd/user", "*.service")
-    glob("systemd unit", "user", home / ".config/systemd/user", "*.timer")
-    glob("cron", "system", "/etc/cron.d", "*")
-    glob("udev rule", "system", "/etc/udev/rules.d", "*.rules")
-    for rc in (".bashrc", ".profile", ".zshrc"):
-        if (home / rc).exists():
-            add("shell startup", "user", home / rc)
-    if (home / ".ssh/authorized_keys").exists():
-        add("SSH authorized_keys", "user", home / ".ssh/authorized_keys")
-    return entries
-
-
-def autostart_toggle(path, home=None, runner=None):
-    home = Path(home or Path.home())
-    roots = [(Path("/etc/xdg/autostart").resolve()),
-             (home / ".config/autostart").resolve()]
-    target = Path(path)
-    resolved = target.resolve()
-    if not any(resolved == r or r in resolved.parents for r in roots):
-        raise ValueError(f"refusing path outside autostart dirs: {target}")
-    if target.name.endswith(".desktop"):
-        new_name = target.name + ".disabled"
-    elif target.name.endswith(".desktop.disabled"):
-        new_name = target.name[:-len(".disabled")]
-    else:
-        raise ValueError(f"not a .desktop entry: {target}")
-    new = target.with_name(new_name)
-    if not target.exists() or new.exists():
-        raise ValueError(f"toggle source/target problem: {target}")
-    under_home = resolved == roots[1] or roots[1] in resolved.parents
-    if under_home:
-        target.rename(new)
-    else:
-        (runner or _move_runner)(["/usr/bin/mv", "--", str(target),
-                                   str(new)])
-    return str(new)
-
-
-# --- network ------------------------------------------------------------------
-
-_SS_USERS = re.compile(r'users:\(\("([^"]+)",pid=(\d+)')
-
-
-def parse_ss(text):
-    rows = []
-    for line in text.splitlines()[1:]:
-        parts = line.split()
-        if len(parts) < 5:
-            continue
-        m = _SS_USERS.search(line)
-        rows.append({"proto": parts[0], "state": parts[1],
-                     "local": parts[4],
-                     "peer": parts[5] if len(parts) > 5 else "",
-                     "process": m.group(1) if m else "",
-                     "pid": m.group(2) if m else ""})
-    return rows
-
-
-def ss_listeners():
-    out = run(["ss", "-tulpn"], timeout=30)
-    return parse_ss(out.stdout)
-
-
-def fw_status():
-    out = run_privileged(["/usr/sbin/ufw", "status", "verbose"], timeout=60)
-    return {"returncode": out.returncode,
-            "output": (out.stdout + out.stderr).strip()}
-
-
-def _validate_port(spec):
-    m = re.fullmatch(r"(\d{1,5})(/(tcp|udp))?", spec)
-    if not m or not (1 <= int(m.group(1)) <= 65535):
-        raise ValueError(f"invalid port spec: {spec!r} (want 8080/tcp)")
-    return spec
-
-
-def fw_change(allow, spec):
-    argv = ["/usr/sbin/ufw", "allow" if allow else "delete", "allow",
-            _validate_port(spec)] if not allow else \
-        ["/usr/sbin/ufw", "allow", _validate_port(spec)]
-    out = run_privileged(argv, timeout=60)
-    return {"returncode": out.returncode,
-            "output": (out.stdout + out.stderr).strip()}
-
-
-def scan_folder(path):
-    binary = shutil.which("clamdscan") or shutil.which("clamscan")
-    if not binary or not Path(path).exists():
-        return {"error": f"scanner found={bool(binary)}, "
-                         f"path exists={Path(path).exists()}"}
-    args = [binary]
-    if Path(binary).name == "clamdscan":
-        args += ["--fdpass", "-r"]
-    else:
-        args += ["-r"]
-    args += ["--infected", "--max-filesize=100M", str(path)]
-    out = run(args, timeout=1800)
-    infected = [ln for ln in out.stdout.splitlines() if "FOUND" in ln]
-    return {"infected": infected,
-            "scanned_tail": out.stdout.splitlines()[-5:]}
-
-
-def self_test():
-    snapshot = {"status": tool_status(),
-                "startup_entries": inventory_startup()[:500],
-                "listeners": ss_listeners(),
-                "debsums": debsums_findings(),
-                "reboot_required":
-                    Path("/var/run/reboot-required").exists()}
-    print(json.dumps(snapshot, indent=2))
-    return 0
-
-
-# --- GUI: GNOME Settings style ---------------------------------------------
 
 def main_gui():
     import gi
@@ -488,43 +69,160 @@ def main_gui():
             GLib.idle_add(done, result)
         threading.Thread(target=work, daemon=True).start()
 
+    page_loaders = {}
+
+    def register_loader(name, callback):
+        page_loaders[name] = callback
+
     def row(title, subtitle="", suffix=None):
-        r = Adw.ActionRow(title=title, subtitle=subtitle)
+        r = Adw.ActionRow()
+        r.set_use_markup(False)
+        r.set_title(title)
+        r.set_subtitle(subtitle)
         if suffix is not None:
             r.add_suffix(suffix)
         r.set_activatable(False)
         return r
 
     def button(label, icon=None, callback=None):
-        btn = Gtk.Button(icon_name=icon, tooltip_text=tr(label)) if icon \
-            else Gtk.Button(label=tr(label))
-        btn.add_css_class("pill")
+        if icon:
+            btn = Gtk.Button(icon_name=icon)
+            btn.add_css_class("flat")
+            btn.set_size_request(32, 32)
+            btn.set_tooltip_text(tr(label))
+            if label:
+                btn.update_property(
+                    [Gtk.AccessibleProperty.LABEL], [tr(label)])
+        else:
+            btn = Gtk.Button(label=tr(label))
         if callback:
             btn.connect("clicked", callback)
         return btn
 
+    def show_text_window(parent, title, text):
+        dialog = Adw.Window()
+        dialog.set_transient_for(parent)
+        dialog.set_modal(True)
+        dialog.set_title(tr(title))
+        dialog.set_default_size(840, 620)
+
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.WindowTitle(
+            title=tr(title), subtitle=tr("Read-only system information")))
+        toolbar.add_top_bar(header)
+
+        view = Gtk.TextView(editable=False, monospace=True,
+                            wrap_mode=Gtk.WrapMode.NONE)
+        view.get_buffer().set_text(text[:400_000] or tr("No output"))
+        scrolled = Gtk.ScrolledWindow(child=view, vexpand=True)
+        scrolled.set_margin_top(12)
+        scrolled.set_margin_bottom(12)
+        scrolled.set_margin_start(12)
+        scrolled.set_margin_end(12)
+        toolbar.set_content(scrolled)
+        dialog.set_content(toolbar)
+        dialog.present()
+
+    def show_privileged_output(parent, title, argv):
+        def done(result):
+            if isinstance(result, dict) and "error" in result:
+                show_text_window(parent, title, result["error"])
+                return
+            output = (result.stdout or "") + (result.stderr or "")
+            if result.returncode:
+                output = f"Command exited with status {result.returncode}\n\n{output}"
+            show_text_window(parent, title, output)
+
+        async_run(lambda: run_privileged(argv, timeout=60), done)
+
+    def confirm(parent, title, body, accept, callback, destructive=False):
+        dialog = Adw.MessageDialog.new(parent, tr(title), tr(body))
+        dialog.add_response("cancel", tr("Cancel"))
+        dialog.add_response("accept", tr(accept))
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        if destructive:
+            dialog.set_response_appearance(
+                "accept", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect(
+            "response", lambda _dialog, response:
+            callback() if response == "accept" else None)
+        dialog.present()
+
+    def readable_time(timestamp):
+        if not timestamp:
+            return tr("Never")
+        try:
+            return datetime.datetime.fromtimestamp(
+                float(timestamp)).astimezone().strftime("%x %X")
+        except (TypeError, ValueError, OSError, OverflowError):
+            return tr("Unknown")
+
+    def format_systemd_time(value):
+        if not value or value in ("n/a", "0"):
+            return tr("Not recorded")
+        for fmt in ("%a %Y-%m-%d %H:%M:%S %Z",
+                    "%a %Y-%m-%d %H:%M:%S"):
+            try:
+                parsed = datetime.datetime.strptime(value, fmt)
+                if parsed.tzinfo:
+                    parsed = parsed.astimezone()
+                return parsed.strftime("%x %X")
+            except ValueError:
+                continue
+        return value
+
+    def add_technical_details(page, parent, log_title, log_argv,
+                              config_path):
+        group = Adw.PreferencesGroup()
+        expander = expander_row(
+            "Technical details",
+            "Read-only logs and configuration for advanced users")
+        expander.add_row(row(
+            tr("Recent system logs"),
+            tr("The latest records for this protection component"),
+            suffix=button(
+                tr("View recent system logs"), "document-open-recent-symbolic",
+                lambda _btn: show_privileged_output(
+                    parent, log_title, log_argv))))
+        expander.add_row(row(
+            tr("Configuration"),
+            config_path,
+            suffix=button(
+                tr("View configuration"), "text-x-generic-symbolic",
+                lambda _btn: show_privileged_output(
+                    parent, tr("Configuration"), ["/usr/bin/cat",
+                                                  config_path]))))
+        group.add(expander)
+        page.add(group)
+        return expander
+
     _group_rows = {}
 
+    def expander_row(title, subtitle=""):
+        expander = Adw.ExpanderRow()
+        expander.set_use_markup(False)
+        expander.set_title(tr(title))
+        expander.set_subtitle(tr(subtitle))
+        return expander
+
     def add_row(group, r):
-        _group_rows.setdefault(id(group), []).append(r)
-        group.add(r)
+        _group_rows.setdefault(group, []).append(r)
+        if isinstance(group, Adw.ExpanderRow):
+            group.add_row(r)
+        else:
+            group.add(r)
         return r
 
     def clear_group(group):
-        # Only rows added through add_row are removed; the group's
-        # internal container is not ours to touch.
-        for r in _group_rows.pop(id(group), []):
+        # Keep the widget itself as the key: Python may reuse id() values
+        # after a page builder releases a temporary wrapper.
+        for r in _group_rows.pop(group, []):
             try:
                 group.remove(r)
             except Exception:  # noqa: BLE001 - already detached
                 pass
-
-    def detail_box():
-        view = Gtk.TextView(editable=False, monospace=True,
-                            wrap_mode=Gtk.WrapMode.WORD_CHAR)
-        frame = Gtk.Frame(child=Gtk.ScrolledWindow(
-            child=view, min_content_height=140, vexpand=True))
-        return view, frame
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
@@ -534,285 +232,1460 @@ def main_gui():
 
         def _overview(self, stack):
             page = Adw.PreferencesPage(title="Home",
-                                       icon_name="security-high")
-            group = Adw.PreferencesGroup(title="Protection status")
-            page.add(group)
+                                       icon_name="security-high-symbolic")
+            summary_group = Adw.PreferencesGroup(
+                title="Security status",
+                description="A quick view of this device's protection.")
+            areas = Adw.PreferencesGroup(
+                title="Protection areas",
+                description="Choose an area to see its settings and activity.")
+            device_group = Adw.PreferencesGroup(title="Updates and restart")
+            diagnostics = expander_row(
+                "Technical details", "Read-only status and diagnostic counts")
+            diagnostics_group = Adw.PreferencesGroup()
+            diagnostics_group.add(diagnostics)
+            for group in (summary_group, areas, device_group,
+                          diagnostics_group):
+                page.add(group)
             stack.add_titled(page, "overview", "Home")
 
-            def render(data):
-                clear_group(group)
-                if "error" in data:
-                    add_row(group, row("Status unavailable", data["error"]))
-                    return
-                sev = data.get("severity", "ok")
-                mark = Gtk.Label(label="●")
-                mark.add_css_class(
-                    "error" if sev == "high" else
-                    "warning" if sev == "warning" else "success")
-                add_row(group, row(f"Overall: {data.get('text', '')}",
-                              suffix=mark))
-                tools = data.get("tools", {})
-                checks = [
-                    ("Antivirus (ClamAV)", tools.get("tools", {}).get(
-                        "clamdscan", {}).get("found")),
-                    ("File integrity (AIDE)", tools.get("tools", {}).get(
-                        "aide", {}).get("found")),
-                    ("Audit (auditd)", tools.get("tools", {}).get(
-                        "ausearch", {}).get("found")),
-                    ("AppArmor", tools.get("apparmor", {}).get(
-                        "module_loaded")),
-                    ("Firewall (ufw)",
-                     tools.get("firewall", {}).get("ufw") == "active"),
-                ]
-                for label, ok in checks:
-                    m = Gtk.Label(label="●" if ok else "○")
-                    m.add_css_class("success" if ok else "warning")
-                    add_row(group, row(label, "OK" if ok else
-                                  "not active / not installed", suffix=m))
-                deb = data.get("debsums", {})
-                add_row(group, row("Packaged files (debsums)",
-                              f"{deb.get('count', '?')} modified"
-                              if "count" in deb else deb.get("error", "")))
-                add_row(group, row("Restart required after updates",
-                              "yes" if data.get("reboot_required") else "no"))
-                add_row(group, row("Refresh status", suffix=button(
-                    "", "view-refresh-symbolic",
-                    lambda _b: async_run(aggregate_status, render))))
+            summary = row("Checking protection status…",
+                          "Checks are running independently.")
+            checked = row("Last checked", "Checking…")
+            add_row(summary_group, summary)
+            add_row(summary_group, checked)
+            area_specs = [
+                ("history" if key == "events" else key, title, icon)
+                for key, title, icon in SECTIONS
+                if key != "overview"
+            ]
+            row_states = {}
+            for key, title, icon in area_specs:
+                spinner = Gtk.Spinner()
+                spinner.start()
+                suffix = Gtk.Box(spacing=12)
+                suffix.append(spinner)
+                suffix.append(Gtk.Image(icon_name="go-next-symbolic"))
+                item = Adw.ActionRow()
+                item.set_use_markup(False)
+                item.set_title(tr(title))
+                item.set_subtitle(tr("Checking…"))
+                item.add_prefix(Gtk.Image(icon_name=icon))
+                item.add_suffix(suffix)
+                item.set_activatable(True)
+                item.connect("activated",
+                             lambda _row, name=key:
+                             self._navigate("events" if name == "history"
+                                            else name))
+                add_row(areas, item)
+                row_states[key] = (item, spinner)
 
-            async_run(aggregate_status, render)
+            device_states = {}
+            for key, title in (
+                    ("updates", "Security updates"),
+                    ("restart", "Restart required")):
+                spinner = Gtk.Spinner()
+                spinner.start()
+                item = row(tr(title), tr("Checking…"), suffix=spinner)
+                add_row(device_group, item)
+                device_states[key] = (item, spinner)
+
+            check_functions = {
+                "antivirus": home_antivirus_status,
+                "integrity": home_integrity_status,
+                "startup": home_startup_status,
+                "network": home_network_status,
+                "updates": home_updates_status,
+                "restart": home_restart_status,
+                "history": home_history_status,
+            }
+            latest = {"checks": {}, "completed": 0, "generation": 0}
+
+            def finish_refresh():
+                if latest["completed"] != len(check_functions):
+                    return
+                severity, text = summarize_home_checks(latest["checks"])
+                summary.set_title(tr(text))
+                summary.set_subtitle(
+                    tr("Review any area marked as unavailable or needing attention."))
+                checked.set_subtitle(datetime.datetime.now().astimezone()
+                                     .strftime("%x %X"))
+                write_status_state(severity, text)
+                self._header_refresh.set_sensitive(True)
+                clear_group(diagnostics)
+                integrity = latest["checks"].get("integrity", {})
+                debs = integrity.get("debsums", {})
+                add_row(diagnostics, row(
+                    "Skipped packaged files",
+                    str(debs.get("skipped", "Unavailable"))))
+                failed_row = row("Failed system services", "Checking…")
+                add_row(diagnostics, failed_row)
+                async_run(
+                    failed_units_count,
+                    lambda value: failed_row.set_subtitle(str(
+                        value.get("error", "Unavailable")
+                        if isinstance(value, dict) else value)))
+
+            def refresh_checks():
+                latest["generation"] += 1
+                generation = latest["generation"]
+                latest["checks"] = {}
+                latest["completed"] = 0
+                summary.set_title(tr("Checking protection status…"))
+                summary.set_subtitle(
+                    tr("Checks run independently; unavailable results need review."))
+                checked.set_subtitle(tr("Checking…"))
+                self._header_refresh.set_sensitive(False)
+                for key, (item, spinner) in row_states.items():
+                    item.set_subtitle(tr("Checking…"))
+                    spinner.start()
+                for key, (item, spinner) in device_states.items():
+                    item.set_subtitle(tr("Checking…"))
+                    spinner.start()
+
+                def complete(key, result):
+                    if generation != latest["generation"]:
+                        return
+                    if not isinstance(result, dict) or "error" in result:
+                        result = {"severity": "warning", "state": "unknown",
+                                  "text": "Status unavailable"}
+                    latest["checks"][key] = result
+                    latest["completed"] += 1
+                    states = row_states if key in row_states else device_states
+                    item, spinner = states[key]
+                    item.set_subtitle(tr(result.get(
+                        "text", "Status unavailable")))
+                    spinner.stop()
+                    finish_refresh()
+
+                for key, check in check_functions.items():
+                    async_run(check, lambda result, name=key:
+                              complete(name, result))
+
+            register_loader("overview", refresh_checks)
 
         def _antivirus(self, stack):
+            page_title = "Virus & threat protection"
             page = Adw.PreferencesPage(
-                title="Virus and threat protection",
-                                       icon_name="system-search-symbolic")
-            group = Adw.PreferencesGroup(
-                title="On-demand scan",
-                description="Scans with ClamAV as your user. Nothing is "
-                            "deleted automatically; quarantine is separate.")
-            page.add(group)
-            stack.add_titled(page, "antivirus", "Virus and threat protection")
-            view, frame = detail_box()
-            group.add(frame)
-            entry = Gtk.Entry(text=str(Path.home() / "Downloads"),
-                              hexpand=True)
-            qentry = Gtk.Entry(placeholder_text="Path to quarantine",
-                               hexpand=True)
-            result_row = row("Not scanned yet")
+                title=page_title, icon_name="system-search-symbolic")
+            stack.add_titled(page, "antivirus", page_title)
+            scan_group = Adw.PreferencesGroup(
+                title="Scan your computer",
+                description="Choose a scan. Nothing is removed automatically.")
+            signature_group = Adw.PreferencesGroup(
+                title="Virus definitions",
+                description="ClamAV checks signatures before each scan.")
+            settings_group = Adw.PreferencesGroup(
+                title="Protection settings",
+                description="These controls use Ubuntu's existing services.")
+            schedule_group = Adw.PreferencesGroup(
+                title="Scheduled scans",
+                description="A missed scan runs after the computer starts.")
+            for group in (scan_group, signature_group,
+                          settings_group, schedule_group):
+                page.add(group)
+            details = add_technical_details(
+                page, self, "ClamAV logs",
+                ["/usr/bin/journalctl", "-u", "clamav-daemon.service",
+                 "-n", "200", "--no-pager"],
+                "/etc/clamav/clamd.conf")
 
-            def scan(_btn):
-                path = Path(entry.get_text()).expanduser()
-                def done(res):
-                    result_row.set_subtitle(
-                        f"Infected: {len(res.get('infected', []))}"
-                        if "error" not in res else res["error"])
-                    view.get_buffer().set_text(json.dumps(
-                        res, indent=2, ensure_ascii=False)[:100_000])
-                async_run(lambda: scan_folder(path), done)
+            selected = {"path": None}
+            scan_state = {"busy": False, "report": "", "infected": []}
+            scan_controls = {"ready": False}
+            scan_readiness_row = row(
+                "Virus definitions", "Checking readiness…")
+            quick_button = button(
+                "Quick scan", "system-search-symbolic",
+                lambda _btn: begin_scan("quick", scan_quick))
+            full_button = button(
+                "Full scan", "drive-harddisk-symbolic",
+                lambda _btn: ask_full_scan())
+            choose_file = button(
+                "Choose file", "document-open-symbolic",
+                lambda _btn: choose_target(False))
+            choose_folder = button(
+                "Choose folder", "folder-open-symbolic",
+                lambda _btn: choose_target(True))
+            for control in (quick_button, full_button,
+                            choose_file, choose_folder):
+                control.set_sensitive(False)
+            custom_controls = Gtk.Box(spacing=8)
+            custom_controls.append(choose_file)
+            custom_controls.append(choose_folder)
+            scan_descriptions = {
+                "quick": ("Common download, desktop, temporary, and startup "
+                          "locations · Not scanned yet"),
+                "full": "Accessible mounted filesystems · Not scanned yet",
+                "custom": "Choose a file or folder to start",
+            }
+            scan_rows = {
+                "quick": row("Quick scan", tr(scan_descriptions["quick"]),
+                             suffix=quick_button),
+                "full": row("Full scan", tr(scan_descriptions["full"]),
+                            suffix=full_button),
+                "custom": row("Custom scan", tr(scan_descriptions["custom"]),
+                              suffix=custom_controls),
+            }
+            for kind in ("quick", "full", "custom"):
+                add_row(scan_group, scan_rows[kind])
+            progress_spinner = Gtk.Spinner()
+            progress_label = Gtk.Label(label=tr("Not scanning"))
+            stop_button = button(
+                "Stop scan", "media-playback-stop-symbolic")
+            stop_button.set_sensitive(False)
+            progress_box = Gtk.Box(spacing=8)
+            progress_box.append(progress_spinner)
+            progress_box.append(progress_label)
+            progress_box.append(stop_button)
+            progress_row = row("Current scan", suffix=progress_box)
+            progress_row.set_visible(False)
+            add_row(scan_group, progress_row)
+            add_row(signature_group, scan_readiness_row)
 
-            def do_quarantine(_btn):
-                target = qentry.get_text().strip()
-                if target:
-                    async_run(lambda: quarantine_file(target),
-                              lambda res: result_row.set_subtitle(
-                                  f"Quarantined: {res.get('id', res)}"))
-            add_row(group, row("Folder to scan", suffix=entry))
-            add_row(group, row("Scan", suffix=button("Scan now", callback=scan)))
-            group.add(result_row)
-            add_row(group, row("Quarantine file", suffix=qentry))
-            add_row(group, row("Move to quarantine",
-                          suffix=button("Quarantine", callback=do_quarantine)))
+            def stop_scan_action(_button):
+                if not scan_state["busy"]:
+                    return
+                stop_button.set_sensitive(False)
+                progress_label.set_text(tr("Stopping scan…"))
+
+                def stopped(result):
+                    if isinstance(result, dict) and "error" in result or \
+                            result is False:
+                        stop_button.set_sensitive(True)
+                        progress_label.set_text(
+                            tr("Could not stop the scan"))
+
+                async_run(stop_foreground, stopped)
+
+            stop_button.connect("clicked", stop_scan_action)
+
+            scan_report_button = button(
+                "View scan report", "document-open-recent-symbolic",
+                lambda _btn: show_text_window(
+                    self, "Scan report", scan_state["report"]))
+            scan_report_button.set_sensitive(False)
+            details.add_row(row(
+                "Most recent scan output", "Raw ClamAV output",
+                suffix=scan_report_button))
+            findings_group = Adw.PreferencesGroup(title="Detected items")
+            page.add(findings_group)
+            operation_feedback = {"text": ""}
+
+            def refresh_saved_scans():
+                scans = read_status_state().get("scans", {})
+                for key, target_row in scan_rows.items():
+                    item = scans.get(key)
+                    if not item:
+                        target_row.set_subtitle(tr(scan_descriptions[key]))
+                        continue
+                    updater_state = definitions_state = None
+                    if item.get("outcome") == "clean":
+                        updater_state = unit_is_active(
+                            "clamav-freshclam.service")
+                        if updater_state == "active":
+                            definitions_state = clamav_database_status()[
+                                "state"]
+                    summary = scan_summary(
+                        key, item, updater_state, definitions_state)
+                    target_row.set_subtitle(
+                        f"{tr(summary['scope'])} · {tr(summary['result'])} · "
+                        f"{readable_time(summary['time'])}")
+
+            def render_findings():
+                clear_group(findings_group)
+                quarantine_state = load_qstate()
+                quarantine_count = len(quarantine_state)
+                findings_group.set_description(
+                    tr(f"{quarantine_count} quarantined "
+                       f"{'item' if quarantine_count == 1 else 'items'}")
+                    if quarantine_state else
+                    tr("Detected items and quarantined files appear here."))
+                quarantined_paths = {
+                    item.get("original", "") for item in quarantine_state.values()
+                }
+                active_findings = [
+                    path for path in scan_state["infected"]
+                    if path not in quarantined_paths]
+                if operation_feedback["text"]:
+                    add_row(findings_group, row(
+                        "Recent action", operation_feedback["text"]))
+                if not active_findings and not quarantine_state:
+                    add_row(findings_group, row(
+                        "No detected or quarantined items",
+                        "Detected files and quarantined items appear here."))
+                    return
+                for path in active_findings:
+                    add_row(findings_group, row(
+                        Path(path).name, "Threat detected",
+                        suffix=button(
+                            "Move this file to quarantine",
+                            "folder-new-symbolic",
+                            lambda _btn, target=path:
+                            confirm(
+                                self, "Move file to quarantine?",
+                                "The selected file will be moved to the "
+                                "protected quarantine. It will not be deleted.",
+                                "Move to quarantine",
+                                lambda: quarantine_one(target),
+                                destructive=True))))
+                for qid, item in quarantine_state.items():
+                    original = item.get("original", qid)
+
+                    def restore(entry_id=qid, path=original):
+                        def done(result):
+                            if "error" in result:
+                                operation_feedback["text"] = (
+                                    f"Restore failed: {result['error']}")
+                            else:
+                                operation_feedback["text"] = "File restored"
+                                if path not in scan_state["infected"]:
+                                    scan_state["infected"].append(path)
+                            render_findings()
+                        async_run(lambda: quarantine_restore(entry_id), done)
+
+                    add_row(findings_group, row(
+                        Path(original).name,
+                        "Threat detected · in protected quarantine",
+                        suffix=button(
+                            "Restore file", "document-revert-symbolic",
+                            lambda _btn, action=restore:
+                            confirm(
+                                self, "Restore quarantined file?",
+                                "The file will be returned to its original "
+                                "location. Make sure it is safe before opening.",
+                                "Restore file", action))))
+
+            def quarantine_done(path, result):
+                if "error" in result or result.get("returncode", 0):
+                    operation_feedback["text"] = (
+                        f"Quarantine failed: {result.get('error', result)}")
+                else:
+                    operation_feedback["text"] = "File moved to quarantine"
+                render_findings()
+
+            def quarantine_one(path):
+                async_run(
+                    lambda: quarantine_file(path),
+                    lambda result: quarantine_done(path, result))
+
+            def finish_scan(kind, result):
+                scan_state["busy"] = False
+                progress_spinner.stop()
+                progress_row.set_visible(False)
+                stop_button.set_sensitive(False)
+                for control in (
+                        choose_file, choose_folder, quick_button, full_button):
+                    control.set_sensitive(scan_controls["ready"])
+                outcome = result.get("outcome", "error")
+                infected = result.get("infected", [])
+                scan_error = result.get("error", "")
+                scan_state["report"] = result.get("report", scan_error or
+                                                   json.dumps(result, indent=2))
+                scan_report_button.set_sensitive(bool(scan_state["report"]))
+                detected = [
+                    line.rsplit(": ", 1)[0] for line in infected]
+                targets = (
+                    ["/"] if kind == "full" else
+                    [str(path) for path in quick_scan_paths()]
+                    if kind == "quick" else
+                    [selected["path"]] if selected["path"] else [])
+                cautions = []
+                updater_state = unit_is_active("clamav-freshclam.service")
+                if updater_state == "inactive":
+                    cautions.append("automatic updates are off")
+                elif updater_state != "active":
+                    cautions.append("automatic update status unavailable")
+                if clamav_database_status()["state"] != "current":
+                    cautions.append("definitions are not current")
+                detail = ", ".join(cautions)
+                saved = record_scan_result(
+                    kind, outcome, infected_paths=detected,
+                    detail=detail if outcome == "clean" else "",
+                    targets=targets)
+                scan_state["infected"] = saved.get("findings", [])
+                refresh_saved_scans()
+                render_findings()
+
+            def begin_scan(kind, function):
+                if scan_state["busy"]:
+                    return
+                if not scan_controls["ready"]:
+                    scan_rows[kind].set_subtitle(
+                        tr("Scan unavailable until virus definitions are current"))
+                    return
+                if kind == "full":
+                    progress_label.set_text(tr("Full computer scan"))
+                elif kind == "quick":
+                    progress_label.set_text(tr("Quick scan"))
+                else:
+                    progress_label.set_text(tr("Custom scan"))
+                scan_state["busy"] = True
+                progress_row.set_visible(True)
+                progress_spinner.start()
+                stop_button.set_sensitive(True)
+                scan_rows[kind].set_subtitle(tr("Scan in progress…"))
+                for control in (
+                        choose_file, choose_folder, quick_button, full_button):
+                    control.set_sensitive(False)
+                async_run(function, lambda result:
+                          finish_scan(kind, result))
+
+            def ask_full_scan():
+                confirm(
+                    self, "Run a full computer scan?",
+                    "This scans accessible mounted filesystems, can take "
+                    "a long time, and asks for administrator authentication. "
+                    "The scan excludes /proc, /sys, /dev, ClamAV signature "
+                    "data, and the protected quarantine. The scan can be "
+                    "stopped without stopping ClamAV. Files that exceed "
+                    "ClamAV's scan limits are marked for review, not clean.",
+                    "Start full scan",
+                    lambda: begin_scan("full", scan_full))
+
+            def choose_target(folder):
+                dialog = Gtk.FileDialog(
+                    title=tr("Choose a folder" if folder else
+                             "Choose a file"))
+
+                def chosen(file_dialog, result):
+                    try:
+                        selected_file = (
+                            file_dialog.select_folder_finish(result)
+                            if folder else file_dialog.open_finish(result))
+                    except GLib.Error:
+                        return
+                    path = selected_file.get_path()
+                    if path:
+                        selected["path"] = path
+                        begin_scan(
+                            "custom",
+                            lambda target=path: scan_custom(target))
+
+                if folder:
+                    dialog.select_folder(self, None, chosen)
+                else:
+                    dialog.open(self, None, chosen)
+
+            refresh_saved_scans()
+            saved_state = read_status_state()
+            scan_state["infected"] = list(
+                saved_state.get("antivirus_findings", []))
+            render_findings()
+
+            signature_row = scan_readiness_row
+            update_row = row("Last successful update", "Never updated")
+            update_report = {"text": ""}
+            update_report_button = button(
+                "View update details", "document-open-recent-symbolic",
+                lambda _btn: show_text_window(
+                    self, "Signature update details", update_report["text"]))
+            update_report_button.set_sensitive(False)
+            add_row(signature_group, update_row)
+            update_button = button(
+                "Check now", "view-refresh-symbolic",
+                lambda _btn: check_updates())
+            add_row(signature_group, row(
+                "Check for updates", suffix=update_button))
+            details.add_row(row(
+                "Last signature update output", suffix=update_report_button))
+
+            auto_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+            auto_switch.set_accessible_role(Gtk.AccessibleRole.SWITCH)
+            auto_switch.update_property(
+                [Gtk.AccessibleProperty.LABEL],
+                [tr("Automatic signature updates")])
+            auto_switch.set_sensitive(False)
+            auto_feedback = row(
+                "Automatic signature updates", "Checking service status…",
+                suffix=auto_switch)
+            timer_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+            timer_switch.update_property(
+                [Gtk.AccessibleProperty.LABEL],
+                [tr("Scheduled scans")])
+            timer_switch.set_sensitive(False)
+            timer_feedback = row(
+                "Scheduled scans", "Checking timer status…",
+                suffix=timer_switch)
+            add_row(settings_group, auto_feedback)
+            add_row(settings_group, timer_feedback)
+
+            frequency = Gtk.DropDown.new_from_strings(
+                [tr("Daily"), tr("Weekly")])
+            weekday = Gtk.DropDown.new_from_strings(
+                [tr(day) for day in WEEKDAYS])
+            hour = Gtk.SpinButton.new_with_range(0, 23, 1)
+            minute = Gtk.SpinButton.new_with_range(0, 59, 1)
+            for control in (frequency, weekday, hour, minute):
+                control.set_sensitive(False)
+            hour.set_numeric(True)
+            minute.set_numeric(True)
+            time_box = Gtk.Box(spacing=6)
+            time_box.append(hour)
+            time_box.append(Gtk.Label(label=":"))
+            time_box.append(minute)
+            weekday_row = row("Day of week", suffix=weekday)
+            add_row(schedule_group, row("Frequency", suffix=frequency))
+            add_row(schedule_group, weekday_row)
+            add_row(schedule_group, row("Local time", suffix=time_box))
+            schedule_summary = row("Next scheduled scan", "Checking…")
+            add_row(schedule_group, schedule_summary)
+            last_scheduled_row = row("Last scheduled scan", "Checking…")
+            add_row(schedule_group, last_scheduled_row)
+            schedule_feedback = row("Schedule", "Checking schedule…")
+            add_row(schedule_group, schedule_feedback)
+            save_schedule_button = button(
+                "Save schedule", "document-save-symbolic",
+                lambda _btn: save_schedule())
+            save_schedule_button.set_sensitive(False)
+            add_row(schedule_group, row(
+                "Save schedule",
+                suffix=save_schedule_button))
+            reset_schedule_button = button(
+                "Reset to default", "edit-undo-symbolic",
+                lambda _btn: reset_schedule())
+            reset_schedule_button.set_sensitive(False)
+            add_row(schedule_group, row(
+                "Reset schedule",
+                "Sunday at 18:00 local time",
+                suffix=reset_schedule_button))
+
+            def render_settings(data):
+                if "error" in data:
+                    signature_row.set_subtitle(tr(
+                        "Signature status unavailable"))
+                    scan_readiness_row.set_subtitle(
+                        tr("Definition status unavailable · scans unavailable"))
+                    scan_controls["ready"] = False
+                    for control in (
+                            quick_button, full_button,
+                            choose_file, choose_folder):
+                        control.set_sensitive(False)
+                    auto_switch.set_sensitive(False)
+                    timer_switch.set_sensitive(False)
+                    for control in (
+                            frequency, weekday, hour, minute,
+                            save_schedule_button, reset_schedule_button):
+                        control.set_sensitive(False)
+                    return
+                sig = data.get("signatures", {})
+                scan_controls["ready"] = sig.get("state") == "current"
+                scan_enabled = scan_controls["ready"] and \
+                    not scan_state["busy"]
+                quick_button.set_sensitive(scan_enabled)
+                full_button.set_sensitive(scan_enabled)
+                choose_file.set_sensitive(scan_enabled)
+                choose_folder.set_sensitive(scan_enabled)
+                if sig.get("state") == "current":
+                    signature_row.set_subtitle(tr("Definitions ready"))
+                    scan_readiness_row.set_subtitle(
+                        tr("Current definitions · scans available"))
+                elif sig.get("state") == "stale":
+                    signature_row.set_subtitle(tr(
+                        "Definitions are out of date; update before scanning"))
+                    scan_readiness_row.set_subtitle(
+                        tr("Update virus definitions before scanning"))
+                elif sig.get("state") == "missing":
+                    signature_row.set_subtitle(tr(
+                        "Definitions are missing; scans are unavailable"))
+                    scan_readiness_row.set_subtitle(
+                        tr("Virus definitions are missing · scans unavailable"))
+                else:
+                    signature_row.set_subtitle(tr(
+                        "Definition status unavailable"))
+                    scan_readiness_row.set_subtitle(
+                        tr("Definition status unavailable · scans unavailable"))
+                update = data.get("signature_update", {})
+                successful_time = readable_time(sig.get("updated"))
+                if update:
+                    check_message = update.get("message", "Could not check")
+                    update_row.set_subtitle(
+                        f"{tr('Last successful update')}: {successful_time} · "
+                        f"{tr('Last check')}: {tr(check_message)} "
+                        f"({readable_time(update.get('time'))})")
+                else:
+                    update_row.set_subtitle(
+                        f"{tr('Last successful update')}: {successful_time}")
+                if update:
+                    update_report["text"] = update.get("report", "")
+                    update_report_button.set_sensitive(
+                        bool(update_report["text"]))
+                auto_state = data.get("auto_state", "unknown")
+                auto_switch.set_active(auto_state == "active")
+                auto_switch.set_sensitive(
+                    auto_state in ("active", "inactive"))
+                if auto_state == "active":
+                    auto_feedback.set_subtitle(
+                        tr("On · signatures update automatically"))
+                elif auto_state == "inactive":
+                    auto_feedback.set_subtitle(
+                        tr("Off · signatures can become outdated"))
+                else:
+                    auto_feedback.set_subtitle(
+                        tr("Update service status unavailable"))
+                timer = data.get("timer", {})
+                timer_state = timer.get("state", "unknown")
+                timer_switch.set_active(timer_state == "on")
+                timer_switch.set_sensitive(timer_state in ("on", "off"))
+                if timer_state == "on":
+                    timer_feedback.set_subtitle(
+                        tr("On · missed scans run after startup"))
+                elif timer_state == "off":
+                    timer_feedback.set_subtitle(
+                        tr("Off · scheduled scans are paused"))
+                else:
+                    timer_feedback.set_subtitle(
+                        tr("Scheduled scan status unavailable"))
+                for control in (
+                        frequency, weekday, hour, minute,
+                        save_schedule_button, reset_schedule_button):
+                    control.set_sensitive(True)
+                schedule = data.get("schedule", DEFAULT_SCHEDULE)
+                frequency.set_selected(
+                    1 if schedule.get("frequency") == "weekly" else 0)
+                weekday.set_selected(WEEKDAYS.index(
+                    schedule.get("weekday", "Sun"))
+                    if schedule.get("weekday", "Sun") in WEEKDAYS else 6)
+                hour.set_value(schedule.get("hour", 18))
+                minute.set_value(schedule.get("minute", 0))
+                weekday_row.set_visible(
+                    schedule.get("frequency") == "weekly")
+                next_time = data.get("timer", {}).get("next", "")
+                last_time = data.get("timer", {}).get("last", "")
+                schedule_summary.set_subtitle(format_systemd_time(next_time))
+                last_result = data.get("timer", {}).get(
+                    "last_result", "unknown")
+                result_labels = {
+                    "clean": "No threats found",
+                    "infected": "Threats found",
+                    "review": "Needs review or could not complete",
+                    "unknown": "Result unavailable",
+                }
+                last_scheduled_row.set_subtitle(
+                    f"{format_systemd_time(last_time)} · "
+                    f"{tr(result_labels.get(last_result, 'Unknown'))}")
+                schedule_feedback.set_subtitle(
+                    tr("Schedule is unsupported; choose a new time or reset")
+                    if schedule.get("error") else
+                    tr("Weekly · Sunday · 18:00 local time · "
+                       "up to one hour of random delay")
+                    if schedule.get("frequency") == "weekly" and
+                    schedule.get("weekday") == "Sun" and
+                    schedule.get("hour") == 18 and
+                    schedule.get("minute") == 0 else
+                    tr("Computer-off scans run after the next startup"))
+                refresh_saved_scans()
+
+            def load_settings():
+                sig = clamav_database_status()
+                update = read_status_state().get("signature_update", {})
+                return {
+                    "signatures": sig,
+                    "signature_update": update,
+                    "auto_state": unit_is_active(
+                        "clamav-freshclam.service"),
+                    "timer": scan_timer_status(),
+                    "schedule": scan_schedule(),
+                }
+
+            def check_updates():
+                if not update_button.get_sensitive():
+                    return
+                update_button.set_sensitive(False)
+                signature_row.set_subtitle(tr("Checking for updates…"))
+                async_run(signature_update, update_finished)
+
+            def update_finished(result):
+                update_button.set_sensitive(True)
+                if "error" in result:
+                    signature_row.set_subtitle(
+                        f"{tr('Could not check for updates')} · "
+                        f"{result['error']}")
+                    update_row.set_subtitle(
+                        tr("Could not check for updates"))
+                    return
+                states = {
+                    "updated": "Definitions updated",
+                    "current": "Definitions are already up to date",
+                    "failed": "Could not check for updates",
+                    "cancelled": "Authentication cancelled",
+                    "unknown": "Could not verify the update result",
+                }
+                signature_row.set_subtitle(tr(states.get(
+                    result.get("state"), "Could not check for updates")))
+                update_report["text"] = result.get("report", "")
+                update_report_button.set_sensitive(bool(update_report["text"]))
+                async_run(load_settings, render_settings)
+
+            def unit_change_done(label, result):
+                def refreshed(data):
+                    render_settings(data)
+                    if "error" in result:
+                        label.set_subtitle(
+                            f"{tr('The setting was not changed')} · "
+                            f"{result['error']}")
+                    elif result.get("returncode"):
+                        label.set_subtitle(
+                            tr("Authentication cancelled")
+                            if result.get("cancelled") else
+                            tr(result.get("output") or
+                               "The setting was not changed"))
+
+                async_run(load_settings, refreshed)
+
+            def auto_changed(_switch, desired):
+                def apply():
+                    auto_switch.set_sensitive(False)
+                    async_run(
+                        lambda: set_unit_enabled(
+                            "clamav-freshclam.service", desired),
+                        lambda result: unit_change_done(
+                            auto_feedback, result))
+
+                if not desired:
+                    confirm(
+                        self, "Turn off automatic signature updates?",
+                        "Virus definitions will become outdated over time. "
+                        "Scans may be unavailable until you update them.",
+                        "Turn off updates",
+                        apply,
+                        destructive=True)
+                else:
+                    apply()
+                return True
+
+            def timer_changed(_switch, desired):
+                def apply():
+                    timer_switch.set_sensitive(False)
+                    async_run(
+                        lambda: set_unit_enabled(TIMER_UNIT, desired),
+                        lambda result: unit_change_done(
+                            timer_feedback, result))
+
+                if not desired:
+                    confirm(
+                        self, "Pause scheduled scans?",
+                        "The existing scan history and schedule are kept. "
+                        "You can turn scheduled scans back on at any time.",
+                        "Pause scans",
+                        apply)
+                else:
+                    apply()
+                return True
+
+            auto_switch.connect("state-set", auto_changed)
+            timer_switch.connect("state-set", timer_changed)
+
+            def schedule_done(result):
+                def refreshed(data):
+                    render_settings(data)
+                    if "error" not in data:
+                        save_schedule_button.set_sensitive(True)
+                        reset_schedule_button.set_sensitive(True)
+                    if "error" in result:
+                        schedule_feedback.set_subtitle(
+                            f"{tr('Schedule was not changed')} · "
+                            f"{result['error']}")
+                    else:
+                        schedule_feedback.set_subtitle(
+                            tr("Authentication cancelled")
+                            if result.get("cancelled") else
+                            tr(result.get("output") or
+                               "Schedule was not changed")
+                            if result.get("returncode") else
+                            tr("Schedule saved"))
+
+                async_run(load_settings, refreshed)
+
+            def save_schedule():
+                save_schedule_button.set_sensitive(False)
+                reset_schedule_button.set_sensitive(False)
+                mode = "weekly" if frequency.get_selected() == 1 else "daily"
+                day = WEEKDAYS[weekday.get_selected()]
+                async_run(
+                    lambda: set_scan_schedule(
+                        mode, day, hour.get_value_as_int(),
+                        minute.get_value_as_int()),
+                    schedule_done)
+
+            def reset_schedule():
+                save_schedule_button.set_sensitive(False)
+                reset_schedule_button.set_sensitive(False)
+                async_run(reset_scan_schedule, schedule_done)
+
+            register_loader("antivirus", lambda: (
+                render_findings(),
+                async_run(load_settings, render_settings)))
 
         def _integrity(self, stack):
-            page = Adw.PreferencesPage(title="System integrity",
-                                       icon_name="emblem-ok-symbolic")
+            page = Adw.PreferencesPage(
+                title="System integrity", icon_name="emblem-system-symbolic")
             group = Adw.PreferencesGroup(
-                title="File integrity",
-                description="AIDE compares against its local baseline; "
-                            "provenance re-downloads the official .deb "
-                            "over the signed APT repository.")
+                title="System file check",
+                description="Compares important files with the last trusted "
+                            "baseline. An initial baseline is required.")
             page.add(group)
             stack.add_titled(page, "integrity", "System integrity")
-            view, frame = detail_box()
-            group.add(frame)
-            aide_row = row("Last AIDE check: not run")
-
-            def run_aide(_btn):
-                aide_row.set_subtitle("Running…")
-                def done(res):
-                    aide_row.set_subtitle(
-                        f"exit {res.get('returncode')} · changed: "
-                        f"{len(res.get('changed_guess', []))}")
-                    view.get_buffer().set_text(
-                        "\n".join(res.get("report_tail", []))[-100_000:])
-                async_run(aide_check, done)
-            add_row(group, row("AIDE integrity check",
-                          suffix=button("Run AIDE check", callback=run_aide)))
-            group.add(aide_row)
-            path_entry = Gtk.Entry(placeholder_text="/etc/hosts", hexpand=True)
-            verify_row = row("Provenance not checked yet")
+            check_row = row("Last check", "Checking…")
+            add_row(group, check_row)
+            progress_spinner = Gtk.Spinner()
+            progress_spinner.stop()
+            progress_label = Gtk.Label(label=tr("Not running"))
+            stop_button = button(
+                "Stop integrity check", "media-playback-stop-symbolic",
+                lambda _btn: stop_aide())
+            stop_button.set_sensitive(False)
+            progress_box = Gtk.Box(spacing=8)
+            progress_box.append(progress_spinner)
+            progress_box.append(progress_label)
+            progress_box.append(stop_button)
+            progress_row = row("Current check", suffix=progress_box)
+            progress_row.set_visible(False)
+            add_row(group, progress_row)
+            integrity_state = {"busy": False, "stop_requested": False,
+                               "baseline_ready": False}
+            check_button = button(
+                "Check now", "view-refresh-symbolic",
+                lambda _btn: run_aide())
+            add_row(group, row(
+                "Check system files",
+                "The check can take several minutes.",
+                suffix=check_button))
+            report_state = {"text": ""}
+            details = add_technical_details(
+                page, self, "System integrity logs",
+                ["/usr/bin/journalctl", "-u",
+                 "bogdanov-os-aidecheck.service", "-n", "200",
+                 "--no-pager"],
+                "/etc/aide/aide.conf")
+            report_button = button(
+                "View last check details", "document-open-recent-symbolic",
+                lambda _btn: show_text_window(
+                    self, "System integrity details", report_state["text"]))
+            report_button.set_sensitive(False)
+            details.add_row(row(
+                "Detailed check report", "Read-only system journal output",
+                suffix=report_button))
+            path_entry = Gtk.Entry(
+                placeholder_text="/path/to/file", hexpand=True)
+            verify_row = row("No file checked")
 
             def verify(_btn):
                 target = path_entry.get_text().strip()
-                if target:
-                    async_run(lambda: apt_verify(target),
-                              lambda res: verify_row.set_subtitle(
-                                  f"{res.get('verdict', res.get('error', '?'))}"
-                                  f" · {res.get('package', '')} "
-                                  f"{res.get('version', '')}"))
-            add_row(group, row("File to verify", suffix=path_entry))
-            add_row(group, row("Verify provenance",
-                          "Re-download official package via APT",
-                          suffix=button("Verify", callback=verify)))
-            group.add(verify_row)
+                if not target:
+                    verify_row.set_subtitle(
+                        tr("Enter a file path to check its package origin"))
+                    return
+
+                def verified(result):
+                    if "error" in result:
+                        verify_row.set_subtitle(
+                            f"{tr('Could not verify')}: {result['error']}")
+                        return
+                    verify_row.set_subtitle(
+                        f"{tr(result.get('verdict', 'Unknown'))} · "
+                        f"{result.get('package', '')} "
+                        f"{result.get('version', '')}")
+
+                async_run(lambda: apt_verify(target), verified)
+
+            details.add_row(row("File to verify", suffix=path_entry))
+            details.add_row(row(
+                "Check package origin",
+                "Compare with the signed Ubuntu package.",
+                suffix=button(
+                    "Verify package origin", "system-search-symbolic",
+                    verify)))
+            details.add_row(verify_row)
+
+            def render_status(data):
+                if "error" in data:
+                    check_row.set_subtitle(tr("Check status unavailable"))
+                    check_button.set_sensitive(False)
+                    return
+                outcomes = {
+                    "clean": "No changes found",
+                    "review": "Changes to review",
+                    "running": "Check in progress",
+                    "error": "Could not complete",
+                    "not-ready": "Initial integrity check not ready",
+                    "not-checked": "No integrity check recorded",
+                }
+                outcome = data.get("outcome", "error")
+                timestamp = format_systemd_time(data.get("timestamp", ""))
+                check_row.set_subtitle(
+                    f"{tr(outcomes.get(outcome, 'Could not complete'))}"
+                    f" · {timestamp}")
+                integrity_state["baseline_ready"] = (
+                    outcome != "not-ready")
+                check_button.set_sensitive(
+                    integrity_state["baseline_ready"] and
+                    not integrity_state["busy"])
+                report_state["text"] = data.get("report", "")
+                report_button.set_sensitive(bool(report_state["text"]))
+                debs = data.get("debsums", {})
+                if debs.get("count"):
+                    check_row.set_subtitle(
+                        f"{tr('Changes to review')} · "
+                        f"{debs['count']} {tr('packaged-file changes')}")
+
+            def refresh_status():
+                async_run(integrity_page_status, render_status)
+
+            def finish_aide(result):
+                integrity_state["busy"] = False
+                progress_spinner.stop()
+                progress_row.set_visible(False)
+                stop_button.set_sensitive(False)
+                was_stopped = integrity_state["stop_requested"]
+                check_button.set_sensitive(integrity_state["baseline_ready"])
+                if was_stopped:
+                    integrity_state["stop_requested"] = False
+                    check_row.set_subtitle(
+                        tr("Stopped · the check did not complete"))
+                elif result.get("outcome") == "cancelled":
+                    check_row.set_subtitle(tr("Authentication cancelled"))
+                elif result.get("outcome") == "stopped":
+                    check_row.set_subtitle(
+                        tr("Stopped · the check did not complete"))
+                elif "error" in result:
+                    check_row.set_subtitle(
+                        f"{tr('Could not complete')} · {result['error']}")
+                elif result.get("outcome") == "clean":
+                    check_row.set_subtitle(
+                        f"{tr('No changes found')} · "
+                        f"{format_systemd_time(result.get('timestamp'))}")
+                elif result.get("outcome") == "review":
+                    check_row.set_subtitle(
+                        f"{tr('Changes to review')} · "
+                        f"{format_systemd_time(result.get('timestamp'))}")
+                else:
+                    check_row.set_subtitle(
+                        tr("Could not complete; review the system log"))
+                report_state["text"] = "\n".join(
+                    result.get("report_tail", []))[-100_000:]
+                if result.get("error"):
+                    report_state["text"] = result["error"]
+                report_button.set_sensitive(bool(report_state["text"]))
+                if not was_stopped:
+                    refresh_status()
+
+            def run_aide():
+                if integrity_state["busy"]:
+                    return
+                if not integrity_state["baseline_ready"]:
+                    check_row.set_subtitle(
+                        tr("Initial integrity check is not ready"))
+                    return
+                integrity_state["busy"] = True
+                integrity_state["stop_requested"] = False
+                progress_row.set_visible(True)
+                progress_spinner.start()
+                progress_label.set_text(tr("Checking system files…"))
+                stop_button.set_sensitive(True)
+                check_button.set_sensitive(False)
+                async_run(aide_check, finish_aide)
+
+            def stop_aide():
+                if not integrity_state["busy"] or \
+                        integrity_state["stop_requested"]:
+                    return
+                integrity_state["stop_requested"] = True
+                stop_button.set_sensitive(False)
+                progress_label.set_text(tr("Stopping check…"))
+
+                def stopped(result):
+                    if getattr(result, "returncode", 1):
+                        integrity_state["stop_requested"] = False
+                        stop_button.set_sensitive(True)
+                        progress_label.set_text(
+                            tr("Could not stop the check"))
+                    else:
+                        progress_label.set_text(tr("Check stopped"))
+
+                async_run(
+                    lambda: run_privileged([
+                        "/usr/bin/systemctl", "stop",
+                        "bogdanov-os-aidecheck.service",
+                    ], timeout=120), stopped)
+
+            register_loader("integrity", refresh_status)
 
         def _startup(self, stack):
             page = Adw.PreferencesPage(title="Startup apps",
                                        icon_name="view-list-symbolic")
-            group = Adw.PreferencesGroup(
-                title="Autostart entries",
-                description="System and user autostart locations. "
-                            "XDG entries can be disabled and re-enabled.")
-            page.add(group)
+            user_group = Adw.PreferencesGroup(
+                title="Your startup apps",
+                description="Apps that start when you sign in.")
+            advanced_group = Adw.PreferencesGroup()
+            advanced = expander_row(
+                "Other startup locations",
+                "System entries and advanced methods · read-only")
+            advanced_group.set_visible(False)
+            page.add(user_group)
+            page.add(advanced_group)
+            advanced_group.add(advanced)
             stack.add_titled(page, "startup", "Startup apps")
+            add_row(user_group, row("Loading startup apps…"))
 
             def render(entries):
-                clear_group(group)
-                for e in entries[:150]:
-                    suffix = None
-                    if e["kind"] == "XDG Autostart":
-                        def toggle(_b, p=e["path"]):
-                            async_run(lambda: autostart_toggle(p),
-                                      lambda _r: render(inventory_startup()))
-                        suffix = button("", "view-refresh-symbolic", toggle)
-                        suffix.set_tooltip_text("Disable / enable entry")
-                    add_row(group, row(e["name"],
-                                  f"{e['kind']} · {e['scope']} · {e['path']}",
-                                  suffix=suffix))
-                if len(entries) > 150:
-                    add_row(group, row("…", f"and {len(entries) - 150} more"))
+                clear_group(user_group)
+                clear_group(advanced)
+                advanced_group.set_visible(False)
+                if isinstance(entries, dict) and "error" in entries:
+                    add_row(user_group, row(
+                        "Startup apps unavailable", entries["error"]))
+                    return
+                user_entries = [
+                    item for item in entries
+                    if item["scope"] == "user"
+                    and item["kind"] == "XDG Autostart"]
+                other_entries = [
+                    item for item in entries if item not in user_entries]
+                advanced_group.set_visible(bool(other_entries))
+                if not user_entries:
+                    add_row(user_group, row(
+                        "No apps added to start automatically"))
+                for item in user_entries:
+                    add_startup_row(user_group, item)
+                for item in other_entries[:150]:
+                    add_startup_row(advanced, item)
+                if len(other_entries) > 150:
+                    add_row(advanced, row(
+                        "More entries",
+                        f"{len(other_entries) - 150} additional locations"))
 
-            add_row(group, row("Reload inventory", suffix=button(
-                "", "view-refresh-symbolic",
-                lambda _b: async_run(inventory_startup, render))))
-            async_run(inventory_startup, render)
+            def add_startup_row(group, item):
+                if item["scope"] != "user" or \
+                        item["kind"] != "XDG Autostart":
+                    add_row(group, row(
+                        item.get("display_name", item["name"]),
+                        f"{item['kind']} · {item['scope'].title()} · "
+                        f"{item['path']}"))
+                    return
+                enabled = item.get(
+                    "enabled",
+                    not item["name"].endswith(".desktop.disabled"))
+                display_name = item.get("display_name", item["name"])
+                description = item.get("description", "")
+                state_switch = Gtk.Switch(
+                    active=enabled, valign=Gtk.Align.CENTER)
+                state_switch.update_property(
+                    [Gtk.AccessibleProperty.LABEL],
+                    [tr(f"Start {display_name} when you sign in")])
+
+                def toggle(_switch, desired, path=item["path"]):
+                    if desired == enabled:
+                        return True
+
+                    def done(result):
+                        message = (result.get("error")
+                                   if isinstance(result, dict) else None)
+
+                        def refreshed(entries):
+                            render(entries)
+                            if message:
+                                add_row(user_group, row(
+                                    "Could not change startup setting",
+                                    message))
+
+                        async_run(inventory_startup, refreshed)
+
+                    state_switch.set_sensitive(False)
+                    async_run(lambda: autostart_set_enabled(path, desired),
+                              done)
+                    return True
+
+                state_switch.connect("state-set", toggle)
+                add_row(group, row(
+                    display_name,
+                    f"{tr('On') if enabled else tr('Off')}"
+                    + (f" · {description}" if description else ""),
+                    suffix=state_switch))
+
+            register_loader(
+                "startup", lambda: async_run(inventory_startup, render))
 
         def _network(self, stack):
-            page = Adw.PreferencesPage(title="Firewall and network protection",
-                                       icon_name="network-workgroup-symbolic")
-            fw_group = Adw.PreferencesGroup(title="Firewall (ufw)")
-            ports_group = Adw.PreferencesGroup(title="Listening ports (ss)")
+            page_title = "Firewall"
+            page = Adw.PreferencesPage(
+                title=page_title, icon_name="network-workgroup-symbolic")
+            fw_group = Adw.PreferencesGroup(
+                title="Firewall",
+                description="When on, UFW applies the existing incoming rules.")
+            apps_group = Adw.PreferencesGroup(
+                title="Apps accepting connections",
+                description="Programs listening for connections from other devices.")
+            advanced_group = Adw.PreferencesGroup()
+            rules = expander_row(
+                "Firewall rules", "Advanced · review or remove an existing rule")
+            listeners = expander_row(
+                "Technical listener details", "Ports, addresses, and process IDs")
+            advanced_group.add(rules)
+            advanced_group.add(listeners)
             page.add(fw_group)
-            page.add(ports_group)
-            stack.add_titled(page, "network", "Firewall and network protection")
-            port_entry = Gtk.Entry(placeholder_text="8080/tcp", hexpand=True)
+            page.add(apps_group)
+            page.add(advanced_group)
+            stack.add_titled(page, "network", page_title)
+
+            firewall_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+            firewall_switch.update_property(
+                [Gtk.AccessibleProperty.LABEL],
+                [tr("Turn firewall on or off")])
+            firewall_row = row(
+                "Incoming firewall", "Checking effective status…",
+                suffix=firewall_switch)
+            add_row(fw_group, firewall_row)
+            port_entry = Gtk.Entry(
+                placeholder_text="8080/tcp", hexpand=True)
+            add_row(rules, row(
+                "Allow an incoming port", suffix=port_entry))
+            add_row(rules, row(
+                "Add allow rule",
+                suffix=button(
+                    "Allow port", "list-add-symbolic",
+                    lambda _btn: add_rule())))
 
             def load():
-                return {"fw": fw_status(), "ports": ss_listeners()}
+                firewall = firewall_runtime_status()
+                try:
+                    port_list = ss_listeners()
+                    listener_error = ""
+                except Exception as exc:  # noqa: BLE001
+                    port_list = []
+                    listener_error = str(exc)
+                return {"firewall": firewall, "ports": port_list,
+                        "listener_error": listener_error,
+                        "rules": ufw_rules()}
 
             def render(data):
-                clear_group(fw_group)
-                clear_group(ports_group)
-                for line in (data.get("fw", {}).get("output", "")
-                             or "No output").splitlines()[:12]:
-                    add_row(fw_group, row(line))
-                for p in data.get("ports", [])[:80]:
-                    who = f"{p['process']} (pid {p['pid']})" if p["pid"] \
-                        else "process needs privileges to identify"
-                    add_row(ports_group, row(f"{p['proto']} {p['local']}",
-                                        f"{p['state']} · {who}"))
-                if not data.get("ports"):
-                    add_row(ports_group, row("No listening ports reported"))
+                clear_group(apps_group)
+                clear_group(listeners)
+                clear_group(rules)
+                add_row(rules, row(
+                    "Allow an incoming port", suffix=port_entry))
+                add_row(rules, row(
+                    "Add allow rule",
+                    suffix=button(
+                        "Allow port", "list-add-symbolic",
+                        lambda _btn: add_rule())))
+                firewall = data.get("firewall", {})
+                state = firewall.get("state", "unknown")
+                if state == "active":
+                    firewall_switch.set_active(True)
+                    firewall_switch.set_sensitive(True)
+                    firewall_row.set_subtitle(
+                        tr("On · incoming connections follow existing rules"))
+                elif state == "inactive":
+                    firewall_switch.set_active(False)
+                    firewall_switch.set_sensitive(True)
+                    firewall_row.set_subtitle(
+                        tr("Off · unsolicited incoming connections may reach "
+                           "listening apps"))
+                elif state == "not-installed":
+                    firewall_switch.set_active(False)
+                    firewall_switch.set_sensitive(True)
+                    firewall_row.set_subtitle(
+                        tr("Not installed · turn on to install UFW"))
+                else:
+                    configured = firewall.get("configured")
+                    firewall_switch.set_active(configured == "yes")
+                    firewall_switch.set_sensitive(
+                        shutil.which("ufw") is not None)
+                    state_text = (
+                        "Configuration says On; active state unknown"
+                        if configured == "yes" else
+                        "Configuration says Off; active state unknown"
+                        if configured == "no" else
+                        firewall.get("detail") or
+                        "Effective firewall status unavailable")
+                    firewall_row.set_subtitle(tr(state_text))
 
-            def change(allow):
-                def handler(_btn):
-                    spec = port_entry.get_text().strip()
-                    if spec:
-                        async_run(lambda: fw_change(allow, spec),
-                                  lambda _r: async_run(load, render))
-                return handler
+                ports = data.get("ports", [])
+                external = []
+                for listener in ports:
+                    address = listener["local"].rsplit(":", 1)[0].strip("[]")
+                    is_loopback = address == "localhost" or \
+                        address.startswith("127.") or address == "::1"
+                    if listener["proto"] == "tcp" and \
+                            listener["state"] == "LISTEN" and not is_loopback:
+                        external.append(listener)
+                if data.get("listener_error"):
+                    add_row(apps_group, row(
+                        "Listener status unavailable",
+                        data["listener_error"]))
+                elif not external:
+                    add_row(apps_group, row(
+                        "No apps accepting connections from other devices"))
+                for listener in external[:40]:
+                    process = listener.get("process") or \
+                        "App details unavailable"
+                    add_row(apps_group, row(
+                        process, "Accepting connections from another device"))
 
-            add_row(fw_group, row("Port (e.g. 8080/tcp)", suffix=port_entry))
-            add_row(fw_group, row("Allow port", suffix=button(
-                "Allow", callback=change(True))))
-            add_row(fw_group, row("Remove allow rule", suffix=button(
-                "Remove", callback=change(False))))
-            add_row(fw_group, row("Reload firewall and ports", suffix=button(
-                "", "view-refresh-symbolic",
-                lambda _b: async_run(load, render))))
-            async_run(load, render)
+                if not ports:
+                    add_row(listeners, row(
+                        "No listener details available",
+                        data.get("listener_error", "")))
+                for listener in ports[:120]:
+                    process = listener.get("process") or \
+                        "Process details unavailable"
+                    subtitle = (
+                        f"{listener['state']} · {process}"
+                        + (f" · PID {listener['pid']}"
+                           if listener.get("pid") else ""))
+                    add_row(listeners, row(
+                        f"{listener['proto'].upper()} {listener['local']}",
+                        subtitle))
 
-        def _applications(self, stack):
-            page = Adw.PreferencesPage(
-                title="Applications",
-                icon_name="preferences-system-symbolic")
-            group = Adw.PreferencesGroup(
-                title="Application confinement (AppArmor)",
-                description="AppArmor is a stock Ubuntu mechanism; this "
-                            "page only reports its state.")
-            page.add(group)
-            stack.add_titled(page, "applications", "Applications")
+                rules_data = data.get("rules", {})
+                if "error" in rules_data:
+                    add_row(rules, row(
+                        "Firewall rules unavailable", rules_data["error"]))
+                allowed = [
+                    item for item in rules_data.get("rules", [])
+                    if item["action"] == "ALLOW" and
+                    item["direction"] == "IN"]
+                if not allowed:
+                    add_row(rules, row("No incoming allow rules"))
+                for item in allowed:
+                    spec = item["port"]
+                    subtitle = item["source"] or "Any source"
+                    suffix = None
+                    if re.fullmatch(r"[A-Za-z0-9:/_.-]{1,80}", spec):
+                        suffix = button(
+                            f"Remove {spec}",
+                            "list-remove-symbolic",
+                            lambda _btn, port=spec, source=subtitle,
+                            rule_number=item["number"]:
+                            confirm(
+                                self, "Remove this firewall rule?",
+                                f"Remove the allow rule for {port} "
+                                f"({source})? Other firewall rules are kept.",
+                                "Remove rule",
+                                lambda: remove_rule(
+                                    rule_number, port, source),
+                                destructive=True))
+                    add_row(rules, row(
+                        f"{spec} · incoming connections allowed",
+                        subtitle, suffix=suffix))
 
-            def render(data):
-                clear_group(group)
-                loaded = data.get("apparmor", {}).get("module_loaded")
-                profiles = data.get("apparmor", {}).get("profiles_readable")
-                add_row(group, row("AppArmor module",
-                              "loaded" if loaded else "not loaded"))
-                add_row(group, row("Profiles visible",
-                              str(profiles) if profiles is not None
-                              else "needs privileges to read"))
-                add_row(group, row("Extra profiles (apparmor-profiles-extra)",
-                              "not installed by default"))
-                add_row(group, row("Reload", suffix=button(
-                    "", "view-refresh-symbolic",
-                    lambda _b: async_run(tool_status, render))))
+            def firewall_change_done(result, desired):
+                if "error" in result:
+                    message = f"{tr('Firewall was not changed')} · " \
+                        f"{result['error']}"
+                elif result.get("returncode"):
+                    message = tr(
+                        "Authentication cancelled"
+                        if result.get("cancelled") else
+                        result.get("output") or "Firewall was not changed")
+                else:
+                    message = ""
 
-            async_run(tool_status, render)
+                def refreshed(data):
+                    render(data)
+                    if message:
+                        firewall_row.set_subtitle(message)
+                    elif data.get("firewall", {}).get("state") == "unknown":
+                        requested = tr("On" if desired else "Off")
+                        firewall_row.set_subtitle(
+                            f"{tr('Requested')} {requested} · "
+                            f"{tr('active state could not be verified')}")
 
-        def _agents(self, stack):
-            page = Adw.PreferencesPage(title="Agents",
-                                       icon_name="avatar-default-symbolic")
-            group = Adw.PreferencesGroup(
-                title="AI agent sandbox",
-                description="Agents run sandboxed with bubblewrap; tool "
-                            "and network controls live in the agent host.")
-            page.add(group)
-            stack.add_titled(page, "agents", "Agents")
-            add_row(group, row("bubblewrap (bwrap)",
-                          shutil.which("bwrap") or "not found"))
-            add_row(group, row("OpenCode CLI",
-                          shutil.which("opencode") or "not found in PATH"))
-            add_row(group, row("Sandbox profiles",
-                          "stage 2 — not yet configured (PLAN.md §11)"))
+                async_run(load, refreshed)
+
+            def change_firewall(desired):
+                firewall_switch.set_sensitive(False)
+                firewall_row.set_subtitle(tr("Updating firewall…"))
+                async_run(
+                    lambda: set_firewall_enabled(desired),
+                    lambda result: firewall_change_done(result, desired))
+
+            def ask_firewall_change(desired):
+                if desired:
+                    missing = shutil.which("ufw") is None
+                    try:
+                        listeners_now = ss_listeners()
+                    except Exception:  # noqa: BLE001
+                        listeners_now = []
+                    external_now = []
+                    for listener in listeners_now:
+                        address = listener["local"].rsplit(
+                            ":", 1)[0].strip("[]")
+                        if address not in ("localhost", "::1") and \
+                                not address.startswith("127."):
+                            external_now.append(listener)
+                    if missing:
+                        install_warning = (
+                            "UFW is missing. It will be installed from "
+                            "Ubuntu's standard repositories, then enabled.")
+                        title = "Install and turn on the firewall?"
+                        accept = "Install and turn on"
+                    else:
+                        install_warning = (
+                            "UFW will apply its existing incoming policy.")
+                        title, accept = "Turn on the firewall?", "Turn on"
+                    connection_warning = (
+                        " Some apps are listening for connections; if you "
+                        "are connected remotely, this may interrupt that "
+                        "connection."
+                        if external_now else
+                        " If you are connected remotely, this may interrupt "
+                        "your connection.")
+                    warning = install_warning + connection_warning
+                else:
+                    warning = (
+                        "Incoming connections will no longer be filtered "
+                        "by UFW. Apps listening on the network may be reached "
+                        "from other devices.")
+                    title, accept = "Turn off the firewall?", "Turn off"
+                confirm(self, title, warning, accept,
+                        lambda: change_firewall(desired),
+                        destructive=not desired)
+
+            def firewall_changed(_switch, desired):
+                ask_firewall_change(desired)
+                return True
+
+            firewall_switch.connect("state-set", firewall_changed)
+
+            def add_rule():
+                spec = port_entry.get_text().strip()
+                try:
+                    spec = validate_port(spec)
+                except ValueError as exc:
+                    firewall_row.set_subtitle(str(exc))
+                    return
+
+                def done(result):
+                    message = ""
+                    if "error" in result:
+                        message = (
+                            f"{tr('Firewall rule was not added')} · "
+                            f"{result['error']}")
+                    elif result.get("returncode"):
+                        message = tr(
+                            "Authentication cancelled"
+                            if result.get("returncode") == 126 else
+                            result.get("output") or
+                            "Firewall rule was not added")
+
+                    async_run(load, lambda data: (
+                        render(data),
+                        firewall_row.set_subtitle(message) if message
+                        else None))
+                async_run(lambda: fw_change(True, spec), done)
+
+            def remove_rule(number, spec, source):
+                def done(result):
+                    message = ""
+                    if "error" in result:
+                        message = (
+                            f"{tr('Firewall rule was not removed')} · "
+                            f"{result['error']}")
+                    elif result.get("returncode"):
+                        message = tr(
+                            "Authentication cancelled"
+                            if result.get("returncode") == 126 else
+                            result.get("output") or
+                            "Firewall rule was not removed")
+                    async_run(load, lambda data: (
+                        render(data),
+                        firewall_row.set_subtitle(message) if message
+                        else None))
+                async_run(lambda: fw_remove_number(
+                    number, spec, source), done)
+
+            add_technical_details(
+                page, self, "Firewall logs",
+                ["/usr/bin/journalctl", "-k", "--grep=UFW", "-n", "200",
+                 "--no-pager"],
+                "/etc/ufw/ufw.conf")
+            register_loader("network", lambda: async_run(load, render))
 
         def _events(self, stack):
+            page_title = "Protection history"
             page = Adw.PreferencesPage(
-                title="Protection history",
-                                       icon_name="document-open-recent-symbolic")
+                title=page_title,
+                icon_name="document-open-recent-symbolic")
             group = Adw.PreferencesGroup(
-                title="Audit events",
-                description="Who changed watched paths (auditd). Reading "
-                            "the audit log requires authentication.")
+                title="Monitored changes",
+                description="Recent changes to watched system locations. "
+                            "This is not a record of every event.")
             page.add(group)
-            stack.add_titled(page, "events", "Protection history")
+            stack.add_titled(page, "events", page_title)
+            status_row = row(
+                "History has not been loaded",
+                "Choose Load to view recent monitored changes.")
+            add_row(group, status_row)
+            load_button = button(
+                "Load recent changes",
+                "view-refresh-symbolic",
+                callback=lambda _btn: load_events())
+            add_row(group, row(
+                "Load recent monitored changes", suffix=load_button))
+            result_group = Adw.PreferencesGroup()
+            page.add(result_group)
 
             def render(data):
-                clear_group(group)
-                add_row(group, row("Reload events", suffix=button(
-                    "", "view-refresh-symbolic",
-                    lambda _b: async_run(audit_events, render))))
+                clear_group(result_group)
                 if "error" in data:
-                    add_row(group, row("Audit log unavailable", data["error"]))
+                    status_row.set_title(tr("History unavailable"))
+                    status_row.set_subtitle(
+                        tr(data["error"]) + " · " +
+                        tr("Authentication is requested only when loading."))
                     return
-                for ev in data.get("events", [])[:120]:
-                    when = GLib.DateTime.new_from_unix_local(
-                        int(ev.get("time", 0))).format("%H:%M:%S")
-                    add_row(group, row(ev.get("path") or ev.get("exe") or "event",
-                                  f"{when} · uid {ev.get('auid', '?')} · "
-                                  f"{ev.get('comm', '')} · pid "
-                                  f"{ev.get('pid', '?')}"))
+                events = group_audit_events(data.get("events", []))
+                if not events:
+                    status_row.set_title(
+                        tr("No monitored changes were recorded"))
+                    status_row.set_subtitle(
+                        tr("Only configured watch locations are covered."))
+                    return
+                status_row.set_title(
+                    tr("Recent monitored changes"))
+                status_row.set_subtitle(
+                    f"{len(events)} {tr('activities')} · "
+                    f"{tr('watched locations only')}")
+                for event in reversed(events[-120:]):
+                    timestamp = datetime.datetime.fromtimestamp(
+                        int(event.get("time", 0))).astimezone().strftime(
+                            "%x %X")
+                    path = event.get("path", "")
+                    object_name = Path(path).name if path else \
+                        event.get("comm", "System item")
+                    entry = expander_row(
+                        object_name or tr("System item"),
+                        f"{tr('Monitored item changed')} · {timestamp}")
+                    details = (
+                        f"Path: {path or 'Not recorded'}\n"
+                        f"User ID: {event.get('auid', 'Not recorded')}\n"
+                        f"Process ID: {event.get('pid', 'Not recorded')}\n"
+                        f"Parent process ID: "
+                        f"{event.get('ppid', 'Not recorded')}\n"
+                        f"Executable: {event.get('exe', 'Not recorded')}\n"
+                        f"Command: {event.get('comm', 'Not recorded')}\n"
+                        f"Audit event: {event.get('seq', 'Not recorded')}\n"
+                        f"Duplicate records grouped: "
+                        f"{event.get('records', 1)}")
+                    entry.add_row(row(
+                        "Technical details",
+                        details))
+                    add_row(result_group, entry)
 
-            async_run(audit_events, render)
+            def load_events():
+                status_row.set_title(tr("Loading monitored changes…"))
+                status_row.set_subtitle(
+                    tr("Administrator authentication may be requested."))
+                load_button.set_sensitive(False)
+
+                def done(result):
+                    load_button.set_sensitive(True)
+                    render(result)
+
+                async_run(audit_events, done)
+
+            register_loader("events", lambda: None)
 
         def _build(self):
             stack = Adw.ViewStack()
@@ -821,31 +1694,55 @@ def main_gui():
             self._integrity(stack)
             self._startup(stack)
             self._network(stack)
-            self._applications(stack)
-            self._agents(stack)
             self._events(stack)
 
             sidebar_list = Gtk.ListBox(
                 selection_mode=Gtk.SelectionMode.SINGLE)
             sidebar_list.add_css_class("navigation-sidebar")
             for name, title, icon in SECTIONS:
-                r = Adw.ActionRow(title=tr(title))
-                r.add_prefix(Gtk.Image(icon_name=icon))
-                r.set_name(name)
-                sidebar_list.append(r)
+                item = Adw.ActionRow()
+                item.set_use_markup(False)
+                item.set_title(tr(title))
+                item.add_prefix(Gtk.Image(icon_name=icon))
+                list_row = Gtk.ListBoxRow(child=item)
+                list_row.set_name(name)
+                sidebar_list.append(list_row)
+
+            selected_page = {"name": None}
+            refresh_button = button(
+                "Refresh current page", "view-refresh-symbolic",
+                lambda _btn: page_loaders.get(
+                    selected_page["name"], lambda: None)())
+            refresh_button.set_sensitive(False)
 
             def on_select(_lb, row_widget):
                 if row_widget is not None:
-                    stack.set_visible_child_name(row_widget.get_name())
+                    name = row_widget.get_name()
+                    if name == selected_page["name"]:
+                        return
+                    selected_page["name"] = name
+                    stack.set_visible_child_name(name)
+                    title = next(
+                        section[1] for section in SECTIONS
+                        if section[0] == name)
+                    content_title.set_title(tr(title))
+                    loader = page_loaders.get(name)
+                    refresh_button.set_sensitive(
+                        bool(loader) and name != "events")
+                    if loader:
+                        loader()
             sidebar_list.connect("row-selected", on_select)
-            sidebar_list.select_row(sidebar_list.get_row_at_index(0))
 
             sidebar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             sidebar_box.append(Adw.HeaderBar())
             sidebar_box.append(Gtk.ScrolledWindow(child=sidebar_list,
                                                   vexpand=True))
             content_toolbar = Adw.ToolbarView()
-            content_toolbar.add_top_bar(Adw.HeaderBar())
+            content_header = Adw.HeaderBar()
+            content_title = Adw.WindowTitle(title=tr("Home"), subtitle="")
+            content_header.set_title_widget(content_title)
+            content_header.pack_end(refresh_button)
+            content_toolbar.add_top_bar(content_header)
             content_toolbar.set_content(stack)
             split = Adw.NavigationSplitView(sidebar_width_fraction=0.27)
             split.set_sidebar(Adw.NavigationPage(
@@ -853,19 +1750,20 @@ def main_gui():
             split.set_content(Adw.NavigationPage(
                 child=content_toolbar, title="Home"))
             self.set_content(split)
+            self._header_refresh = refresh_button
+            self._navigate = lambda name: sidebar_list.select_row(
+                sidebar_list.get_row_at_index(
+                    next(index for index, section in enumerate(SECTIONS)
+                         if section[0] == name)))
+            first_row = sidebar_list.get_row_at_index(0)
+            sidebar_list.select_row(first_row)
+            if selected_page["name"] is None:
+                on_select(sidebar_list, first_row)
 
     app = Adw.Application(application_id=APP_ID,
                           flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
-    css = Gtk.CssProvider()
-    css.load_from_string("row .success { color: @success_color; } "
-                         "row .warning { color: @warning_color; } "
-                         "row .error { color: @error_color; }")
 
     def on_activate(application):
-        from gi.repository import Gdk  # noqa: PLC0415
-        display = Gdk.Display.get_default()
-        Gtk.StyleContext.add_provider_for_display(
-            display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Window(application).present()
 
     app.connect("activate", on_activate)

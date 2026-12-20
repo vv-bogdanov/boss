@@ -124,6 +124,13 @@ Return to USB work after VM acceptance. Provide commands for writing a bootable 
 
 Sequence: Chrome and OpenCode Desktop/CLI → Windows compatibility improvements, including EXE/MSI interception and Zorin-style native suggestions → settings structure → unified Linux and Windows app management → unobtrusive security → AI assistant → backup and recovery → selected PowerToys equivalents → release infrastructure → public release with hardware, license, provenance, and redistribution checks. Start these phases in order after MVP.
 
+The post-MVP Security Center v1 is limited to a GUI and declarative
+settings over stock Ubuntu security components from standard Ubuntu
+repositories (ADR-073). Develop and validate the host prototype first;
+integration into the OS build requires the host gates and a separate owner
+go-ahead. Scan-on-exec, clamonacc, Falco, Wazuh, and agent isolation remain
+deferred to v2.
+
 ## 14. Priorities
 
 Reliability → familiar UX → upstream compatibility → lower maintenance → less project-owned code → fewer dependencies → visual polish. The immediate milestone is the MVP, an installable ISO, and VM acceptance. Dates and future versions remain open.

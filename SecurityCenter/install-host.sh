@@ -2,8 +2,8 @@
 # BOSS Security Center — host prototype installer (NOT the OS build).
 # Run with sudo on Ubuntu Desktop 26.04. Safe to rerun (ADR-013 spirit):
 # managed files are refreshed, the AIDE database and quarantine dir are
-# preserved unless --init-aide is passed. The firewall and clamonacc are
-# NOT enabled by default; pass --enable-firewall to turn ufw on.
+# preserved unless --init-aide is passed. UFW is installed but the firewall
+# and clamonacc are NOT enabled by default; pass --enable-firewall to enable it.
 set -euo pipefail
 
 enable_firewall=0
@@ -39,14 +39,19 @@ done
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-  clamav clamav-daemon clamav-freshclam clamdscan aide-common auditd debsums
+  clamav clamav-daemon clamav-freshclam clamdscan aide-common auditd debsums \
+  ufw
 
 install -d -m 0755 /usr/libexec/bogdanov-os
 install -d -m 0700 /var/lib/bogdanov-os/quarantine
 install -m 0755 "$script_dir/src/boss-security-center" \
   /usr/libexec/bogdanov-os/boss-security-center
+install -m 0644 "$script_dir/src/security_center_core.py" \
+  /usr/libexec/bogdanov-os/security_center_core.py
 install -Dm0644 "$script_dir/host/org.bogdanov.SecurityCenter.desktop" \
   /usr/share/applications/org.bogdanov.SecurityCenter.desktop
+install -Dm0644 "$script_dir/host/org.bogdanov.SecurityCenter.svg" \
+  /usr/share/icons/hicolor/scalable/apps/org.bogdanov.SecurityCenter.svg
 install -m 0644 "$script_dir/host/90-bogdanov-os.rules" \
   /etc/audit/rules.d/90-bogdanov-os.rules
 for unit in bogdanov-os-aidecheck bogdanov-os-clamweekly; do
@@ -57,7 +62,11 @@ done
 systemctl daemon-reload
 systemctl enable --now clamav-freshclam.service auditd.service || true
 # Socket activation: clamd starts on the first scan, no permanent RSS.
+# The socket unit has a start condition on the signature DB existing,
+# which is unmet at first enable; starting it again (below, ignored on
+# failure) or the weekly scan's Wants= pulls it in once DBs arrive.
 systemctl enable --now clamav-daemon.socket || true
+systemctl start clamav-daemon.socket || true
 systemctl enable --now bogdanov-os-aidecheck.timer bogdanov-os-clamweekly.timer
 if command -v augenrules >/dev/null; then
   augenrules --load || echo "warning: augenrules --load failed (auditd will pick rules up on restart)" >&2
