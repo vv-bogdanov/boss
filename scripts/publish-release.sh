@@ -9,7 +9,8 @@
 # v26.04.1-boss.2), which breaks the public install.sh download URL.
 #
 # This script is the one-step, rerunnable version of that step:
-#   npm run release:publish -- v26.04.1-boss.3
+#   npm run release:publish -- 3   (short form; also boss.3,
+#   26.04.1-boss.3 or the full v26.04.1-boss.3 — prefix is added)
 # - only draft exists: verify the tarball digest against the pin in
 #   install.sh, then flip that object to published;
 # - published + draft duplicate exist: transfer any missing assets
@@ -24,7 +25,24 @@ cd -- "$(dirname -- "$script_dir")"
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-tag=${1:-"v$version"}
+base=${version%-boss.*}
+raw_tag=${1:-}
+if [[ -z $raw_tag ]]; then
+  tag="v$version"
+elif [[ $raw_tag =~ ^[0-9]+$ ]]; then
+  tag="v${base}-boss.${raw_tag}"
+elif [[ $raw_tag =~ ^\.([0-9]+)$ ]]; then
+  tag="v${base}-boss.${BASH_REMATCH[1]}"
+elif [[ $raw_tag =~ ^boss\.[0-9]+$ ]]; then
+  tag="v${base}-${raw_tag}"
+elif [[ $raw_tag == v* ]]; then
+  tag=$raw_tag
+elif [[ $raw_tag == "${base}-"* ]]; then
+  tag="v$raw_tag"
+else
+  echo "ERROR: cannot derive release tag from '$raw_tag' (expected e.g. 3, boss.3, ${base}-boss.3 or v${base}-boss.3)" >&2
+  exit 2
+fi
 release_version=${tag#v}
 tarball="bogdanov-os-${release_version}-source.tar.gz"
 pin=$(python3 -c 'import re; text=open("install.sh").read(); print(re.search(r"TARBALL_SHA256=\"\$\{BOGDANOV_TARBALL_SHA256:-([0-9a-f]{64})\}\"", text).group(1))')
