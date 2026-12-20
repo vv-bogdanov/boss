@@ -37,7 +37,7 @@
 ## Шаг 2. Запустить скачанный ISO .2 в виртуалке двумя путями
 
 - [ ] **Manual GUI-путь:** `npm run vm:installer -- --profile manual` на скачанном `.2` (не на локальной сборке): Live-сессия открывается, пункт «Try or Install BOSS», ручной click-through штатного установщика до конца, скриншоты Live и установленного рабочего стола в `vm/preannounce/`.
-- [x] **Автоматический путь:** autoinstall скачанного `.2` на свежий диск (`vm:desktop` либо расширение `vm:iso-test` опцией `--iso <path>`), загрузка установленной системы, `scripts/guest-checks.sh` зелёный, serial markers и guest-checks log сохранены. *(2026-12-15: `npm run vm:iso-test -- --iso output/preannounce/boss.iso` PASSED, 19/19)*
+- [x] **Автоматический путь:** autoinstall скачанного `.2` на свежий диск (`vm:desktop` либо расширение `vm:iso-test` опцией `--iso <path>`), загрузка установленной системы, `scripts/guest-checks.sh` зелёный, serial markers и guest-checks log сохранены. *(2026-12-15: `npm run vm:iso-test -- --iso output/preannounce/boss.iso` PASSED, 19/19; повтор на опубликованном `.3` также PASSED 19/19)*
 - [ ] Тема Bogdanov Default применена у нового пользователя; spot-check shortcut'ов на чистой установке (часть acceptance из PLAN.md:40–45).
 
 Критерий: оба пути доходят до рабочего стола на именно скачанном `.2`, guest-checks rc=0, скриншоты и логи лежат в `vm/preannounce/`. Провал любого пути → шаг 3 не начинать, дефект фиксировать и чинить.
@@ -49,7 +49,7 @@
 - [ ] На чистом стоковом Ubuntu 26.04 (fixture overlay) выполнить ровно рекламируемую команду с сайта: `curl -fsSL https://bogdanov.space/install.sh | sudo bash`. *(2026-12-15 ПРОВАЛЕНО на minimal-fixture: `curl: command not found` — в стоковом минимальном профиле curl нет; это находка для шага 5: рекламируемый one-liner на такой системе не работает, работает python-путь)*
 - [x] Отдельный чистый overlay: путь через python3 из README (скачать, осмотреть, `sudo bash install.sh`) — stock-профиль без curl. *(2026-12-15 PASSED: `npm run vm:script-test -- --public true --method python`, guest-checks 19/19 после reboot)*
 - [x] Сверка пина: значение `TARBALL_SHA256` в скачанном публичном install.sh (в дереве задан в install.sh:26) совпадает с SHA-256 source tarball релиза `.2` с GitHub; числа записаны в лог. Несовпадение = FAIL шага. *(verifyPublicPin в vm:script-test --public; 754bc4db…2360)*
-- [ ] Перезапуск install.sh поверх уже применённой системы (идемпотентность по SPEC.md:103: настройки пользователя сохранены, управляемые компоненты обновлены).
+- [x] Перезапуск install.sh поверх уже применённой системы (идемпотентность по SPEC.md:103: настройки пользователя сохранены, управляемые компоненты обновлены). *(2026-12-15 на `.3` после публикации: повторный python-запуск на том же госте PASSED, guest-checks 19/19, `vm/preannounce/guest-checks-public-python-rerun3.log`)*
 - [x] После перезагрузки гостя — `scripts/guest-checks.sh` rc=0; нормальные Ubuntu/WineHQ обновления не сломаны. *(python-ветка: 19/19, лог vm/preannounce/guest-checks-public-python.log)*
 - [ ] SHOULD: negative-тест в одноразовом госте — намеренно неверный пин в копии скрипта завершается отказом (fail-closed) без частичного применения.
 
