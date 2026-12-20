@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly BOSS AIDE integrity check
+
+[Timer]
+OnCalendar=Mon *-*-* 04:00
+RandomizedDelaySec=1h
+Persistent=true
+Unit=bogdanov-os-aidecheck.service
+
+[Install]
+WantedBy=timers.target

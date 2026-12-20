@@ -1,0 +1,9 @@
+[Unit]
+Description=BOSS Security Center: AIDE integrity check
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bogdanov-os/boss-security-helper aide-check
+Nice=19
+IOSchedulingClass=idle

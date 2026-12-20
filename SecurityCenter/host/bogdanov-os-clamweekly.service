@@ -1,0 +1,12 @@
+[Unit]
+Description=BOSS Security Center: weekly on-demand ClamAV scan of Downloads
+After=network-online.target clamav-freshclam.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# On-demand clamscan as root so all home files are readable; infected files
+# are reported in the journal only (no auto-delete, ADR-045).
+ExecStart=/usr/bin/clamscan -r -i --max-filesize=100M /home/*/Downloads
+Nice=19
+IOSchedulingClass=idle
