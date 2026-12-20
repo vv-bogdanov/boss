@@ -47,16 +47,30 @@ before any install.
 In the guest, run `install-host.sh` (prototype settings are fine here)
 and measure; write the table into `vm/security-center/measurements.md`:
 
-- [ ] ISO/image size delta with the packages installed; signature
+- [x] ISO/image size delta with the packages installed; signature
       database size downloaded by freshclam (must stay out of the ISO).
-- [ ] Resident RAM of `clamd` at idle; CPU cost of a weekly drop-zone
+      *(2026-12-20, container measurements in
+      `vm/security-center/measurements.md`: new packages ≈50 MB
+      installed; signature DBs 108 MB, excluded from the ISO)*
+- [x] Resident RAM of `clamd` at idle; CPU cost of a weekly drop-zone
       `clamdscan --multiscan --fdpass` run.
-- [ ] `aideinit` wall time and database size on a standard install.
+      *(~990 MB idle RSS → step 2 enables `clamav-daemon.socket`
+      instead of the service; multiscan of 201 files 0.06 s warm,
+      EICAR detected rc=1; `clamdscan` is a separate package — added
+      to the install list)*
+- [x] `aideinit` wall time and database size on a standard install.
+      *(40 s / 2.8 MB in the minimal container; re-measure in guest)*
 - [ ] Noise after a normal `apt-get upgrade`: `debsums` output lines,
       auditd event volume from dpkg activity, false findings.
-- [ ] `clamonacc` presence in the installed `clamav-daemon` package
+      *(debsums measured: clean = 0 lines, dirty detected rc=2.
+      auditd volume NOT measurable in a container — no
+      CAP_AUDIT_CONTROL, and loading rules would hit the host kernel;
+      deferred to the step-3 guest measurement, module verdict =
+      conditional go)*
+- [x] `clamonacc` presence in the installed `clamav-daemon` package
       (binary and any shipped unit) — recorded for the v2 decision,
-      not enabled.
+      not enabled. *(present: `/usr/sbin/clamonacc` +
+      `clamav-clamonacc.service`)*
 
 Criterion: measurements recorded; a module with unacceptable size,
 RAM, or noise is marked no-go and removed from PLAN.md §3 before
@@ -75,6 +89,12 @@ Rework the prototype to the final boundary (PLAN.md §1):
       files, installable by `install-host.sh`.
 - [ ] Severity aggregation and login-replay implemented in the GUI
       (reads journal; replays an unseen HIGH+ result once).
+- [ ] Status-bar shield icon (in the existing BOSS Shell extension
+      status area): themed shield, **red** when the last aggregation
+      has CRITICAL/HIGH findings, **yellow** for warnings, normal
+      otherwise; tooltip/accessible description states the current
+      protection status in words; local menu (Open Security Center,
+      protection status line); **double-click opens the GUI**.
 - [ ] Lint and unit tests green (`pyflakes3`, `shellcheck`,
       `python3 -m unittest discover -s SecurityCenter/tests`), GUI
       `--self-test` exits 0 on the host.
@@ -103,6 +123,10 @@ log each scenario; screenshot the GUI pages into
 - [ ] Kill the GUI mid-session → timers, clamd, auditd keep working;
       protection is independent of the window.
 - [ ] 24h soak on a stock system: zero false HIGH findings.
+- [ ] Tray shield states: clean → normal icon; warning-only finding →
+      yellow; infected test file / HIGH finding → red; tooltip text
+      matches the Overview severity; local menu opens the GUI
+      (double-click too) and shows the status line.
 
 Criterion: all scenarios pass with artifacts. Any false HIGH on the
 stock soak = FAIL back to step 1/2 tuning (allowlist, notes vs

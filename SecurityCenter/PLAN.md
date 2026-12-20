@@ -68,7 +68,7 @@ Versions verified with `apt-cache` on 2026-12-20:
 
 | Package | Candidate | Role |
 | --- | --- | --- |
-| `clamav`, `clamav-daemon`, `clamav-freshclam` | 1.5.5 | Antivirus daemon, client scan, signature updates |
+| `clamav`, `clamav-daemon`, `clamav-freshclam`, `clamdscan` | 1.5.5 | Antivirus daemon (socket-activated in v1: idle clamd measured ~990 MB RSS), client scan, signature updates |
 | `aide`, `aide-common` | 0.19.2 | File-integrity baseline and checks |
 | `auditd` | 4.1.2 | Change auditing with initiator attribution |
 | `debsums` | 3.0.2.3 | Fast first pass over packaged files |
@@ -167,6 +167,10 @@ rows and icons; per-section `Adw.PreferencesPage` with
 `Adw.PreferencesGroup`/`Adw.ActionRow` entries. Sections: Overview,
 Antivirus, Integrity, Startup, Network, Applications, Agents (status
 placeholder in v1 — sandbox profiles are a v2/AI-phase item), Events.
+A status-bar shield icon (BOSS Shell extension status area) mirrors
+the aggregated severity: red for CRITICAL/HIGH, yellow for warnings,
+normal otherwise, with a textual status tooltip, a local menu, and
+double-click to open the GUI.
 Python + GTK4/Adwaita, the same stack as the existing BOSS Run dialog:
 no new runtime dependencies in the image.
 
