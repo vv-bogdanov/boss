@@ -18,7 +18,7 @@
   standard Ubuntu repositories (plus the already-approved WineHQ repo).
   No third-party repositories in v1.
 - Project-owned code is the GUI only. Everything else we contribute is
-  settings: systemd timer/service units, auditd rules, a polkit policy,
+  settings: systemd timer/service units, auditd rules,
   and configuration snippets for AIDE and ClamAV.
 - The GUI calls the stock binaries directly (`clamdscan`, `aide`,
   `ausearch`, `ufw`, `apt-get download`, `dpkg-deb`, `systemctl`, `ss`),
@@ -39,8 +39,8 @@ over stock tools:
 
 - **Settings layer (ours, declarative):** timer units that run stock
   checks (`aide --check`, `clamdscan` over drop zones, `debsums`),
-  auditd watch rules, polkit policy for the stock binaries the GUI
-  elevates, desktop entry.
+  auditd watch rules, desktop entry. Privileged GUI calls use the
+  stock `pkexec` action (fresh admin authentication per call).
 - **Stock layer:** clamd/freshclam, AIDE, auditd, debsums, ufw, ss,
   AppArmor, unattended-upgrades, systemd. Outputs land in the journal.
 - **GUI layer (ours):** reads files, `ss`, and journal output; when
@@ -173,6 +173,24 @@ normal otherwise, with a textual status tooltip, a local menu, and
 double-click to open the GUI.
 Python + GTK4/Adwaita, the same stack as the existing BOSS Run dialog:
 no new runtime dependencies in the image.
+
+GUI rules:
+
+- **Standard styles only:** stock Adwaita widgets and theme tokens
+  (`@success_color`, `@warning_color`, `@error_color`); no custom
+  palette, fonts, or spacing beyond Adwaita defaults. Bogdanov
+  Default applies through the normal theme mechanisms.
+- **Reuse translated strings:** labels go through the system
+  translation domains that already ship on Ubuntu
+  (`gnome-control-center`, `gnome-shell` via `GLib.dgettext`, the
+  same trick the Run dialog uses) wherever a stock string exists;
+  our own strings stay English until a translation source exists —
+  no invented partial localizations.
+- **Windows-familiar content:** section names mirror Windows
+  Security/Settings vocabulary — Home, Virus & threat protection,
+  System integrity, Startup apps, Firewall & network protection,
+  Applications, Agents, Protection history — and status wording
+  follows the same plain language ("No actions needed").
 
 ## 11. Deferred to v2
 

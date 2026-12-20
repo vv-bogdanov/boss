@@ -4,6 +4,6 @@ After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/bogdanov-os/boss-security-helper aide-check
+ExecStart=/usr/bin/aide --check --config /etc/aide/aide.conf
 Nice=19
 IOSchedulingClass=idle

@@ -1,69 +1,329 @@
 #!/usr/bin/env python3
 """BOSS Security Center GUI (GTK4/Adwaita) + --self-test.
 
-Layout follows GNOME Settings: a sidebar (NavigationSplitView) with
-section rows, and per-section Adw.PreferencesPage pages made of
-PreferencesGroups and ActionRows. All data comes from
-boss-security-helper; privileged verbs go through pkexec (polkit
-org.bogdanov.SecurityCenter.exec, see host/org.bogdanov.SecurityCenter.policy).
-`--self-test` prints a JSON snapshot for headless verification.
+Product shape (STEP step 2): ours is only this GUI and the shipped
+settings. The GUI calls stock binaries directly (clamdscan, aide,
+ausearch, ufw, debsums, systemctl, ss, apt-get/dpkg-deb for provenance)
+and elevates fixed-argument calls via pkexec (stock polkit action).
+No helper daemon, no database: the journal plus a small user state
+file (quarantine records, tray status for the Shell extension) are
+the only state. Layout follows GNOME Settings:
+Adw.NavigationSplitView sidebar + Adw.PreferencesPage pages.
+`--self-test` prints a JSON snapshot without elevation.
 """
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import threading
+import time
 from pathlib import Path
 
 APP_ID = "org.bogdanov.SecurityCenter"
-PRIVILEGED = {"audit-events", "aide-check", "apt-verify", "quarantine",
-              "quarantine-restore", "fw-status", "fw-allow", "fw-remove",
-              "autostart-toggle"}
+QUARANTINE_DIR = Path("/var/lib/bogdanov-os/quarantine")
 
-# Sidebar sections: (name, title, icon)
+# Section titles mirror Windows Security/Settings vocabulary so the
+# content is familiar to Windows switchers (PLAN.md §10); keys stay stable.
 SECTIONS = [
-    ("overview", "Overview", "security-high"),
-    ("antivirus", "Antivirus", "system-search-symbolic"),
-    ("integrity", "Integrity", "emblem-ok-symbolic"),
-    ("startup", "Startup", "view-list-symbolic"),
-    ("network", "Network", "network-workgroup-symbolic"),
+    ("overview", "Home", "security-high"),
+    ("antivirus", "Virus and threat protection", "system-search-symbolic"),
+    ("integrity", "System integrity", "emblem-ok-symbolic"),
+    ("startup", "Startup apps", "view-list-symbolic"),
+    ("network", "Firewall and network protection",
+     "network-workgroup-symbolic"),
     ("applications", "Applications", "preferences-system-symbolic"),
     ("agents", "Agents", "avatar-default-symbolic"),
-    ("events", "Events", "document-open-recent-symbolic"),
+    ("events", "Protection history", "document-open-recent-symbolic"),
 ]
 
 
-def find_helper():
-    env = os.environ.get("BOSS_SC_HELPER")
-    if env:
-        return Path(env)
-    here = Path(__file__).resolve().parent
-    for cand in (here / "boss-security-helper",
-                 Path("/usr/libexec/bogdanov-os/boss-security-helper"),
-                 Path("/usr/local/libexec/bogdanov-os/boss-security-helper")):
-        if cand.exists():
-            return cand
-    found = shutil.which("boss-security-helper")
-    return Path(found) if found else here / "boss-security-helper"
+def run(argv, timeout=180, cwd=None):
+    return subprocess.run(argv, capture_output=True, text=True,
+                          timeout=timeout, cwd=cwd)
 
 
-def run_helper(args, privileged=False, timeout=300):
-    helper = str(find_helper())
-    cmd = ["pkexec", helper, *args] if privileged else [helper, *args]
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+def run_privileged(argv, timeout=600):
+    """Elevate one fixed-argument stock-binary call via pkexec."""
+    return run(["pkexec", *argv], timeout=timeout)
+
+
+def _version(binary):
     try:
-        return json.loads(out.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        return {"error": (out.stderr or out.stdout).strip()[:500] or
-                f"helper exit {out.returncode}"}
+        out = run([binary, "--version"], timeout=10)
+        lines = (out.stdout or out.stderr).strip().splitlines()
+        return lines[0] if lines else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
-# --- read-only inventory (GUI side, no privileges needed) -------------------
+def tool_status():
+    tools = {}
+    for name in ("clamdscan", "clamscan", "freshclam", "aide",
+                 "ausearch", "debsums", "ufw", "aa-status", "bwrap"):
+        path = shutil.which(name)
+        tools[name] = {"found": bool(path),
+                       "version": _version(name) if path else ""}
+    apparmor = {"module_loaded": Path("/sys/module/apparmor").exists()}
+    try:
+        apparmor["profiles_readable"] = len(Path(
+            "/sys/kernel/security/apparmor/profiles"
+        ).read_text().splitlines())
+    except OSError:
+        apparmor["profiles_readable"] = None
+    # ufw.conf is world-readable: no elevation needed for the state.
+    enabled = "unknown"
+    try:
+        for line in Path("/etc/ufw/ufw.conf").read_text().splitlines():
+            if line.startswith("ENABLED="):
+                enabled = line.split("=", 1)[1].strip().lower()
+    except OSError:
+        pass
+    services = {}
+    for unit in ("clamav-freshclam", "clamav-daemon", "auditd",
+                 "apparmor"):
+        try:
+            services[unit] = run(["systemctl", "is-active", unit],
+                                 timeout=10).stdout.strip()
+        except Exception:  # noqa: BLE001
+            services[unit] = "unknown"
+    return {"tools": tools, "apparmor": apparmor,
+            "firewall": {"ufw": "active" if enabled == "yes" else enabled},
+            "services": services}
 
-def _sha256(path):
+
+def debsums_findings():
+    if not shutil.which("debsums"):
+        return {"error": "debsums not installed"}
+    try:
+        out = run(["debsums", "-s"], timeout=300)
+        lines = [ln for ln in out.stdout.splitlines() if ln.strip()]
+        return {"lines": lines, "count": len(lines)}
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)}
+
+
+def failed_units_count():
+    try:
+        out = run(["systemctl", "--failed", "--no-legend", "--plain"],
+                  timeout=30)
+        return len([ln for ln in out.stdout.splitlines() if ln.strip()])
+    except Exception:  # noqa: BLE001
+        return -1
+
+
+def aggregate_status():
+    """Overview aggregation (also feeds the tray shield state file)."""
+    tools = tool_status()
+    debs = debsums_findings()
+    reboot = Path("/var/run/reboot-required").exists()
+    failed = failed_units_count()
+    count = debs.get("count", 0)
+    if count:
+        severity, text = "high", f"{count} modified packaged file(s)"
+    elif reboot or failed > 0:
+        severity = "warning"
+        text = "Restart required after updates" if reboot else \
+            f"{failed} failed system service(s)"
+    else:
+        severity, text = "ok", "No actions needed"
+    write_status_state(severity, text)
+    return {"tools": tools, "debsums": debs, "reboot_required": reboot,
+            "failed_units": failed, "severity": severity, "text": text}
+
+
+def status_state_path(base=None):
+    root = Path(base) if base else Path.home() / ".local/state/bogdanov-os"
+    return root / "security-status.json"
+
+
+def write_status_state(severity, text, base=None):
+    path = status_state_path(base)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(
+            {"severity": severity, "text": text, "time": time.time()}))
+    except OSError:
+        pass
+
+
+# --- audit events -----------------------------------------------------------
+
+_AUDIT_MSG = re.compile(r"msg=audit\((\d+)\.\d+:(\d+)\)")
+
+
+def parse_audit_text(text, limit=100):
+    events, order = {}, []
+    for line in text.splitlines():
+        m = _AUDIT_MSG.search(line)
+        if not m:
+            continue
+        key = (m.group(1), m.group(2))
+        if key not in events:
+            events[key] = {"time": int(key[0]), "seq": key[1]}
+            order.append(key)
+        for field in ("auid", "pid", "ppid", "exe", "comm", "key"):
+            fm = re.search(rf'\b{field}="([^"]*)"', line) or \
+                re.search(rf"\b{field}=(\S+)", line)
+            if fm:
+                events[key][field] = fm.group(1)
+        pm = re.search(r'\bname="([^"]*)"', line)
+        if pm and "path" not in events[key]:
+            events[key]["path"] = pm.group(1)
+    return [events[k] for k in order[-limit:]
+            if "exe" in events[k] or "path" in events[k]]
+
+
+def audit_events(limit=200):
+    out = run_privileged(["/usr/sbin/ausearch", "-k", "bogdanov-os",
+                          "-ts", "today"])
+    events = parse_audit_text(out.stdout, limit=limit)
+    if out.returncode not in (0, 1) and not events:
+        return {"error": (out.stderr or out.stdout).strip()[:300]}
+    return {"events": events}
+
+
+# --- integrity: AIDE + provenance ------------------------------------------
+
+def aide_check():
+    out = run_privileged(["/usr/bin/aide", "--check", "--config",
+                          "/etc/aide/aide.conf"], timeout=900)
+    paths = []
+    for line in (out.stdout + out.stderr).splitlines():
+        tail = line.rsplit(":", 1)[-1].strip()
+        if tail.startswith("/") and " " not in tail:
+            paths.append(tail)
+    return {"returncode": out.returncode, "changed_guess": paths[:200],
+            "report_tail": (out.stdout + out.stderr).splitlines()[-200:]}
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verdict_for(installed_hash, package_hash, is_conffile):
+    if installed_hash is None:
+        return "missing"
+    if package_hash is None:
+        return "not-in-package"
+    if installed_hash == package_hash:
+        return "verified-official"
+    return "modified-config" if is_conffile else "modified-unexplained"
+
+
+def apt_verify(path):
+    """Re-download the official .deb via APT and compare payloads."""
+    target = Path(path)
+    result = {"path": str(target)}
+    owner = run(["dpkg-query", "-S", str(target)], timeout=30)
+    if owner.returncode != 0:
+        return {**result, "verdict": "not-from-package"}
+    package = owner.stdout.split(":", 1)[0].strip()
+    version = run(["dpkg-query", "-W", "-f", "${Version}", package],
+                  timeout=30).stdout.strip()
+    conffiles = run(["dpkg-query", "-W", "-f", "${Conffiles}", package],
+                    timeout=30).stdout
+    is_conffile = str(target) in conffiles
+    result.update(package=package, version=version, conffile=is_conffile)
+    if not target.is_file():
+        return {**result, "verdict": "missing" if not target.exists()
+                else "not-regular-file"}
+    with tempfile.TemporaryDirectory(prefix="boss-sc-verify-") as tmp:
+        dl = run(["apt-get", "download", f"{package}={version}"],
+                 timeout=300, cwd=tmp)
+        debs = list(Path(tmp).glob("*.deb"))
+        if dl.returncode != 0 or not debs:
+            return {**result, "verdict": "unverifiable",
+                    "detail": (dl.stderr or dl.stdout).strip()[:300]}
+        member = "./" + str(target).lstrip("/")
+        package_hash = None
+        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", str(debs[0])],
+                              stdout=subprocess.PIPE) as proc:
+            with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
+                for info in tar:
+                    if info.name == member:
+                        package_hash = hashlib.sha256(
+                            tar.extractfile(info).read()).hexdigest()
+                        break
+            proc.wait()
+    installed_hash = _sha256_file(target)
+    result["verdict"] = verdict_for(installed_hash, package_hash,
+                                    is_conffile)
+    result["installed_sha256"] = installed_hash
+    result["package_sha256"] = package_hash
+    return result
+
+
+# --- quarantine (pkexec mv + user state file) -------------------------------
+
+def q_state_path(base=None):
+    root = Path(base) if base else Path.home() / ".local/state/bogdanov-os"
+    return root / "quarantine.json"
+
+
+def _load_qstate(base=None):
+    try:
+        return json.loads(q_state_path(base).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_qstate(state, base=None):
+    path = q_state_path(base)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2))
+
+
+def _move_runner(argv):
+    return run_privileged(argv, timeout=120).returncode
+
+
+def quarantine_file(path, runner=None, qdir=None, base=None):
+    runner = runner or _move_runner
+    qdir = Path(qdir or QUARANTINE_DIR)
+    target = Path(path)
+    if not target.exists():
+        raise ValueError(f"no such path: {target}")
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", target.name)[:80]
+    qid = f"{stamp}-{safe}"
+    dest = qdir / qid
+    sha = _sha256_file(target) if target.is_file() else None
+    if runner(["/usr/bin/mv", "--", str(target), str(dest)]) != 0:
+        raise OSError(f"quarantine move failed for {target}")
+    state = _load_qstate(base)
+    state[qid] = {"original": str(target.resolve()), "sha256": sha,
+                  "time": time.time(), "quarantined_to": str(dest)}
+    _save_qstate(state, base)
+    return {"id": qid, **state[qid]}
+
+
+def quarantine_restore(qid, runner=None, base=None):
+    runner = runner or _move_runner
+    state = _load_qstate(base)
+    if qid not in state:
+        raise ValueError(f"unknown quarantine id: {qid}")
+    dest = Path(state[qid]["original"])
+    if dest.exists():
+        raise ValueError(f"destination exists: {dest}")
+    if runner(["/usr/bin/mv", "--", state[qid]["quarantined_to"],
+               str(dest)]) != 0:
+        raise OSError("restore move failed")
+    del state[qid]
+    _save_qstate(state, base)
+    return {"restored": str(dest)}
+
+
+# --- autostart inventory + toggle -------------------------------------------
+
+def _sha256_short(path):
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
     except OSError:
@@ -71,13 +331,13 @@ def _sha256(path):
 
 
 def inventory_startup(home=None):
-    """Autostart entries from the standard locations (files only)."""
     home = Path(home or Path.home())
     entries = []
 
     def add(kind, scope, path):
         entries.append({"kind": kind, "scope": scope, "name": path.name,
-                        "path": str(path), "sha256": _sha256(path)})
+                        "path": str(path),
+                        "sha256": _sha256_short(path)})
 
     def glob(kind, scope, directory, pattern):
         for path in sorted(Path(directory).glob(pattern)):
@@ -93,14 +353,40 @@ def inventory_startup(home=None):
     glob("cron", "system", "/etc/cron.d", "*")
     glob("udev rule", "system", "/etc/udev/rules.d", "*.rules")
     for rc in (".bashrc", ".profile", ".zshrc"):
-        path = home / rc
-        if path.exists():
-            add("shell startup", "user", path)
-    keys = home / ".ssh/authorized_keys"
-    if keys.exists():
-        add("SSH authorized_keys", "user", keys)
+        if (home / rc).exists():
+            add("shell startup", "user", home / rc)
+    if (home / ".ssh/authorized_keys").exists():
+        add("SSH authorized_keys", "user", home / ".ssh/authorized_keys")
     return entries
 
+
+def autostart_toggle(path, home=None, runner=None):
+    home = Path(home or Path.home())
+    roots = [(Path("/etc/xdg/autostart").resolve()),
+             (home / ".config/autostart").resolve()]
+    target = Path(path)
+    resolved = target.resolve()
+    if not any(resolved == r or r in resolved.parents for r in roots):
+        raise ValueError(f"refusing path outside autostart dirs: {target}")
+    if target.name.endswith(".desktop"):
+        new_name = target.name + ".disabled"
+    elif target.name.endswith(".desktop.disabled"):
+        new_name = target.name[:-len(".disabled")]
+    else:
+        raise ValueError(f"not a .desktop entry: {target}")
+    new = target.with_name(new_name)
+    if not target.exists() or new.exists():
+        raise ValueError(f"toggle source/target problem: {target}")
+    under_home = resolved == roots[1] or roots[1] in resolved.parents
+    if under_home:
+        target.rename(new)
+    else:
+        (runner or _move_runner)(["/usr/bin/mv", "--", str(target),
+                                   str(new)])
+    return str(new)
+
+
+# --- network ------------------------------------------------------------------
 
 _SS_USERS = re.compile(r'users:\(\("([^"]+)",pid=(\d+)')
 
@@ -121,40 +407,77 @@ def parse_ss(text):
 
 
 def ss_listeners():
-    out = subprocess.run(["ss", "-tulpn"], capture_output=True, text=True,
-                         timeout=30)
+    out = run(["ss", "-tulpn"], timeout=30)
     return parse_ss(out.stdout)
 
 
-def scan_clamscan(path):
-    """On-demand user scan; infected lines only. No daemon, no root."""
-    binary = shutil.which("clamscan")
+def fw_status():
+    out = run_privileged(["/usr/sbin/ufw", "status", "verbose"], timeout=60)
+    return {"returncode": out.returncode,
+            "output": (out.stdout + out.stderr).strip()}
+
+
+def _validate_port(spec):
+    m = re.fullmatch(r"(\d{1,5})(/(tcp|udp))?", spec)
+    if not m or not (1 <= int(m.group(1)) <= 65535):
+        raise ValueError(f"invalid port spec: {spec!r} (want 8080/tcp)")
+    return spec
+
+
+def fw_change(allow, spec):
+    argv = ["/usr/sbin/ufw", "allow" if allow else "delete", "allow",
+            _validate_port(spec)] if not allow else \
+        ["/usr/sbin/ufw", "allow", _validate_port(spec)]
+    out = run_privileged(argv, timeout=60)
+    return {"returncode": out.returncode,
+            "output": (out.stdout + out.stderr).strip()}
+
+
+def scan_folder(path):
+    binary = shutil.which("clamdscan") or shutil.which("clamscan")
     if not binary or not Path(path).exists():
-        return {"error": f"clamscan found={bool(binary)}, "
+        return {"error": f"scanner found={bool(binary)}, "
                          f"path exists={Path(path).exists()}"}
-    out = subprocess.run([binary, "-r", "-i", "--max-filesize=100M", str(path)],
-                         capture_output=True, text=True, timeout=1800)
+    args = [binary]
+    if Path(binary).name == "clamdscan":
+        args += ["--fdpass", "-r"]
+    else:
+        args += ["-r"]
+    args += ["--infected", "--max-filesize=100M", str(path)]
+    out = run(args, timeout=1800)
     infected = [ln for ln in out.stdout.splitlines() if "FOUND" in ln]
     return {"infected": infected,
             "scanned_tail": out.stdout.splitlines()[-5:]}
 
 
 def self_test():
-    snapshot = {"helper": str(find_helper()),
-                "status": run_helper(["status"]),
+    snapshot = {"status": tool_status(),
                 "startup_entries": inventory_startup()[:500],
-                "listeners": ss_listeners()}
+                "listeners": ss_listeners(),
+                "debsums": debsums_findings(),
+                "reboot_required":
+                    Path("/var/run/reboot-required").exists()}
     print(json.dumps(snapshot, indent=2))
     return 0
 
 
-# --- GUI: GNOME Settings-style ---------------------------------------------
+# --- GUI: GNOME Settings style ---------------------------------------------
 
 def main_gui():
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gio, GLib, Gtk  # noqa: PLC0415
+
+    def tr(text):
+        # Reuse strings already translated in the system domains
+        # wherever they exist (same trick as the Run dialog);
+        # strings without a stock translation stay English.
+        for domain in ("gnome-control-center", "gnome-shell"):
+            translated = GLib.dgettext(domain, text)
+            if translated != text:
+                return translated
+        return text
 
     def async_run(fn, done):
         def work():
@@ -165,37 +488,42 @@ def main_gui():
             GLib.idle_add(done, result)
         threading.Thread(target=work, daemon=True).start()
 
-    def row(title, subtitle="", suffix=None, activatable=False):
-        r = Adw.ActionRow(title=title, subtitle=subtitle,
-                          activatable_widget=None)
+    def row(title, subtitle="", suffix=None):
+        r = Adw.ActionRow(title=title, subtitle=subtitle)
         if suffix is not None:
             r.add_suffix(suffix)
         r.set_activatable(False)
         return r
 
     def button(label, icon=None, callback=None):
-        if icon:
-            btn = Gtk.Button(icon_name=icon, tooltip_text=label)
-        else:
-            btn = Gtk.Button(label=label)
+        btn = Gtk.Button(icon_name=icon, tooltip_text=tr(label)) if icon \
+            else Gtk.Button(label=tr(label))
         btn.add_css_class("pill")
         if callback:
             btn.connect("clicked", callback)
         return btn
 
+    _group_rows = {}
+
+    def add_row(group, r):
+        _group_rows.setdefault(id(group), []).append(r)
+        group.add(r)
+        return r
+
     def clear_group(group):
-        child = group.get_first_child()
-        while (nxt := child.get_next_sibling()) is not None:
-            group.remove(child)
-            child = nxt
-        group.remove(child) if child else None
+        # Only rows added through add_row are removed; the group's
+        # internal container is not ours to touch.
+        for r in _group_rows.pop(id(group), []):
+            try:
+                group.remove(r)
+            except Exception:  # noqa: BLE001 - already detached
+                pass
 
     def detail_box():
         view = Gtk.TextView(editable=False, monospace=True,
                             wrap_mode=Gtk.WrapMode.WORD_CHAR)
-        frame = Gtk.Frame(child=Gtk.ScrolledWindow(child=view,
-                                                    min_content_height=140,
-                                                    vexpand=True))
+        frame = Gtk.Frame(child=Gtk.ScrolledWindow(
+            child=view, min_content_height=140, vexpand=True))
         return view, frame
 
     class Window(Adw.ApplicationWindow):
@@ -204,194 +532,223 @@ def main_gui():
                              default_width=1020, default_height=680)
             self._build()
 
-        # -- page builders ---------------------------------------------------
-        def _overview(self, stack, refresh):
-            page = Adw.PreferencesPage(title="Overview", icon_name="security-high")
+        def _overview(self, stack):
+            page = Adw.PreferencesPage(title="Home",
+                                       icon_name="security-high")
             group = Adw.PreferencesGroup(title="Protection status")
             page.add(group)
-            stack.add_titled(page, "overview", "Overview")
+            stack.add_titled(page, "overview", "Home")
 
             def render(data):
                 clear_group(group)
                 if "error" in data:
-                    group.add(row("Helper unavailable", data["error"]))
+                    add_row(group, row("Status unavailable", data["error"]))
                     return
+                sev = data.get("severity", "ok")
+                mark = Gtk.Label(label="●")
+                mark.add_css_class(
+                    "error" if sev == "high" else
+                    "warning" if sev == "warning" else "success")
+                add_row(group, row(f"Overall: {data.get('text', '')}",
+                              suffix=mark))
+                tools = data.get("tools", {})
                 checks = [
-                    ("Antivirus (ClamAV)", bool(data["tools"]["clamscan"]["found"]),
-                     data["tools"]["clamscan"]["version"]),
-                    ("File integrity (AIDE)", bool(data["tools"]["aide"]["found"]),
-                     data["tools"]["aide"]["version"]),
-                    ("Audit (auditd)", bool(data["tools"]["auditctl"]["found"]),
-                     data["tools"]["auditctl"]["version"]),
-                    ("AppArmor", bool(data["apparmor"]["module_loaded"]), ""),
-                    ("Firewall (ufw)", data["firewall"].get("ufw") == "active",
-                     data["firewall"].get("ufw", "")),
+                    ("Antivirus (ClamAV)", tools.get("tools", {}).get(
+                        "clamdscan", {}).get("found")),
+                    ("File integrity (AIDE)", tools.get("tools", {}).get(
+                        "aide", {}).get("found")),
+                    ("Audit (auditd)", tools.get("tools", {}).get(
+                        "ausearch", {}).get("found")),
+                    ("AppArmor", tools.get("apparmor", {}).get(
+                        "module_loaded")),
+                    ("Firewall (ufw)",
+                     tools.get("firewall", {}).get("ufw") == "active"),
                 ]
-                for label, ok, extra in checks:
-                    mark = Gtk.Label(label="●" if ok else "○")
-                    mark.add_css_class("success" if ok else "warning")
-                    group.add(row(label, extra, suffix=mark))
-                group.add(row("Refresh status", "Re-check all tools",
-                              suffix=button("", "view-refresh-symbolic",
-                                            refresh)))
+                for label, ok in checks:
+                    m = Gtk.Label(label="●" if ok else "○")
+                    m.add_css_class("success" if ok else "warning")
+                    add_row(group, row(label, "OK" if ok else
+                                  "not active / not installed", suffix=m))
+                deb = data.get("debsums", {})
+                add_row(group, row("Packaged files (debsums)",
+                              f"{deb.get('count', '?')} modified"
+                              if "count" in deb else deb.get("error", "")))
+                add_row(group, row("Restart required after updates",
+                              "yes" if data.get("reboot_required") else "no"))
+                add_row(group, row("Refresh status", suffix=button(
+                    "", "view-refresh-symbolic",
+                    lambda _b: async_run(aggregate_status, render))))
 
-            def load():
-                return run_helper(["status"])
-
-            self._load = load
-            self._render_overview = render
-            async_run(load, render)
-            refresh.connect("clicked",
-                            lambda _b: async_run(load, render))
+            async_run(aggregate_status, render)
 
         def _antivirus(self, stack):
-            page = Adw.PreferencesPage(title="Antivirus",
+            page = Adw.PreferencesPage(
+                title="Virus and threat protection",
                                        icon_name="system-search-symbolic")
             group = Adw.PreferencesGroup(
                 title="On-demand scan",
-                description="Runs clamscan as your user. Nothing is deleted "
-                            "automatically; quarantine is a separate action.")
+                description="Scans with ClamAV as your user. Nothing is "
+                            "deleted automatically; quarantine is separate.")
             page.add(group)
-            stack.add_titled(page, "antivirus", "Antivirus")
+            stack.add_titled(page, "antivirus", "Virus and threat protection")
             view, frame = detail_box()
             group.add(frame)
             entry = Gtk.Entry(text=str(Path.home() / "Downloads"),
                               hexpand=True)
+            qentry = Gtk.Entry(placeholder_text="Path to quarantine",
+                               hexpand=True)
             result_row = row("Not scanned yet")
 
             def scan(_btn):
                 path = Path(entry.get_text()).expanduser()
-                async_run(lambda: scan_clamscan(path),
-                          lambda res: (result_row.set_subtitle(
-                              f"Infected: {len(res.get('infected', []))}"
-                              if "error" not in res else res["error"]),
-                              view.get_buffer().set_text(
-                                  json.dumps(res, indent=2,
-                                             ensure_ascii=False)[:100_000])))
+                def done(res):
+                    result_row.set_subtitle(
+                        f"Infected: {len(res.get('infected', []))}"
+                        if "error" not in res else res["error"])
+                    view.get_buffer().set_text(json.dumps(
+                        res, indent=2, ensure_ascii=False)[:100_000])
+                async_run(lambda: scan_folder(path), done)
 
-            group.add(row("Folder to scan", suffix=entry))
-            group.add(row("Scan", suffix=button("Scan now", callback=scan)))
+            def do_quarantine(_btn):
+                target = qentry.get_text().strip()
+                if target:
+                    async_run(lambda: quarantine_file(target),
+                              lambda res: result_row.set_subtitle(
+                                  f"Quarantined: {res.get('id', res)}"))
+            add_row(group, row("Folder to scan", suffix=entry))
+            add_row(group, row("Scan", suffix=button("Scan now", callback=scan)))
             group.add(result_row)
+            add_row(group, row("Quarantine file", suffix=qentry))
+            add_row(group, row("Move to quarantine",
+                          suffix=button("Quarantine", callback=do_quarantine)))
 
         def _integrity(self, stack):
-            page = Adw.PreferencesPage(title="Integrity",
+            page = Adw.PreferencesPage(title="System integrity",
                                        icon_name="emblem-ok-symbolic")
             group = Adw.PreferencesGroup(
                 title="File integrity",
                 description="AIDE compares against its local baseline; "
-                            "provenance re-downloads the official .deb over "
-                            "the signed APT repository.")
+                            "provenance re-downloads the official .deb "
+                            "over the signed APT repository.")
             page.add(group)
-            stack.add_titled(page, "integrity", "Integrity")
+            stack.add_titled(page, "integrity", "System integrity")
             view, frame = detail_box()
             group.add(frame)
-            aide_row = row("Last AIDE check: not run",
-                           suffix=button("Run AIDE check", callback=lambda _b: (
-                               aide_row.set_subtitle("Running…"),
-                               async_run(
-                                   lambda: run_helper(["aide-check"],
-                                                      privileged=True,
-                                                      timeout=900),
-                                   lambda res: (
-                                       aide_row.set_subtitle(
-                                           f"exit {res.get('returncode')} · "
-                                           f"changed: "
-                                           f"{len(res.get('changed_guess', []))}"),
-                                       view.get_buffer().set_text(
-                                           "\n".join(res.get("report_tail", []))[
-                                               -100_000:]))))))
+            aide_row = row("Last AIDE check: not run")
+
+            def run_aide(_btn):
+                aide_row.set_subtitle("Running…")
+                def done(res):
+                    aide_row.set_subtitle(
+                        f"exit {res.get('returncode')} · changed: "
+                        f"{len(res.get('changed_guess', []))}")
+                    view.get_buffer().set_text(
+                        "\n".join(res.get("report_tail", []))[-100_000:])
+                async_run(aide_check, done)
+            add_row(group, row("AIDE integrity check",
+                          suffix=button("Run AIDE check", callback=run_aide)))
             group.add(aide_row)
             path_entry = Gtk.Entry(placeholder_text="/etc/hosts", hexpand=True)
             verify_row = row("Provenance not checked yet")
 
             def verify(_btn):
                 target = path_entry.get_text().strip()
-                if not target:
-                    return
-                async_run(lambda: run_helper(["apt-verify", target],
-                                             privileged=True, timeout=600),
-                          lambda res: verify_row.set_subtitle(
-                              f"{res.get('verdict', res.get('error', '?'))} · "
-                              f"{res.get('package', '')} "
-                              f"{res.get('version', '')}"))
-            group.add(row("File to verify", suffix=path_entry))
-            group.add(row("Verify provenance",
+                if target:
+                    async_run(lambda: apt_verify(target),
+                              lambda res: verify_row.set_subtitle(
+                                  f"{res.get('verdict', res.get('error', '?'))}"
+                                  f" · {res.get('package', '')} "
+                                  f"{res.get('version', '')}"))
+            add_row(group, row("File to verify", suffix=path_entry))
+            add_row(group, row("Verify provenance",
                           "Re-download official package via APT",
                           suffix=button("Verify", callback=verify)))
             group.add(verify_row)
 
         def _startup(self, stack):
-            page = Adw.PreferencesPage(title="Startup",
+            page = Adw.PreferencesPage(title="Startup apps",
                                        icon_name="view-list-symbolic")
             group = Adw.PreferencesGroup(
                 title="Autostart entries",
                 description="System and user autostart locations. "
                             "XDG entries can be disabled and re-enabled.")
             page.add(group)
-            stack.add_titled(page, "startup", "Startup")
+            stack.add_titled(page, "startup", "Startup apps")
 
             def render(entries):
                 clear_group(group)
                 for e in entries[:150]:
                     suffix = None
                     if e["kind"] == "XDG Autostart":
-
                         def toggle(_b, p=e["path"]):
-                            async_run(lambda: run_helper(
-                                ["autostart-toggle", p], privileged=True),
-                                lambda _r: render(inventory_startup()))
+                            async_run(lambda: autostart_toggle(p),
+                                      lambda _r: render(inventory_startup()))
                         suffix = button("", "view-refresh-symbolic", toggle)
                         suffix.set_tooltip_text("Disable / enable entry")
-                    group.add(row(e["name"],
+                    add_row(group, row(e["name"],
                                   f"{e['kind']} · {e['scope']} · {e['path']}",
                                   suffix=suffix))
                 if len(entries) > 150:
-                    group.add(row("…", f"and {len(entries) - 150} more"))
+                    add_row(group, row("…", f"and {len(entries) - 150} more"))
 
-            group.add(row("Reload inventory", suffix=button(
+            add_row(group, row("Reload inventory", suffix=button(
                 "", "view-refresh-symbolic",
                 lambda _b: async_run(inventory_startup, render))))
             async_run(inventory_startup, render)
 
         def _network(self, stack):
-            page = Adw.PreferencesPage(title="Network",
+            page = Adw.PreferencesPage(title="Firewall and network protection",
                                        icon_name="network-workgroup-symbolic")
             fw_group = Adw.PreferencesGroup(title="Firewall (ufw)")
             ports_group = Adw.PreferencesGroup(title="Listening ports (ss)")
             page.add(fw_group)
             page.add(ports_group)
-            stack.add_titled(page, "network", "Network")
+            stack.add_titled(page, "network", "Firewall and network protection")
+            port_entry = Gtk.Entry(placeholder_text="8080/tcp", hexpand=True)
 
             def load():
-                return {"fw": run_helper(["fw-status"], privileged=True),
-                        "ports": ss_listeners()}
+                return {"fw": fw_status(), "ports": ss_listeners()}
 
             def render(data):
                 clear_group(fw_group)
                 clear_group(ports_group)
                 for line in (data.get("fw", {}).get("output", "")
-                             or "No output (needs authentication)").splitlines()[:12]:
-                    fw_group.add(row(line))
+                             or "No output").splitlines()[:12]:
+                    add_row(fw_group, row(line))
                 for p in data.get("ports", [])[:80]:
-                    who = f"{p['process']} (pid {p['pid']})" if p["pid"] else \
-                        "process needs privileges to identify"
-                    ports_group.add(row(f"{p['proto']} {p['local']}",
+                    who = f"{p['process']} (pid {p['pid']})" if p["pid"] \
+                        else "process needs privileges to identify"
+                    add_row(ports_group, row(f"{p['proto']} {p['local']}",
                                         f"{p['state']} · {who}"))
                 if not data.get("ports"):
-                    ports_group.add(row("No listening ports reported"))
+                    add_row(ports_group, row("No listening ports reported"))
 
-            load_btn = button("", "view-refresh-symbolic",
-                              lambda _b: async_run(load, render))
-            fw_group.add(row("Reload firewall and ports", suffix=load_btn))
+            def change(allow):
+                def handler(_btn):
+                    spec = port_entry.get_text().strip()
+                    if spec:
+                        async_run(lambda: fw_change(allow, spec),
+                                  lambda _r: async_run(load, render))
+                return handler
+
+            add_row(fw_group, row("Port (e.g. 8080/tcp)", suffix=port_entry))
+            add_row(fw_group, row("Allow port", suffix=button(
+                "Allow", callback=change(True))))
+            add_row(fw_group, row("Remove allow rule", suffix=button(
+                "Remove", callback=change(False))))
+            add_row(fw_group, row("Reload firewall and ports", suffix=button(
+                "", "view-refresh-symbolic",
+                lambda _b: async_run(load, render))))
             async_run(load, render)
 
         def _applications(self, stack):
-            page = Adw.PreferencesPage(title="Applications",
-                                       icon_name="preferences-system-symbolic")
+            page = Adw.PreferencesPage(
+                title="Applications",
+                icon_name="preferences-system-symbolic")
             group = Adw.PreferencesGroup(
                 title="Application confinement (AppArmor)",
-                description="AppArmor is a stock Ubuntu mechanism; this page "
-                            "only reports its state.")
+                description="AppArmor is a stock Ubuntu mechanism; this "
+                            "page only reports its state.")
             page.add(group)
             stack.add_titled(page, "applications", "Applications")
 
@@ -399,74 +756,67 @@ def main_gui():
                 clear_group(group)
                 loaded = data.get("apparmor", {}).get("module_loaded")
                 profiles = data.get("apparmor", {}).get("profiles_readable")
-                group.add(row("AppArmor module",
+                add_row(group, row("AppArmor module",
                               "loaded" if loaded else "not loaded"))
-                group.add(row("Profiles visible",
+                add_row(group, row("Profiles visible",
                               str(profiles) if profiles is not None
                               else "needs privileges to read"))
-                group.add(row("Extra profiles (apparmor-profiles-extra)",
+                add_row(group, row("Extra profiles (apparmor-profiles-extra)",
                               "not installed by default"))
-                group.add(row("Reload", suffix=button(
+                add_row(group, row("Reload", suffix=button(
                     "", "view-refresh-symbolic",
-                    lambda _b: async_run(lambda: run_helper(["status"]),
-                                         render))))
+                    lambda _b: async_run(tool_status, render))))
 
-            async_run(lambda: run_helper(["status"]), render)
+            async_run(tool_status, render)
 
         def _agents(self, stack):
             page = Adw.PreferencesPage(title="Agents",
                                        icon_name="avatar-default-symbolic")
             group = Adw.PreferencesGroup(
                 title="AI agent sandbox",
-                description="Agents run sandboxed with bubblewrap; tool and "
-                            "network controls live in the agent host itself.")
+                description="Agents run sandboxed with bubblewrap; tool "
+                            "and network controls live in the agent host.")
             page.add(group)
             stack.add_titled(page, "agents", "Agents")
-            group.add(row("bubblewrap (bwrap)",
+            add_row(group, row("bubblewrap (bwrap)",
                           shutil.which("bwrap") or "not found"))
-            group.add(row("OpenCode CLI",
+            add_row(group, row("OpenCode CLI",
                           shutil.which("opencode") or "not found in PATH"))
-            group.add(row("Sandbox profiles",
-                          "stage 2 — not yet configured (PLAN.md §7)"))
+            add_row(group, row("Sandbox profiles",
+                          "stage 2 — not yet configured (PLAN.md §11)"))
 
         def _events(self, stack):
             page = Adw.PreferencesPage(
-                title="Events", icon_name="document-open-recent-symbolic")
+                title="Protection history",
+                                       icon_name="document-open-recent-symbolic")
             group = Adw.PreferencesGroup(
                 title="Audit events",
                 description="Who changed watched paths (auditd). Reading "
                             "the audit log requires authentication.")
             page.add(group)
-            stack.add_titled(page, "events", "Events")
-
-            def load():
-                return run_helper(["audit-events", "--limit", "200"],
-                                  privileged=True)
+            stack.add_titled(page, "events", "Protection history")
 
             def render(data):
                 clear_group(group)
-                group.add(row("Reload events", suffix=button(
+                add_row(group, row("Reload events", suffix=button(
                     "", "view-refresh-symbolic",
-                    lambda _b: async_run(load, render))))
+                    lambda _b: async_run(audit_events, render))))
                 if "error" in data:
-                    group.add(row("Audit log unavailable", data["error"]))
+                    add_row(group, row("Audit log unavailable", data["error"]))
                     return
                 for ev in data.get("events", [])[:120]:
                     when = GLib.DateTime.new_from_unix_local(
                         int(ev.get("time", 0))).format("%H:%M:%S")
-                    title = ev.get("path") or ev.get("exe") or "event"
-                    group.add(row(
-                        title,
-                        f"{when} · uid {ev.get('auid', '?')} · "
-                        f"{ev.get('comm', '')} · pid {ev.get('pid', '?')}"))
+                    add_row(group, row(ev.get("path") or ev.get("exe") or "event",
+                                  f"{when} · uid {ev.get('auid', '?')} · "
+                                  f"{ev.get('comm', '')} · pid "
+                                  f"{ev.get('pid', '?')}"))
 
-            async_run(load, render)
+            async_run(audit_events, render)
 
-        # -- shell: sidebar + content, GNOME Settings style -------------------
         def _build(self):
             stack = Adw.ViewStack()
-            refresh = Gtk.Button()
-            self._overview(stack, refresh)
+            self._overview(stack)
             self._antivirus(stack)
             self._integrity(stack)
             self._startup(stack)
@@ -475,10 +825,11 @@ def main_gui():
             self._agents(stack)
             self._events(stack)
 
-            sidebar_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+            sidebar_list = Gtk.ListBox(
+                selection_mode=Gtk.SelectionMode.SINGLE)
             sidebar_list.add_css_class("navigation-sidebar")
             for name, title, icon in SECTIONS:
-                r = Adw.ActionRow(title=title)
+                r = Adw.ActionRow(title=tr(title))
                 r.add_prefix(Gtk.Image(icon_name=icon))
                 r.set_name(name)
                 sidebar_list.append(r)
@@ -491,29 +842,33 @@ def main_gui():
 
             sidebar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             sidebar_box.append(Adw.HeaderBar())
-            sidebar_box.append(Gtk.ScrolledWindow(
-                child=sidebar_list, vexpand=True))
-
+            sidebar_box.append(Gtk.ScrolledWindow(child=sidebar_list,
+                                                  vexpand=True))
             content_toolbar = Adw.ToolbarView()
             content_toolbar.add_top_bar(Adw.HeaderBar())
             content_toolbar.set_content(stack)
-
             split = Adw.NavigationSplitView(sidebar_width_fraction=0.27)
             split.set_sidebar(Adw.NavigationPage(
                 child=sidebar_box, title="Security Center"))
             split.set_content(Adw.NavigationPage(
-                child=content_toolbar, title="Overview"))
+                child=content_toolbar, title="Home"))
             self.set_content(split)
 
     app = Adw.Application(application_id=APP_ID,
                           flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
     css = Gtk.CssProvider()
     css.load_from_string("row .success { color: @success_color; } "
-                         "row .warning { color: @warning_color; }")
-    app.connect("activate",
-                lambda a: (a.get_style_context().add_provider(
-                    css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION),
-                    Window(a).present()))
+                         "row .warning { color: @warning_color; } "
+                         "row .error { color: @error_color; }")
+
+    def on_activate(application):
+        from gi.repository import Gdk  # noqa: PLC0415
+        display = Gdk.Display.get_default()
+        Gtk.StyleContext.add_provider_for_display(
+            display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Window(application).present()
+
+    app.connect("activate", on_activate)
     app.run([])
     return 0
 

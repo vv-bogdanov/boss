@@ -39,18 +39,14 @@ done
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-  clamav clamav-daemon clamav-freshclam aide-common auditd debsums
+  clamav clamav-daemon clamav-freshclam clamdscan aide-common auditd debsums
 
 install -d -m 0755 /usr/libexec/bogdanov-os
 install -d -m 0700 /var/lib/bogdanov-os/quarantine
-install -m 0700 "$script_dir/src/boss-security-helper" \
-  /usr/libexec/bogdanov-os/boss-security-helper
 install -m 0755 "$script_dir/src/boss-security-center" \
   /usr/libexec/bogdanov-os/boss-security-center
 install -Dm0644 "$script_dir/host/org.bogdanov.SecurityCenter.desktop" \
   /usr/share/applications/org.bogdanov.SecurityCenter.desktop
-install -Dm0644 "$script_dir/host/org.bogdanov.SecurityCenter.policy" \
-  /usr/share/polkit-1/actions/org.bogdanov.SecurityCenter.policy
 install -m 0644 "$script_dir/host/90-bogdanov-os.rules" \
   /etc/audit/rules.d/90-bogdanov-os.rules
 for unit in bogdanov-os-aidecheck bogdanov-os-clamweekly; do
@@ -60,6 +56,8 @@ done
 
 systemctl daemon-reload
 systemctl enable --now clamav-freshclam.service auditd.service || true
+# Socket activation: clamd starts on the first scan, no permanent RSS.
+systemctl enable --now clamav-daemon.socket || true
 systemctl enable --now bogdanov-os-aidecheck.timer bogdanov-os-clamweekly.timer
 if command -v augenrules >/dev/null; then
   augenrules --load || echo "warning: augenrules --load failed (auditd will pick rules up on restart)" >&2

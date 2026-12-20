@@ -11,6 +11,7 @@ import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {BaseIcon} from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import LockPanelBridge from './lock-panel.js';
@@ -42,6 +43,9 @@ const SYSTEM_TOOLS = [
 ];
 
 const RUN_KEY = 'run-dialog';
+const SEC_DESKTOP = 'org.bogdanov.SecurityCenter.desktop';
+const SEC_BIN = '/usr/libexec/bogdanov-os/boss-security-center';
+const SEC_STATE = ['.local', 'state', 'bogdanov-os', 'security-status.json'];
 const RESOURCES_DESKTOP = 'net.nokyan.Resources.desktop';
 // Windows console names typed in Run that run in a terminal window
 // instead of opening a GUI app; values are the Linux command names.
@@ -101,6 +105,7 @@ export default class BosExtension extends Extension {
         this._attentionId = global.display.connect('window-demands-attention',
             (_display, window) => this._onWindowDemandsAttention(window));
 
+        this._enableSecurityIndicator();
         this._syncLockPanel();
         this._queueClock();
         return this._connectDock(strictDock);
@@ -128,6 +133,7 @@ export default class BosExtension extends Extension {
         if (this._clockSource)
             global.compositor.get_laters().remove(this._clockSource);
         this._clockSource = 0;
+        this._disableSecurityIndicator();
         this._lockPanel?.disable();
         this._lockPanel = null;
         this._disconnectDock();
@@ -137,6 +143,110 @@ export default class BosExtension extends Extension {
 
     _locked() {
         return Main.sessionMode.isLocked || Main.sessionMode.currentMode === 'unlock-dialog';
+    }
+
+    // Security Center tray shield: reads the GUI-written state file
+    // (~/.local/state/bogdanov-os/security-status.json). Red for
+    // CRITICAL/HIGH findings, amber for warnings, normal otherwise.
+    // Single click opens the local menu, double-click opens the GUI.
+    // Absent entirely when Security Center is not installed.
+    _enableSecurityIndicator() {
+        if (this._secIndicator || Main.panel.statusArea['bogdanov-security'])
+            return;
+
+        const app = Shell.AppSystem.get_default().lookup_app(SEC_DESKTOP);
+        if (!app && !Gio.File.new_for_path(SEC_BIN).query_exists(null))
+            return;
+
+        const indicator = new PanelMenu.Button(0.5, 'BOSS Security Center', false);
+        this._secIcon = new St.Icon({icon_name: 'security-high', icon_size: 16});
+        indicator.add_actor(this._secIcon);
+        this._secButton = indicator.button;
+
+        this._secStatusItem = new PopupMenu.PopupMenuItem(
+            'Security status unknown — open BOSS Security Center');
+        this._secStatusItem.reactive = false;
+        indicator.menu.addMenuItem(this._secStatusItem);
+        indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const openItem = new PopupMenu.PopupMenuItem('Open Security Center');
+        openItem.connect('activate', () => this._launchSecurityCenter());
+        indicator.menu.addMenuItem(openItem);
+
+        this._secButton.connect('button-press-event', (_actor, event) => {
+            if (event.get_click_count() === 2) {
+                this._launchSecurityCenter();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+
+        Main.panel.addToStatusArea('bogdanov-security', indicator, 0, 'right');
+        this._secIndicator = indicator;
+        this._secStatusSig = '';
+        this._refreshSecurityIndicator();
+        this._secSource = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT, 30, () => {
+                this._refreshSecurityIndicator();
+                return GLib.SOURCE_CONTINUE;
+            });
+    }
+
+    _disableSecurityIndicator() {
+        if (this._secSource) {
+            GLib.source_remove(this._secSource);
+            this._secSource = 0;
+        }
+        this._secIndicator?.destroy();
+        this._secIndicator = null;
+        this._secButton = null;
+        this._secIcon = null;
+        this._secStatusItem = null;
+    }
+
+    _refreshSecurityIndicator() {
+        if (!this._secIndicator)
+            return;
+
+        let severity = 'unknown';
+        let text = 'Security status unknown — open BOSS Security Center';
+        try {
+            const path = GLib.build_filenamev(
+                [GLib.get_home_dir(), ...SEC_STATE]);
+            const [ok, bytes] = Gio.File.new_for_path(path).load_contents(null);
+            if (ok) {
+                const data = JSON.parse(new TextDecoder().decode(bytes));
+                severity = data.severity ?? severity;
+                text = data.text ?? text;
+            }
+        } catch {
+            // No state file yet: keep the unknown presentation.
+        }
+
+        const sig = `${severity}|${text}`;
+        if (sig === this._secStatusSig)
+            return;
+        this._secStatusSig = sig;
+
+        const color = severity === 'high' ? '#e01b24' :
+            severity === 'warning' ? '#d29a00' : null;
+        this._secIcon.set_style(color ? `color: ${color};` : '');
+        this._secButton.set_tooltip_text(text);
+        this._secStatusItem.label.set_text(text);
+    }
+
+    _launchSecurityCenter() {
+        if (this._locked())
+            return;
+        const app = Shell.AppSystem.get_default().lookup_app(SEC_DESKTOP);
+        if (app) {
+            app.activate();
+            return;
+        }
+        try {
+            new Gio.SubprocessLauncher().spawnv([SEC_BIN], null);
+        } catch (error) {
+            console.error('BOSS could not launch Security Center', error);
+        }
     }
 
     _syncLockPanel() {

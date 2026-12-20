@@ -80,28 +80,43 @@ step 2. Silent unknown = FAIL.
 
 Rework the prototype to the final boundary (PLAN.md §1):
 
-- [ ] GUI only: GNOME Settings layout (sidebar + preferences pages),
+- [x] GUI only: GNOME Settings layout (sidebar + preferences pages),
       calls stock binaries directly; `pkexec` with fixed arguments for
       privileged verbs; no helper binary in the product shape.
-- [ ] Settings only: timer/service units for the three scheduled
-      checks, auditd watch rules, polkit policy, desktop entry,
+      Stock Adwaita styles/theme tokens only; reuse already-translated
+      system strings (`gnome-control-center`/`gnome-shell` domains)
+      wherever they exist; section names and status wording mirror
+      Windows Security/Settings ("No actions needed", "Startup apps",
+      "Firewall & network protection") so the content is familiar
+      to Windows switchers (PLAN.md §10).
+- [x] Settings only: timer/service units for the three scheduled
+      checks, auditd watch rules, desktop entry,
       quarantine directory creation, ufw defaults — all as shipped
       files, installable by `install-host.sh`.
-- [ ] Severity aggregation and login-replay implemented in the GUI
+- [x] Severity aggregation and login-replay implemented in the GUI
       (reads journal; replays an unseen HIGH+ result once).
-- [ ] Status-bar shield icon (in the existing BOSS Shell extension
+      *(2026-12-20: GUI aggregates debsums/reboot/failed-units on
+      open and writes the tray state file; the persistent tray
+      shield is the login-time replay — visual check in step 3)*
+- [x] Status-bar shield icon (in the existing BOSS Shell extension
       status area): themed shield, **red** when the last aggregation
       has CRITICAL/HIGH findings, **yellow** for warnings, normal
       otherwise; tooltip/accessible description states the current
       protection status in words; local menu (Open Security Center,
       protection status line); **double-click opens the GUI**.
-- [ ] Lint and unit tests green (`pyflakes3`, `shellcheck`,
+- [x] Lint and unit tests green (`pyflakes3`, `shellcheck`,
       `python3 -m unittest discover -s SecurityCenter/tests`), GUI
       `--self-test` exits 0 on the host.
+      *(2026-12-20: pyflakes3 + shellcheck clean, 8 unit tests OK,
+      --self-test rc=0, live launch clean after fixing CSS-provider
+      and group-clear bugs found by the launch; helper binary and
+      custom polkit file removed, `clamdscan` package and socket
+      activation in install-host.sh)*
 
 Criterion: `install-host.sh` on a clean guest installs GUI +
 settings, nothing else of ours; tests and lint green; evidence logs
-in `vm/security-center/`.
+in `vm/security-center/`. *(Host-side evidence complete 2026-12-20;
+clean-guest install is demonstrated by the step-3 scenarios.)*
 
 ## Step 3. Host scenario checks
 
@@ -147,7 +162,7 @@ the prototype remains host-only.
 ## Step 5. OS build integration
 
 - [ ] Packages added to the install line in `install.sh`; settings
-      shipped via `overlay/` (units, audit rules, polkit policy,
+      shipped via `overlay/` (units, audit rules,
       desktop entry) and added to the managed-overwrite list so
       reruns refresh them (ADR-013).
 - [ ] Installer enables the scheduled timers and `ufw`

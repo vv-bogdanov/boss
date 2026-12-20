@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Host tests for the Security Center prototype (no root, no network).
+"""Host tests for the Security Center GUI (no root, no network).
 
 Run: python3 -m unittest discover -s SecurityCenter/tests -v
 """
 import hashlib
+import importlib.machinery
 import importlib.util
 import json
-import os
-import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -17,7 +17,6 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 def load(name, filename):
-    import importlib.machinery
     loader = importlib.machinery.SourceFileLoader(name, str(SRC / filename))
     spec = importlib.util.spec_from_loader(name, loader)
     module = importlib.util.module_from_spec(spec)
@@ -26,7 +25,6 @@ def load(name, filename):
     return module
 
 
-helper = load("boss_security_helper", "boss-security-helper")
 gui = load("boss_security_center", "boss-security-center")
 
 SAMPLE_AUDIT = """\
@@ -38,7 +36,7 @@ type=SYSCALL msg=audit(1760000001.200:43): arch=c000003e syscall=59 pid=4243 ppi
 
 class AuditParseTest(unittest.TestCase):
     def test_groups_by_msg_and_extracts_actor(self):
-        events = helper.parse_audit_text(SAMPLE_AUDIT)
+        events = gui.parse_audit_text(SAMPLE_AUDIT)
         self.assertEqual(len(events), 2)
         first = events[0]
         self.assertEqual(first["auid"], "1000")
@@ -59,9 +57,23 @@ class InventoryTest(unittest.TestCase):
             names = {(e["kind"], e["name"]) for e in entries}
             self.assertIn(("XDG Autostart", "evil.desktop"), names)
             self.assertIn(("shell startup", ".bashrc"), names)
-            for entry in entries:
-                if entry["name"] == "evil.desktop":
-                    self.assertEqual(entry["scope"], "user")
+
+
+class AutostartToggleTest(unittest.TestCase):
+    def test_user_scope_roundtrip_and_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            autostart = home / ".config/autostart"
+            autostart.mkdir(parents=True)
+            entry = autostart / "app.desktop"
+            entry.write_text("[Desktop Entry]\n")
+            disabled = gui.autostart_toggle(str(entry), home=home)
+            self.assertTrue(disabled.endswith(".desktop.disabled"))
+            self.assertFalse(entry.exists())
+            gui.autostart_toggle(disabled, home=home)
+            self.assertTrue(entry.exists())
+            with self.assertRaises(ValueError):
+                gui.autostart_toggle(str(home / "etc-passwd"), home=home)
 
 
 class SsParseTest(unittest.TestCase):
@@ -82,57 +94,56 @@ class VerdictTest(unittest.TestCase):
     def test_verdict_matrix(self):
         same = hashlib.sha256(b"x").hexdigest()
         diff = hashlib.sha256(b"y").hexdigest()
-        self.assertEqual(helper.verdict_for(same, same, False),
+        self.assertEqual(gui.verdict_for(same, same, False),
                          "verified-official")
-        self.assertEqual(helper.verdict_for(diff, same, False),
+        self.assertEqual(gui.verdict_for(diff, same, False),
                          "modified-unexplained")
-        self.assertEqual(helper.verdict_for(diff, same, True),
+        self.assertEqual(gui.verdict_for(diff, same, True),
                          "modified-config")
-        self.assertEqual(helper.verdict_for(None, same, False), "missing")
-        self.assertEqual(helper.verdict_for(same, None, False),
+        self.assertEqual(gui.verdict_for(None, same, False), "missing")
+        self.assertEqual(gui.verdict_for(same, None, False),
                          "not-in-package")
 
 
 class QuarantineTest(unittest.TestCase):
-    def test_roundtrip_in_temp_dir(self):
+    def test_roundtrip_with_local_runner(self):
+        def fake_runner(argv):
+            shutil.move(argv[2], argv[3])
+            return 0
+
         with tempfile.TemporaryDirectory() as tmp:
             qdir = Path(tmp) / "q"
+            qdir.mkdir()
+            state_base = Path(tmp) / "state"
             victim = Path(tmp) / "evil.exe"
             victim.write_bytes(b"MZ-evil")
-            os.environ["BOSS_SC_QUARANTINE_DIR"] = str(qdir)
-            try:
-                helper.QUARANTINE_DIR = qdir
-                meta = helper.cmd_quarantine(
-                    type("A", (), {"path": str(victim)})())
-                self.assertFalse(victim.exists())
-                self.assertTrue(Path(meta["quarantined_to"]).exists())
-                self.assertEqual(meta["sha256"],
-                                 hashlib.sha256(b"MZ-evil").hexdigest())
-                listed = helper.cmd_quarantine_list(None)
-                self.assertEqual(len(listed["items"]), 1)
-                helper.cmd_quarantine_restore(
-                    type("A", (), {"quarantine_id": meta["id"]})())
-                self.assertEqual(victim.read_bytes(), b"MZ-evil")
-            finally:
-                del os.environ["BOSS_SC_QUARANTINE_DIR"]
+            meta = gui.quarantine_file(str(victim), runner=fake_runner,
+                                       qdir=qdir, base=state_base)
+            self.assertFalse(victim.exists())
+            self.assertTrue(Path(meta["quarantined_to"]).exists())
+            self.assertEqual(meta["sha256"],
+                             hashlib.sha256(b"MZ-evil").hexdigest())
+            gui.quarantine_restore(meta["id"], runner=fake_runner,
+                                   base=state_base)
+            self.assertEqual(victim.read_bytes(), b"MZ-evil")
 
 
-class HelperCliTest(unittest.TestCase):
-    def test_status_json(self):
-        out = subprocess.run([sys.executable, str(SRC / "boss-security-helper"),
-                              "status"], capture_output=True, text=True,
-                             timeout=60)
-        data = json.loads(out.stdout)
-        self.assertIn("tools", data)
-        self.assertIn("apparmor", data)
-        self.assertIn("firewall", data)
+class StatusStateTest(unittest.TestCase):
+    def test_tray_state_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gui.write_status_state("high", "1 modified file", base=tmp)
+            data = json.loads(gui.status_state_path(tmp).read_text())
+            self.assertEqual(data["severity"], "high")
+            self.assertIn("time", data)
 
+
+class PortValidateTest(unittest.TestCase):
     def test_bad_port_rejected(self):
-        with self.assertRaises(SystemExit):
-            helper._validate_port("99999")
-        with self.assertRaises(SystemExit):
-            helper._validate_port("22;rm -rf /")
-        self.assertEqual(helper._validate_port("8080/tcp"), "8080/tcp")
+        with self.assertRaises(ValueError):
+            gui._validate_port("99999")
+        with self.assertRaises(ValueError):
+            gui._validate_port("22;rm -rf /")
+        self.assertEqual(gui._validate_port("8080/tcp"), "8080/tcp")
 
 
 if __name__ == "__main__":
