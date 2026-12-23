@@ -83,18 +83,58 @@ export async function preload() {
   return sourceIso;
 }
 
+// Verify an unpacked stock tree against the ISO's own manifest:
+// every listed file must exist with the recorded md5. This is the
+// gate that prevents a build from silently assembling a partial OS
+// (interrupted extraction, partial cleanup, corrupted unpacking).
+async function verifyExtractedTree(tree: string): Promise<void> {
+  const manifest = path.join(tree, 'md5sum.txt');
+  if (!await exists(manifest)) throw new Error(`Unpacked stock tree is incomplete: missing ${manifest}`);
+  const lines = (await readFile(manifest, 'utf8')).trim().split('\n').filter(Boolean);
+  const entries = lines.map(line => ({md5: line.slice(0, 32), rel: line.slice(34).replace(/^\.\//, '')}));
+  let missing = 0;
+  let mismatched = 0;
+  let checked = 0;
+  for (const {md5, rel} of entries) {
+    const file = path.join(tree, rel);
+    if (!await exists(file)) { missing++; continue; }
+    const hash = createHash('md5');
+    await new Promise<void>((resolve, reject) => {
+      const stream = createReadStream(file);
+      stream.on('data', (chunk: string | Buffer) => hash.update(chunk));
+      stream.on('end', resolve);
+      stream.on('error', reject);
+    });
+    checked++;
+    if (hash.digest('hex') !== md5) mismatched++;
+  }
+  if (missing || mismatched || checked !== entries.length)
+    throw new Error(`Unpacked stock tree failed verification: ${entries.length} entries, ${missing} missing, ${mismatched} md5 mismatch. Remove ${tree} and rerun extract.`);
+  console.log(`Verified unpacked stock tree: ${entries.length} files match the ISO manifest.`);
+}
+
 export async function extract() {
   await preload();
   const stamp = at('original', 'extracted.json');
   const tree = at('original', 'iso');
-  // A partial tree (e.g. after an interrupted cleanup) must not pass
-  // as fresh: md5sum.txt at the root is the canary file the build
-  // reads later; require it alongside the stamp.
-  if (await exists(stamp) && await exists(path.join(tree, 'md5sum.txt')) && (await readJson<{ sha256: string }>(stamp)).sha256 === config.iso.sha256) return tree;
+  const stampMatches = await exists(stamp)
+    && (await readJson<{ sha256: string }>(stamp)).sha256 === config.iso.sha256;
+  if (stampMatches) {
+    // A stamp alone does not prove the tree is whole (partial
+    // cleanup, interrupted extraction): re-verify against the
+    // manifest and fall through to a fresh extraction on failure.
+    try {
+      await verifyExtractedTree(tree);
+      return tree;
+    } catch (error) {
+      console.log(`Unpacked stock tree needs re-extraction: ${(error as Error).message}`);
+    }
+  }
   const tmp = at('original', 'iso.extracting');
   await rm(tmp, { recursive: true, force: true });
   await mkdir(tmp, { recursive: true });
   await run('xorriso', ['-osirrox', 'on', '-indev', sourceIso, '-extract', '/', tmp]);
+  await verifyExtractedTree(tmp);
   await rm(tree, { recursive: true, force: true });
   await rename(tmp, tree);
   await json(stamp, { sha256: config.iso.sha256, completedAt: new Date().toISOString() });
