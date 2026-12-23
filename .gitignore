@@ -24,3 +24,8 @@ __pycache__/
 
 # Wrangler local state/cache
 .wrangler/
+
+# Local editor state
+/.vscode/
+/*.swp
+/*~

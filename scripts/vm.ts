@@ -92,7 +92,12 @@ async function launchLocked(profile: string, { fresh, withIso, extraArgs }: Requ
   if (state && !sameImage(state, image)) throw new Error('Saved VM uses a different ISO/configuration. Use --fresh; the old disk will be preserved.');
   if (theme && withIso) await preload();
   if (fresh && await exists(path.join(directory, 'disk.qcow2'))) {
-    await rename(directory, `${directory}.previous-${Date.now()}`);
+    // Keep exactly one previous disk per profile: replace the old
+    // archive instead of accumulating timestamped copies (a run of
+    // --fresh starts once filled the tree with ~104 GB of them).
+    const archive = `${directory}.previous`;
+    await rm(archive, { recursive: true, force: true });
+    await rename(directory, archive);
     await mkdir(directory, { recursive: true });
   }
   if (!state) {

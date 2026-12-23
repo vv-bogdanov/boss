@@ -8,6 +8,7 @@ import { installComponents } from './builder.ts';
 import { desktopVm } from './autoinstall.ts';
 import { fixtureVm, isoTestVm, preannounceDownload, scriptTestVm } from './vm-test.ts';
 import { runChecks } from './check.ts';
+import { cleanVm } from './clean.ts';
 
 const packages = ['qemu-system-x86', 'qemu-system-gui', 'qemu-system-modules-spice', 'qemu-utils', 'ovmf', 'seabios', 'ipxe-qemu', 'virt-viewer', 'xorriso', 'squashfs-tools', 'curl', 'gnupg', 'ubuntu-keyring', 'python3', 'docker.io', 'shellcheck', 'pyflakes3', 'desktop-file-utils', 'gh', 'gir1.2-gtk-4.0', 'libgtk-4-1', 'gir1.2-adw-1', 'libadwaita-1-0', 'gir1.2-pango-1.0'];
 const binaries = ['curl', 'gpgv', 'xorriso', 'unsquashfs', 'mksquashfs', 'qemu-img', 'qemu-system-x86_64', 'remote-viewer', 'python3', 'docker', 'shellcheck', 'pyflakes3', 'desktop-file-validate'];
@@ -65,6 +66,7 @@ try {
     case 'preload': await preload(); break;
     case 'extract': await extract(); break;
     case 'build': await preflight(); await build(options); break;
+    case 'clean': await cleanVm(options); break;
     case 'components:install':
       if (!options.root) throw new Error('Provide --root /path/to/target-rootfs; the host root is never the default.');
       await installComponents(options.root);

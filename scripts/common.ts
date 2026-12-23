@@ -90,7 +90,7 @@ export function parseArgs(argv: string[]): CliOptions {
     const token = argv[i] as string;
     if (token === '--') continue;
     if (!token.startsWith('--')) args._.push(token);
-    else if (['fresh', 'headless', 'keep'].includes(token.slice(2))) args[token.slice(2)] = true;
+    else if (['fresh', 'headless', 'keep', 'yes'].includes(token.slice(2))) args[token.slice(2)] = true;
     else {
       if (!argv[i + 1] || argv[i + 1]?.startsWith('--')) throw new Error(`Missing value for ${token}`);
       args[token.slice(2)] = argv[++i] as string;

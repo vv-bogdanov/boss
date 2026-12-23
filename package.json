@@ -26,6 +26,7 @@
     "extract": "node scripts/cli.ts extract",
     "components:install": "node scripts/cli.ts components:install",
     "build": "node scripts/cli.ts build",
+    "clean": "node scripts/cli.ts clean",
     "package:source": "bash scripts/package-source.sh",
     "vm:installer": "node scripts/cli.ts vm:installer",
     "vm:desktop": "node scripts/cli.ts vm:desktop",

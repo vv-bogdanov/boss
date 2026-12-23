@@ -38,8 +38,20 @@ export async function download(url: string, file: string, expected?: string): Pr
     throw new Error(`Cached file checksum mismatch: ${file}; remove it explicitly to download again`);
   }
   const temporary = `${file}.part`;
-  // curl handles redirects, retries and resumable large downloads without buffering the ISO in RAM.
-  await run('curl', ['--fail', '--location', '--retry', '3', '--continue-at', '-', '--output', temporary, url]);
+  // Fast path when present: aria2c downloads in parallel segments
+  // (the release server supports ranges), falling back to the
+  // resumable curl transfer. Both resume and verify the same SHA-256.
+  let fetched = false;
+  try {
+    await run('aria2c', ['--console-log-level=warn', '--summary-interval=0', '--dir', path.dirname(temporary),
+      '--out', path.basename(temporary), '--allow-overwrite=true', '--auto-file-renaming=false',
+      '--continue=true', '--max-connection-per-server=16', '--split=16', '--min-split-size=10M', url]);
+    fetched = true;
+  } catch {
+    fetched = false;
+  }
+  if (!fetched)
+    await run('curl', ['--fail', '--location', '--retry', '3', '--continue-at', '-', '--output', temporary, url]);
   if (expected && await sha256(temporary) !== expected) {
     await rm(temporary, { force: true });
     throw new Error(`Downloaded checksum mismatch: ${url}`);
@@ -75,7 +87,10 @@ export async function extract() {
   await preload();
   const stamp = at('original', 'extracted.json');
   const tree = at('original', 'iso');
-  if (await exists(stamp) && await exists(tree) && (await readJson<{ sha256: string }>(stamp)).sha256 === config.iso.sha256) return tree;
+  // A partial tree (e.g. after an interrupted cleanup) must not pass
+  // as fresh: md5sum.txt at the root is the canary file the build
+  // reads later; require it alongside the stamp.
+  if (await exists(stamp) && await exists(path.join(tree, 'md5sum.txt')) && (await readJson<{ sha256: string }>(stamp)).sha256 === config.iso.sha256) return tree;
   const tmp = at('original', 'iso.extracting');
   await rm(tmp, { recursive: true, force: true });
   await mkdir(tmp, { recursive: true });
