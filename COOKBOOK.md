@@ -889,6 +889,20 @@ baobabpathbar button image,
 .pathbar button image {
     -gtk-icon-style: regular;
 }
+
+/* Baobab\'s own ringschart.subfolder-tip (white text on
+   rgb(0 0 0 / 0.8)) loses to the USER-priority ringschart
+   background above, leaving white text on the view background.
+   Re-assert it explicitly. */
+ringschart.subfolder-tip {
+    color: white;
+    background-color: rgb(0 0 0 / 0.85);
+    background-image: none;
+    background-clip: padding-box;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 9px;
+    padding: 6px 10px;
+}
 /* END Bogdanov Baobab seamless */
 ```
 
@@ -898,3 +912,12 @@ visible selected-chart pill while focused and unfocused, and a transparent
 normal-weight path bar with regular icons. Check light and dark themes. To
 roll back, remove the marked block and reopen Baobab. Shipped in
 `overlay/etc/skel/.config/gtk-4.0/gtk.css`.
+
+Root cause of the invisible Rings subfolder labels: Baobab draws them with
+its own `ringschart.subfolder-tip` style (white text on a dark 80% black
+pill, `data/style.css` in the Baobab source), but the USER-priority
+`ringschart` background above overrides the pill background while keeping
+the white text — white on the view background. Re-assert the pill
+explicitly (last block above). Hover the highlighted ring segment past the
+1s subtip timeout and confirm the subfolder pills are readable in both
+light and dark.
