@@ -921,3 +921,52 @@ the white text — white on the view background. Re-assert the pill
 explicitly (last block above). Hover the highlighted ring segment past the
 1s subtip timeout and confirm the subfolder pills are readable in both
 light and dark.
+
+## Development-host NVIDIA Runtime D3 policy
+
+This is a host-only power setting; it is not included in the BOSS image.
+The owner requested disabling NVIDIA Runtime D3 on the development laptop so
+applications do not incur the discrete GPU's wake-up delay. The owner applied
+the override manually and rebooted on 2026-12-23. Verified afterward:
+`/etc/modprobe.d/nvidia-runtimepm.conf` contains
+`options nvidia NVreg_DynamicPowerManagement=0x00`, the effective `modprobe`
+setting is `0x00`, and `/sys/module/nvidia/parameters/NVreg_DynamicPowerManagement`
+reports `0`. The NVIDIA PCI function `0000:01:00.0` remained `active` after
+the test launches; GPU telemetry showed P8, 0% utilization, and 6.28 W.
+
+The currently active desktop uses the legacy development extension and the
+host helper `~/.local/bin/bos-run-dialog` (a link to
+`~/.local/bin/boss-run-dialog`), which differs from the helper in this
+checkout. Three instrumented launches of that active helper mapped the window
+in 0.335, 0.335, and 0.337 seconds, using `VulkanRenderer`. This verifies the
+current host setup, not the helper as shipped in a newly installed BOSS system.
+
+To apply from a terminal, create an `/etc` file with the same name as the
+packaged file (this shadows the package default), rebuild initramfs, then
+reboot. The command refuses to overwrite an existing local override:
+
+```sh
+sudo bash -c 'set -eu
+file=/etc/modprobe.d/nvidia-runtimepm.conf
+if [ -e "$file" ]; then
+    echo "Refusing to overwrite existing $file; inspect it first." >&2
+    exit 1
+fi
+printf "%s\n" "options nvidia NVreg_DynamicPowerManagement=0x00" > "$file"
+chmod 0644 "$file"
+update-initramfs -u -k all'
+```
+
+After reboot, verify
+`cat /sys/module/nvidia/parameters/NVreg_DynamicPowerManagement` prints `0`.
+This disables Runtime D3 on both AC and battery; the dGPU remains powered in
+its idle performance state and uses more battery when unplugged.
+
+To roll back this specific override, remove only the file created above,
+rebuild initramfs, and reboot:
+
+```sh
+sudo rm -- /etc/modprobe.d/nvidia-runtimepm.conf
+sudo update-initramfs -u -k all
+sudo reboot
+```
