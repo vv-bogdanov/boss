@@ -3,9 +3,26 @@
 All notable changes to Bogdanov OS are recorded here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/), and the
 project versions releases as `<ubuntu-version>-boss.<n>`
-(currently `26.04.1-boss.3`).
+(currently `26.04.1-boss.4`).
 
 ## [Unreleased]
+
+## [26.04.1-boss.4] - 2026-12-25
+
+- Security Center GUI prototype (development host first, ADR-073):
+  product-shape GUI over stock Ubuntu security components, tray
+  shield, container measurements and plan steps. OS integration
+  remains behind the host gates and a separate owner go-ahead.
+- Disk hygiene: `npm run clean` sweeps regenerable trees (build
+  snapshots, superseded output ISOs, caches, unpacked stock ISO,
+  VM archives); VM `--fresh` now retains exactly one previous disk
+  per profile instead of accumulating timestamped copies.
+- Build integrity: the unpacked stock tree is verified against the
+  ISO's own `md5sum.txt` manifest (948 files) before use, so a
+  partial extraction can no longer produce a silently incomplete
+  OS; the stock ISO download gains an aria2c segmented fast path
+  with the resumable curl transfer as fallback.
+- Baobab Rings subfolder labels restored to the dark pill background.
 
 ## [26.04.1-boss.3] - 2026-12-15
 

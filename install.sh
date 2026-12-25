@@ -16,7 +16,7 @@ set -euo pipefail
 #   Both are safe to rerun (ADR-013): existing files are preserved
 #   except the managed Bogdanov paths overwritten in live mode.
 
-RELEASE_VERSION="26.04.1-boss.3"
+RELEASE_VERSION="26.04.1-boss.4"
 TARBALL_NAME="bogdanov-os-${RELEASE_VERSION}-source.tar.gz"
 TARBALL_URL="${BOGDANOV_TARBALL_URL:-https://github.com/vv-bogdanov/boss/releases/download/v${RELEASE_VERSION}/${TARBALL_NAME}}"
 # Pinned checksum of the release tarball, bumped together with
